@@ -3,10 +3,32 @@
 All notable changes to `RealisticBots` are documented in this file.
 
 ## Unreleased / Next Iteration
-- Tune `RealisticBotsMoraleLayer` priority and transitions after live `v0.5.0` raid testing (`DebugLogging = true`).
-- Evaluate dynamic visor-state vision penalties for Killa/Tagilla (equipped/lowered vs raised/broken).
+- Live in-raid tuning of `v0.6.0` dry-bot scavenging, exfil routing, suppression morale, and wall-occlusion fair hearing across Factory/Customs/Streets.
+- Evaluate dynamic visor/helmet vision penalties (checking equipped & lowered `FaceShieldComponent`) for bosses and PMCs alike.
 - Evaluate lightweight ambient patrol/roam behavior when running without SAIN.
-- Collect concrete feedback on `SeekCorpse` -> `Looting Bots` handoff, `RetreatHeal`, and `Surrender` in raids.
+
+## v0.6.0 (Client) & v0.3.0 (Server) - 2026-12-25
+### Fixed
+- **Dry-bot yo-yo flee loop:** dry non-melee bots now stay `IsDryDisengaged` inside the `BigBrain` state machine instead of clearing intent after `10s`/`24m` and walking back to their combat position with an empty gun.
+- **Squad conga-line fleeing:** `TryPickCoverFleePoint` uses EFT's native cover graph (`BotCoversData.GetClosePoints`) with squadmate spacing and jittered multi-distance NavMesh fallbacks, plus `Steering.LookToMovingDirection()`.
+- **Broken `SeekCorpse` -> `LootingBots` handoff:** replaced passive corpse-arrival handoff (which could never trigger `LootingBots` while `!IsPeace` at priority `4`/`5`) with real `BotWeaponScavenger` weapon/ammo inspection and direct `ItemManipulator` pickup/equip.
+- **Wrong-caliber ammo false positives:** `HasCompatibleAmmo` now checks magazine slot compatibility (`Slot.CheckCompatibility`) and matching weapon `AmmoCaliber` instead of treating any random looted bullet/mag as usable ammo.
+- **`BigBrain` priority conflict:** lowered `RealisticBotsMoraleLayer` priority from `88` to **`76`** so vanilla `AvoidDangerLayer` (`80`), `ExfiltrationLayer` (`79`), and `MalfunctionLayer` (`78`) always take precedence.
+- **Wrong/missing brain names in `SupportedBrains`:** fixed `FollowerGluharSecurity` -> `FollowerGluharProtect` and added `BossZryachiy`, `Fl_Zraychiy`, `SctPredvst`, `PrizrakSt`, `TagillaFollower`, `Obdolbs` (verified against EFT `4.1.7`).
+- **`BotSquadMoralePatch` false triggers:** added `if (!ally.IsDead) return;` guard on `BotsGroup.RemoveAlly` so despawns/extractions do not trigger ally/boss-killed panic.
+- **`RetreatHeal` premature cancel:** crouching bots stay in cover while `BotOwner.Medecine.Using` is active (up to `9s` cap) before releasing BigBrain control.
+- **`Surrender` posture:** cornered unarmed cowards now crouch (`SetPose(0f)`), switch to melee (dropping empty-gun aim), look away, and transition to scavenge/extract once the threat backs off.
+- **`BotMoralePatch` threat origin:** stopped falling back to `damageInfo.HitPoint` (on the bot's own body); derives origin from shooter, `MasterOrigin`, or incoming shot direction.
+- **Stealth & solo voice chatter:** silenced stealth cultists and Zryachiy in `BotVoiceMap`, and filtered squad-only callouts (`CoverMe`, `HoldPosition`, `Covering`, `NeedHelp`) when `MembersCount <= 1`.
+- **Server version logging:** `RealisticBotsPatcher` now logs the assembly version dynamically instead of hardcoded `v0.2.0`.
+
+### Added
+- **Direct Weapon & Ammo Scavenging (`BotWeaponScavenger`):** dry bots scan nearby corpses and loose ground items (`ScavengeSearchRadiusMeters = 45m`) for genuinely loaded weapons or compatible mags/ammo, sprint there, crouch for `1.5s`, equip the loaded weapon (+ up to 2 spare compatible mags from corpses), refresh `BotWeaponManager`/`Selector`, and shout `BackInFight`.
+- **Dry-Bot Raid Extraction (`BotExfilHelper`):** when no usable weapon/ammo is available, dry bots disengage permanently, select an open reachable exfiltration point away from the threat (`ExfiltrationController` / `UnSpawnPoints`), traverse tactically (opportunistically grabbing loaded weapons passed en route), and despawn cleanly via `BotLeaveData.RemoveFromMap()`.
+- **Smart Sound-Type & Wall-Occlusion Fair Hearing (`BotFairHearingPatch`):** patches `BotHearingSensor.OnSoundPlayed` with separate multipliers for `step` (`0.55x`), `silencedGun` (`0.85x`), and `gun` (`0.95x`) plus `Physics.Linecast` solid-wall occlusion (`0.65x`).
+- **Suppression Morale (`BotSuppressionPatch`):** patches `BotMemory.SetUnderFire` to apply brief tremor and suppression callouts to scavs/Reshala/guards under near-miss gunfire.
+- **Dynamic Helmet-Hit Contusion (`BotMoralePatch`):** surviving a head/helmet armor hit or ricochet applies brief contusion + tremor (default spawn contusion chances lowered to `0.0` in favor of dynamic combat contusion).
+- **Server `DisableRandomItemDrop` (`v0.3.0`):** clears `Patrol.DO_RANDOM_DROP_ITEM` across managed roles (`BotPatchEngineTests`: `8/8` passing).
 
 ## v0.5.0 (Client) - 2026-12-25
 ### Changed
