@@ -232,9 +232,49 @@ public class BotPatchEngineTests
     }
 
     [Fact]
+    public void Apply_PatchesAllBodyPartVariants()
+    {
+        var bot = MakeBot(head: 30, chest: 80, stomach: 70, limb: 60);
+        bot.BotHealth.BodyParts =
+        [
+            bot.BotHealth.BodyParts.First(),
+            new BodyPart
+            {
+                Head = new MinMax<double>(30, 30),
+                Chest = new MinMax<double>(100, 100),
+                Stomach = new MinMax<double>(80, 80),
+                LeftArm = new MinMax<double>(70, 70),
+                RightArm = new MinMax<double>(70, 70),
+                LeftLeg = new MinMax<double>(90, 90),
+                RightLeg = new MinMax<double>(90, 90)
+            }
+        ];
+
+        var bots = new Dictionary<string, BotType> { ["assault"] = bot };
+        var cfg = new RealisticBotsConfig
+        {
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["scavs"] = new GroupConfig
+                {
+                    Roles = ["assault"],
+                    BodyParts = new BodyPartsConfig { Head = 30, Chest = 65, Stomach = 55, LeftArm = 45, RightArm = 45, LeftLeg = 40, RightLeg = 40 }
+                }
+            }
+        };
+
+        BotPatchEngine.Apply(bots, cfg);
+        foreach (var variant in bots["assault"].BotHealth.BodyParts)
+        {
+            Assert.Equal(65, variant.Chest.Max);
+            Assert.Equal(40, variant.LeftLeg.Max);
+        }
+    }
+
+    [Fact]
     public void BundledConfigJson_DeserializesWithoutDuplicates()
     {
-        var configPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/RealisticBots.Server/config.json"));
+        var configPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../../src/RealisticBots.Server/config.json"));
         Assert.True(File.Exists(configPath), $"Config not found at {configPath}");
 
         var json = File.ReadAllText(configPath);
