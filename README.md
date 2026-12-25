@@ -45,10 +45,25 @@ The mod is split into two independent layers to avoid breaking other AI mods:
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release -p:SptRuntimeDir="<path-to-SPT-runtime>"
 ```
 
+Запуск юнит-тестов:
+```powershell
+dotnet restore tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -p:SptRuntimeDir="<path-to-SPT-runtime>" --source https://api.nuget.org/v3/index.json
+dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release -p:SptRuntimeDir="<path-to-SPT-runtime>" --no-restore
+```
+
 Сборка без локальной копии SPT (fallback на NuGet `4.1.2`):
 ```bash
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 ```
+
+## Диагностика: «боты стоят AFK» и «видят сквозь стены»
+- **AFK-боты:** проверь конфиг `Ai Limit` (`com.dvize.ailimit.cfg`). Значение `[Bot Limit (At Distance)] = 6` замораживает всех ботов сверх 6 активных на карте; `Delay frames before recheck bots = 300` добавляет до 5 секунд задержки пробуждения при 60 FPS.
+- **Реакция на звук сквозь стены:** в `SAIN` (`F6`) и его `CoreOverrides.json` двери слышны на `40 м` (выбивание на `70 м`). Ослабь **Hearing** и **Vision** в меню `SAIN` или рассмотри постепенную замену из [docs/STAGE2_DESIGN.md](docs/STAGE2_DESIGN.md).
+
+## Новые флаги в `config.json`
+- `DryRun: true` — считает и логирует изменения без записи в базу.
+- `DebugLogging: true` — печатает предупреждения (дубли ролей, выход за границы) и сводку по каждой роли (`HP до -> после`).
+- `MaxMiddleDistance` / `MaxVisibleDistanceWithLight` — по умолчанию ограничиваются значением `MaxVisibleDistance`, чтобы фонарик не давал боссу в маске обзор на 200 м.
 
 ## Установка
 Скопируй содержимое `src/RealisticBots.Server/bin/Release/RealisticBots.Server/` (`RealisticBots.Server.dll` и `config.json`) в `<SPT>/user/mods/RealisticBots.Server/`.
