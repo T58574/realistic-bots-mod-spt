@@ -3,8 +3,16 @@
 All notable changes to `RealisticBots` are documented in this file.
 
 ## Unreleased / Next Iteration
-- Live raid verification of `v0.7.0` (clean non-blinking corpse weapon swaps, PMC backpack stashing, ruined-armor swaps, dynamic visor/headset perception, calm mag repacking, blacked-leg painkillers & corpse med scavenging, and crippled extraction).
-- Next candidate features: punishing player reload/heal/dry-click within `15–18m`, PMC squad cover-fire pairing (`RetreatHeal`/`SeekWeapon` ally suppression).
+- Live multi-map verification of `v0.8.0` across Factory, Customs, and Shoreline (including `SeekMeds`, crippled `Extract`, `RepackMags`, player-vulnerability push, and squad cover-fire pairing).
+
+## v0.8.0 (Client) - 2026-12-25
+### Fixed
+- **`RetreatHeal` loop spam (88x in a single raid):** `TryHandleMedicalNeed` and `BotMoralePatch` now enforce `CanAttemptHealNow` (`NextHealTime` cooldown) before triggering `RetreatHeal`, and `HasUsableHealOrBleedMed` checks actual treatment capability (`HeavyBleeding` vs `LightBleeding` vs HP medkit) — unlocking `SeekMeds` and crippled `Extract` when a bot lacks the right med.
+- **Tube-fed shotgun `Reload stress` spam:** added a `12s` per-bot cooldown in `BotReloadStressPatch` so shell-by-shell shotgun reloads roll tremor once per reload instead of per shell.
+
+### Added
+- **Punish Player Reload / Heal / Dry-Click / Jam (`BotPunishPlayerVulnerabilityPatch`, `EnablePunishPlayerVulnerability`):** patches `Player.FirearmController` (`ReloadMag`, `QuickReloadMag`, `ReloadWithAmmo`, `DryShot`, `ShotMisfired`) and `Player.MedsController.Spawn`. Up to 2 nearby aggressive bots that already know about the player (`GoalEnemy`) and can hear it (attenuated by walls and headgear deafness) rush with `Berserk` + push callout (`18s` per-bot cooldown).
+- **Tactical Squad Cover-Fire Pairing (`EnableSquadCoverFire`):** when a squadmate retreats to heal (`RetreatHeal`) or scavenge a weapon (`SeekWeapon`), the closest healthy armed ally within `18m` gets `HoldLineUntil` (prevents panic fleeing), brief `Berserk`, and `CoveringAlly` voice callout (`Covering` / `Suppress` / `HoldPosition`).
 
 ## v0.7.0 (Client) - 2026-12-25
 ### Fixed

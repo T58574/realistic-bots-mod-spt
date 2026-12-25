@@ -1,12 +1,12 @@
 # Project Journal: Realistic Bots Mod for SPT
 
-- `last_updated`: `2026-12-25T14:55:00Z`
+- `last_updated`: `2026-12-25T15:35:00Z`
 - `scope`: Server mod (`RealisticBots.Server`, SPT 4.1.x / `.NET 10`) and client plugin (`RealisticBots.Client`, BepInEx 5.4 / `netstandard2.1` / `BigBrain`)
 - `owner`: `T58574`
 
 ## Current State
 - `RealisticBots.Server` is at **`0.3.0`** (`net10.0`, tested against SPT `4.1.7` runtime, `8/8` xUnit tests passing, smoke-tested on real `SPT.Server.exe`).
-- `RealisticBots.Client` is at **`0.7.0`** (`netstandard2.1`, Harmony + hard dependency on `xyz.drakia.bigbrain` `1.5.0`, built with `0` warnings / `0` errors).
+- `RealisticBots.Client` is at **`0.8.0`** (`netstandard2.1`, Harmony + hard dependency on `xyz.drakia.bigbrain` `1.5.0`, built with `0` warnings / `0` errors).
 - Core server features live:
   - Per-group and per-role `BodyParts` HP clamping (`CapOnly: true`), `Energy`/`Hydration` clamping, `BotReload` skill removal, `DisableRandomItemDrop` (`Patrol.DO_RANDOM_DROP_ITEM = false`, `6` roles patched), baseline `Core`/`Aiming`/`Look` difficulty bounds, dynamic assembly version logging, and finite bot ammo (`BotConfig.SecureContainerAmmoStackCount = 0`).
   - Covers all `57` bot roles found in SPT `4.1.7` (`44` managed across `16` groups, `13` excluded by default).
@@ -14,7 +14,8 @@
   - Kollontay misfire/panic aura blocker (`ActiveHealthController.AddMisfireEffect`).
   - Randomized spawn effects (`Pain`, `Tremor`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`; default spawn contusion `0.0` in favor of dynamic grenade & helmet-hit contusion).
   - Smart fair hearing + dynamic headgear perception (`BotHearingSensor.OnSoundPlayed`, `LookSensor.CalcVisibleDistance`, `BotGearPerceptionPatch`: sound-type multipliers + `Physics.Linecast` wall occlusion + lowered `FaceShieldComponent` vision penalties + `EDeafStrength` helmet muffling + active `Earpiece` footstep boost).
-  - `BigBrain` custom layer `RealisticBotsMorale` (priority **`76`**, `40` verified EFT 4.1.7 brains) owning `Flee` (cover-graph + squad spacing), `RetreatHeal` (painkillers/FirstAid in cover, aborts if rushed `<10m` with LOS or heal fails to start), `SeekWeapon` (smart weapon rotation: PMC backpack stash or dry-gun drop -> `FirstPrimaryWeapon` + empty mag cleanup + up to 2 spare mags via `simulate: true` + `TryRunNetworkTransaction`), `SeekMeds` (wounded/blacked-leg bots scavenge corpses/ground for painkillers & medkits), `CombatUpgrade` (calm ruined-armor `<25%` & low-tier scav gun upgrades), `RepackMags` (calm cover packing via `Magazine.Apply`), `Extract` (dry or critically crippled exfil routing + `BotLeaveData.RemoveFromMap()`), and `Surrender` (crouch + melee switch + look away).
+  - `BigBrain` custom layer `RealisticBotsMorale` (priority **`76`**, `40` verified EFT 4.1.7 brains) owning `Flee` (cover-graph + squad spacing), `RetreatHeal` (painkillers/FirstAid in cover, cooldown-guarded & bleed-capability-checked, aborts if rushed `<10m` with LOS), `SeekWeapon` (smart weapon rotation: PMC backpack stash or dry-gun drop -> `FirstPrimaryWeapon` + empty mag cleanup + up to 2 spare mags via `simulate: true` + `TryRunNetworkTransaction`), `SeekMeds` (wounded/blacked-leg bots scavenge corpses/ground for painkillers & medkits), `CombatUpgrade` (calm ruined-armor `<25%` & low-tier scav gun upgrades), `RepackMags` (calm cover packing via `Magazine.Apply`), `Extract` (dry or critically crippled exfil routing + `BotLeaveData.RemoveFromMap()`), and `Surrender` (crouch + melee switch + look away).
+  - Squad & combat intelligence: player-vulnerability push (`BotPunishPlayerVulnerabilityPatch` on reload/quick-reload/shell-reload/dry-click/jam/meds, wall & headgear attenuated, zero ESP), tactical squad cover-fire pairing (`TriggerSquadCoverFire` + `HoldLineUntil`), and cooldown-capped shotgun/reload stress.
   - Caliber/slot-compatible `HasCompatibleAmmo` scan (no false positives from looted wrong-caliber rounds), persistent `IsDryDisengaged` flag preventing dry bots from looping back to combat positions.
   - Contextual `BotVoiceMap` (silences stealth cultists/Zryachiy, filters solo squad callouts), combat morale (`BotMemory.GetHit` + helmet-hit contusion), suppression morale (`BotMemory.SetUnderFire`), reload stress tremor (`BotReload.Reload`), dead-only ally/boss death shock (`BotsGroup.RemoveAlly` with `ally.IsDead` guard), grenade shock, dry-enemy push, and sidearm-preserving dry weapon handling.
 
@@ -50,11 +51,8 @@
   - `BotOwner.PostActivate`, `BotOwner.UpdateManual`, `BotOwner.Memory` (`public EFT.BotMemory`), `BotReload._owner` (`public`), `BotWeaponSelector._owner` (`public`), `BotsGroup.RemoveAlly`, `BotsGroup.DeadBodiesController.BodiesByGroup`, `BotHearingSensor.IsSoundHeard`.
 
 ## Open Questions
-- How should `v0.5.0` `BigBrain` layer priority (`88`) be tuned relative to vanilla grenade evade, boss combat, and `Looting Bots`? (Check exact layer priorities in `BigBrain` debug overlay.)
-- What specific behaviors still feel "off" or buggy after the user's `v0.5.0` raid test? (Collect concrete map/bot/log notes via `DebugLogging = true`.)
-- Should `Killa`/`Tagilla` vision cone limits dynamically check whether the closed visor/face shield is actually equipped and down vs raised/broken?
 - Should we add a lightweight ambient patrol/roam `BigBrain` layer for playing without `SAIN` or `Questing Bots`?
-- Should `RealisticBots.Server` version (`0.2.0`) and `RealisticBots.Client` version (`0.5.0`) stay independent or be unified on release tags?
+- Should `RealisticBots.Server` version (`0.3.0`) and `RealisticBots.Client` version (`0.8.0`) stay independent or be unified on release tags?
 
 ## Hygiene Debt
 - Add automated unit tests for pure `RealisticBots.Client` decision helpers (role classifiers, cooldown math, `BotVoiceMap` fallback) where Unity runtime isn't required.
@@ -68,4 +66,5 @@
 - `2026-12-25`: Verified in live raid that Tagilla dies in 1 BS headshot, reload/fire speed feels realistic, and bots run dry and switch to sidearms.
 - `2026-12-25`: `RealisticBots.Server v0.3.0` built (`0` warnings, `0` errors), `8/8` xUnit tests passed, real `SPT.Server.exe 4.1.7` smoke test printed `[RealisticBots] v0.3.0 APPLIED: 44 bot roles (HP: 40, Energy/Hydration: 44, Difficulty: 25, ReloadSkill: 15, RandomDropOff: 6, ReserveAmmo: 20->0 stacks, CapOnly: True)` and `LootingBots` logged `Removing loot from usec/pmcusec/bear/pmcbear`.
 - `2026-12-25`: `RealisticBots.Client v0.6.0` live Factory raid test confirmed a PMC scavenging 4 consecutive loaded weapons (`MP7A2 -> MPX -> MP-133 -> Killa's RPK-16`) and firing all 95 rounds; also surfaced blinking corpse slot bug (`simulate: false`) and `RetreatHeal` crouch stall.
-- `2026-12-25`: `RealisticBots.Client v0.7.0` built (`0` warnings, `0` errors), deployed to Windows SPT, and verified live load in `EscapeFromTarkov.exe`: `[RealisticBots.Client] RealisticBots.Client 0.7.0 loaded with BigBrain layer 'RealisticBotsMorale' (priority 76, 40 brains)` with zero Harmony warnings/errors and all 5 `[Survival]` config toggles active. Live raid verification of non-blinking corpse swaps, backpack stashing, ruined-armor swaps, mag repacking, and crippled med-scavenge/extract is ready.
+- `2026-12-25`: `RealisticBots.Client v0.7.0` live Factory raid test (`341` log lines, `0` errors/exceptions, `0` blinking corpses) confirmed PMC backpack stashing (`3x`), dry gun drops (`4x`), loaded trophy equips (`7x`), ruined-armor Defender-2 swap (`1x`), blacked-leg painkiller retreat, and suppression tremor (`4x`); surfaced `RetreatHeal` cooldown spam (`88x`) and shotgun per-shell `Reload stress` (`21x`).
+- `2026-12-25`: `RealisticBots.Client v0.8.0` built (`0` warnings, `0` errors), deployed to Windows SPT, and verified live load in `EscapeFromTarkov.exe`: `[RealisticBots.Client] RealisticBots.Client 0.8.0 loaded with BigBrain layer 'RealisticBotsMorale' (priority 76, 40 brains)` with zero Harmony warnings/errors and `EnablePunishPlayerVulnerability` + `EnableSquadCoverFire` active.
