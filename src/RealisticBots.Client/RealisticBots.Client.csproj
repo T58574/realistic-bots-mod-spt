@@ -7,7 +7,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
     <OutputPath>bin\$(Configuration)\$(AssemblyName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
@@ -16,6 +16,7 @@
   <PropertyGroup>
     <ManagedDir>$(SptPath)\EscapeFromTarkov_Data\Managed</ManagedDir>
     <BepInExCoreDir>$(SptPath)\BepInEx\core</BepInExCoreDir>
+    <BepInExPluginsDir>$(SptPath)\BepInEx\plugins</BepInExPluginsDir>
   </PropertyGroup>
 
   <ItemDefinitionGroup>
@@ -30,6 +31,9 @@
     </Reference>
     <Reference Include="BepInEx">
       <HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath>
+    </Reference>
+    <Reference Include="DrakiaXYZ-BigBrain">
+      <HintPath>$(BepInExPluginsDir)\DrakiaXYZ-BigBrain.dll</HintPath>
     </Reference>
     <Reference Include="Assembly-CSharp">
       <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>

@@ -14,16 +14,14 @@ public static class BotFleeController
 {
     private sealed class BotRuntimeState
     {
+        public BotMoraleIntent Intent;
+        public float IntentUntil;
+        public Vector3 TargetPos;
         public float NextTickTime;
-        public float FleeUntil;
-        public float NextRepathTime;
         public float NextDryHandleTime;
-        public float SurrenderUntil;
         public float NextHealTime;
         public float LastAmmoCheckTime = -10f;
         public bool CachedHasAmmo = true;
-        public bool WantsHealAfterFlee;
-        public Vector3 ThreatPos;
         public bool WasHasEnemy;
         public float NextAmbientVoiceTime;
         public bool HandledEmpty;
@@ -33,7 +31,6 @@ public static class BotFleeController
     private static readonly ConditionalWeakTable<BotOwner, BotRuntimeState> States = new();
     private static readonly List<WeakReference<BotOwner>> ActiveBots = new();
     private static readonly object ActiveBotsLock = new();
-    private static readonly float[] SearchAnglesDeg = [0f, 45f, -45f];
 
     private static readonly EquipmentSlot[] WeaponSlots =
     [
@@ -67,6 +64,61 @@ public static class BotFleeController
             or "bosssanitar" or "followersanitar" or "bossknight" or "followerbigpipe" or "followerbirdeye"
             or "followergluharassault" or "followergluharscout" or "followergluharsecurity"
             or "followerbully" or "followerkojaniy" or "followerkolontayassault" or "followerkolontaysecurity";
+
+    public static bool HasActiveIntent(BotOwner bot)
+    {
+        if (bot == null || !States.TryGetValue(bot, out var state))
+        {
+            return false;
+        }
+
+        if (state.Intent == BotMoraleIntent.None)
+        {
+            return false;
+        }
+
+        if (Time.time >= state.IntentUntil)
+        {
+            if (state.Intent == BotMoraleIntent.RetreatHeal)
+            {
+                TryExecuteHeal(bot);
+            }
+
+            state.Intent = BotMoraleIntent.None;
+            return false;
+        }
+
+        return true;
+    }
+
+    public static BotMoraleIntent GetActiveIntent(BotOwner bot)
+    {
+        if (bot == null || !States.TryGetValue(bot, out var state) || Time.time >= state.IntentUntil)
+        {
+            return BotMoraleIntent.None;
+        }
+
+        return state.Intent;
+    }
+
+    public static Vector3 GetTargetPosition(BotOwner bot)
+    {
+        if (bot != null && States.TryGetValue(bot, out var state))
+        {
+            return state.TargetPos;
+        }
+
+        return bot != null ? bot.Position : Vector3.zero;
+    }
+
+    public static void ClearIntent(BotOwner bot)
+    {
+        if (bot != null && States.TryGetValue(bot, out var state))
+        {
+            state.Intent = BotMoraleIntent.None;
+            state.IntentUntil = 0f;
+        }
+    }
 
     public static void RegisterBot(BotOwner bot)
     {
@@ -192,8 +244,7 @@ public static class BotFleeController
     }
 
     /// <summary>
-    /// Integrates cleanly with vanilla AI panic state (SetPanicPoint + ShallRunIfNoAmmo)
-    /// and issues at most one NavMesh escape path per cooldown window to avoid fighting BigBrain/LootingBots.
+    /// Sets the BigBrain intent without ever calling Mover.GoToPoint directly outside BigBrain.
     /// </summary>
     public static bool TriggerFlee(BotOwner bot, Vector3 threatPos, float durationSec, string reason, bool healAfter = false)
     {
@@ -204,18 +255,9 @@ public static class BotFleeController
 
         var now = Time.time;
         var state = States.GetOrCreateValue(bot);
-        if (now < state.NextRepathTime)
-        {
-            return true;
-        }
-
-        state.ThreatPos = threatPos;
-        state.FleeUntil = now + durationSec;
-        state.NextRepathTime = now + 4.0f;
-        if (healAfter)
-        {
-            state.WantsHealAfterFlee = true;
-        }
+        state.Intent = healAfter ? BotMoraleIntent.RetreatHeal : BotMoraleIntent.Flee;
+        state.IntentUntil = now + durationSec;
+        state.TargetPos = threatPos;
 
         if (bot.Memory != null)
         {
@@ -223,14 +265,13 @@ public static class BotFleeController
             bot.Memory.SetPanicPoint(new PlaceForCheck(threatPos, PlaceForCheckType.danger), true);
         }
 
-        var moved = TryIssueSingleEscapePath(bot, threatPos);
         if (RealisticBotsClientPlugin.DebugLogging.Value)
         {
             var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
-            RealisticBotsClientPlugin.Log.LogInfo($"Flee ({reason}) on '{role}' for {durationSec:0}s moved={moved}.");
+            RealisticBotsClientPlugin.Log.LogInfo($"BigBrain intent [{state.Intent}] ({reason}) on '{role}' for {durationSec:0}s.");
         }
 
-        return moved;
+        return true;
     }
 
     public static void AlertNearbyAggressiveBotsOfDryEnemy(BotOwner dryBot)
@@ -312,6 +353,9 @@ public static class BotFleeController
         state.HandledEmpty = false;
     }
 
+    /// <summary>
+    /// Lightweight 1.5s voice & rearm monitor. Zero Mover calls, zero NavMesh calls on healthy bots.
+    /// </summary>
     public static void TickBot(BotOwner bot)
     {
         if (bot == null || bot.IsDead)
@@ -326,7 +370,6 @@ public static class BotFleeController
             return;
         }
 
-        // Low-frequency tick (1.5s) to keep CPU overhead negligible.
         state.NextTickTime = now + 1.5f;
         RegisterBot(bot);
 
@@ -344,7 +387,6 @@ public static class BotFleeController
 
         state.WasHasEnemy = hasEnemy;
 
-        // Ambient patrol chatter when calm.
         if (!hasEnemy && now >= state.NextAmbientVoiceTime)
         {
             if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
@@ -355,42 +397,15 @@ public static class BotFleeController
             state.NextAmbientVoiceTime = now + 35f + (float)(Rng.NextDouble() * 40.0);
         }
 
-        // Only re-scan inventory when the bot previously went dry (checks if Looting Bots rearmed it).
+        // Only re-scan inventory when previously dry (checks if Looting Bots rearmed the bot).
         if (state.HandledEmpty && now - state.LastAmmoCheckTime >= 3.0f && HasAnyAmmoLeft(bot, forceRefresh: true))
         {
             ResetEmptyHandled(bot);
-            state.FleeUntil = 0f;
-            state.SurrenderUntil = 0f;
+            ClearIntent(bot);
             BotVoiceMap.TrySpeak(bot, VoiceSituation.BackInFight, 5f, force: true);
             if (RealisticBotsClientPlugin.DebugLogging.Value)
             {
                 RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' rearmed from loot -> back in fight!");
-            }
-        }
-
-        // Scenario 1: wounded tactical bot attempts heal after breaking contact.
-        if (state.WantsHealAfterFlee && now >= state.FleeUntil && now >= state.NextHealTime)
-        {
-            state.WantsHealAfterFlee = false;
-            TryStartHeal(bot, role, state, now);
-        }
-
-        // Scenario 3: cornered unarmed scav stops chasing for a short window.
-        if (now < state.SurrenderUntil)
-        {
-            return;
-        }
-
-        // Optional lightweight post-combat scavenge (off by default when Looting Bots is installed).
-        if (!hasEnemy && RealisticBotsClientPlugin.EnablePostCombatScavenge.Value && now >= state.FleeUntil)
-        {
-            if (role is not ("marksman" or "bosszryachiy" or "followerzryachiy" or "bossboarsniper") && now >= state.NextRepathTime)
-            {
-                state.NextRepathTime = now + 20f;
-                if (TryMoveToNearestCorpse(bot, 35f))
-                {
-                    BotVoiceMap.TrySpeak(bot, VoiceSituation.ScavengeCorpse, 15f);
-                }
             }
         }
     }
@@ -409,7 +424,6 @@ public static class BotFleeController
             return;
         }
 
-        // Hard cooldown prevents per-frame firing from TryChangeWeaponCauseNoAmmo / GetMagazineForReload.
         state.NextDryHandleTime = now + 8.0f;
 
         if (MarkEmptyHandled(bot))
@@ -417,39 +431,47 @@ public static class BotFleeController
             AlertNearbyAggressiveBotsOfDryEnemy(bot);
         }
 
-        // Scenario 7: if a corpse is nearby, head there so Looting Bots can pick up a weapon.
-        if (RealisticBotsClientPlugin.EnableSeekCorpseWhenDry.Value && TryMoveToNearestCorpse(bot, 35f))
+        // Scenario 7: prioritize heading to nearest fresh corpse so Looting Bots can arm the bot.
+        if (RealisticBotsClientPlugin.EnableSeekCorpseWhenDry.Value && TryFindNearestCorpse(bot, 35f, out var corpsePos))
         {
-            state.FleeUntil = now + 8f;
+            state.Intent = BotMoraleIntent.SeekCorpse;
+            state.IntentUntil = now + 10f;
+            state.TargetPos = corpsePos;
             BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoSeekCorpse, 6f, force: true);
-            if (RealisticBotsClientPlugin.DebugLogging.Value)
-            {
-                RealisticBotsClientPlugin.Log.LogInfo($"Dry bot '{lowerRole}' heading to nearby corpse.");
-            }
-
             return;
         }
 
         var threatPos = GetThreatPosition(bot, bot.Position);
-        var moved = TriggerFlee(bot, threatPos, 10f, "all weapons dry");
-        if (moved)
+        if (RealisticBotsClientPlugin.EnableCorneredSurrender.Value && IsCowardRole(lowerRole) && !HasEscapeSpace(bot, threatPos))
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
-        }
-        else if (RealisticBotsClientPlugin.EnableCorneredSurrender.Value && IsCowardRole(lowerRole))
-        {
-            state.SurrenderUntil = now + 8f;
-            bot.Mover?.Stop();
+            state.Intent = BotMoraleIntent.Surrender;
+            state.IntentUntil = now + 8f;
             BotVoiceMap.TrySpeak(bot, VoiceSituation.SurrenderCornered, 6f, force: true);
-            if (RealisticBotsClientPlugin.DebugLogging.Value)
-            {
-                RealisticBotsClientPlugin.Log.LogInfo($"Dry bot '{lowerRole}' cornered -> surrender 8s.");
-            }
+            return;
         }
+
+        TriggerFlee(bot, threatPos, 10f, "all weapons dry");
+        BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
     }
 
-    private static bool TryMoveToNearestCorpse(BotOwner bot, float maxDist)
+    private static bool HasEscapeSpace(BotOwner bot, Vector3 threatPos)
     {
+        var away = bot.Position - threatPos;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f)
+        {
+            return false;
+        }
+
+        away.Normalize();
+        var candidate = bot.Position + away * 10f;
+        return NavMesh.SamplePosition(candidate, out var hit, 5f, NavMesh.AllAreas)
+            && (hit.position - bot.Position).sqrMagnitude > 25f;
+    }
+
+    private static bool TryFindNearestCorpse(BotOwner bot, float maxDist, out Vector3 targetPos)
+    {
+        targetPos = Vector3.zero;
         var group = bot?.BotsGroup;
         var dbc = group?.DeadBodiesController;
         if (dbc == null)
@@ -495,25 +517,31 @@ public static class BotFleeController
             return false;
         }
 
-        try
+        if (NavMesh.SamplePosition(best.Position, out var hit, 4f, NavMesh.AllAreas))
         {
-            if (NavMesh.SamplePosition(best.Position, out var hit, 4f, NavMesh.AllAreas))
-            {
-                bot.Mover?.GoToPoint(hit.position, false, 1.8f, true, false, false, false);
-                return true;
-            }
-        }
-        catch
-        {
-            return false;
+            targetPos = hit.position;
+            return true;
         }
 
         return false;
     }
 
-    private static void TryStartHeal(BotOwner bot, string lowerRole, BotRuntimeState state, float now)
+    public static void TryExecuteHeal(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnableRetreatHeal.Value || !IsTacticalHealRole(lowerRole))
+        if (!RealisticBotsClientPlugin.EnableRetreatHeal.Value || bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (!IsTacticalHealRole(role))
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreateValue(bot);
+        if (now < state.NextHealTime)
         {
             return;
         }
@@ -534,46 +562,6 @@ public static class BotFleeController
         {
             // Keep raid stable.
         }
-    }
-
-    private static bool TryIssueSingleEscapePath(BotOwner bot, Vector3 threatPos)
-    {
-        var away = bot.Position - threatPos;
-        away.y = 0f;
-        if (away.sqrMagnitude < 0.01f)
-        {
-            var rndAngle = (float)(Rng.NextDouble() * Math.PI * 2.0);
-            away = new Vector3(Mathf.Cos(rndAngle), 0f, Mathf.Sin(rndAngle));
-        }
-        else
-        {
-            away.Normalize();
-        }
-
-        var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
-        for (var i = 0; i < SearchAnglesDeg.Length; i++)
-        {
-            var dir = Quaternion.Euler(0f, SearchAnglesDeg[i], 0f) * away;
-            var candidate = bot.Position + dir * fleeDist;
-            if (NavMesh.SamplePosition(candidate, out var hit, 6f, NavMesh.AllAreas))
-            {
-                if ((hit.position - bot.Position).sqrMagnitude > 25f)
-                {
-                    try
-                    {
-                        bot.Mover?.GoToPoint(hit.position, false, 2.5f, true, false, false, false);
-                        bot.Mover?.Sprint(true, false);
-                        return true;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return false;
     }
 }
 
