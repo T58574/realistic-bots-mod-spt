@@ -1,8 +1,10 @@
 # Stage 2 Design: Client Plugin (`RealisticBots.Client`, BepInEx)
 
-This document maps out the client-side BepInEx plugin (`netstandard2.1` + Harmony + `spt-reflection`) and how it solves in-raid behaviors that server JSON tables cannot control.
+This document maps out the client-side BepInEx plugin (`netstandard2.1` + Harmony + `DrakiaXYZ-BigBrain`) and how it solves in-raid behaviors that server JSON tables cannot control.
 
-## 1. Realistic Status Effects on Bots (Spawn & Combat)
+> Implementation status is tracked in [JOURNAL.md](JOURNAL.md) and [CHANGELOG.md](../CHANGELOG.md). As of `v0.5.0`, Sections 1, 2, and the `BigBrain` morale/flee/corpse-seek/heal/surrender layer are implemented; dynamic visor-state vision and ambient roaming remain open.
+
+## 1. Realistic Status Effects on Bots (Spawn & Combat) — *Implemented (`v0.1.0`–`v0.2.0`)*
 In Escape from Tarkov, `ActiveHealthController` simulates effects (`Fracture`, `LightBleeding`, `HeavyBleeding`, `Contusion`, `Tremor`, `Pain`, `FreshWound`, `Berserk`, `Painkiller`, `PanicAttack`) inside the raid. Server-side `database/bots/types/*.json` only stores `BodyParts`, `Energy`, `Hydration`, and `Temperature`.
 
 ### Safe-by-default rules
@@ -20,14 +22,14 @@ In Escape from Tarkov, `ActiveHealthController` simulates effects (`Fracture`, `
   - `bosspartisan`: `Tremor`, overweight/fatigue simulation.
   - `sectant*`: `Contusion`, `Tremor`, `FreshWound`, low-chance bleeds.
 
-## 2. Removing Kollontay's Panic & Weapon-Jam Aura
-Kollontay's baton triggers a forced proximity panic effect that jams closed-bolt weapons.
-- Patch the client effect/aura application method via Harmony `Prefix` (verified against the exact `Assembly-CSharp.dll` decompilation before shipping — never guess obfuscated `GClass` names).
-- Gate behind a BepInEx config toggle (`DisableKollontayAura = true`).
+## 2. Removing Kollontay's Panic & Weapon-Jam Aura — *Implemented (`v0.1.0`)*
+Kollontay's baton triggers a forced proximity panic effect that jams closed-bolt weapons via `ActiveHealthController.AddMisfireEffect` (verified to have only 2 callers: `BossKolontay.OnEnemyHitted` and `BossKolontayBaseFightLayer.EndOneMeleeAttack`).
+- Blocked via Harmony `Prefix` in `DisableKollontayMisfirePatch.cs`.
+- Gated behind BepInEx config toggle (`DisableKollontayAura = true`).
 
-## 3. Helmet & Visor Vision Limits (Killa, Tagilla, Zryachiy)
-Server `Core.VisibleDistance` and `Core.VisibleAngle` provide a baseline, but client AI mods (such as SAIN) can override vision/hearing dynamically.
-- **Option A (keep SAIN):** add a lightweight `Postfix` hook scaling bot vision gain / cone for `bossKilla`, `bossTagilla`, and `bossZryachiy` when wearing closed face shields / welding masks.
+## 3. Helmet & Visor Vision Limits (Killa, Tagilla, Zryachiy) — *Partially Implemented*
+Server `Core.VisibleDistance`, `Core.VisibleAngle`, `Look.MiddleDist`, `Look.VisibleDisnaceWithLight`, and `Look.FarDistance` provide a baseline (`v0.1.0`), but client AI mods (such as SAIN) can override vision/hearing dynamically.
+- **Open:** add a client-side dynamic check that reduces vision cone only while Killa/Tagilla actually wear a lowered/intact face shield or welding mask.
 - **Option B (replace SAIN gradually):** see Section 4.
 
 ## 4. Gradual Alternative to SAIN (Architecture Proposal)

@@ -56,9 +56,16 @@ dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 ```
 
-## Диагностика: «боты стоят AFK» и «видят сквозь стены»
+## Документация проекта
+- [docs/JOURNAL.md](docs/JOURNAL.md) — актуальное состояние, согласованные решения, уроки из инцидентов, совместимость и открытые вопросы.
+- [CHANGELOG.md](CHANGELOG.md) — полная история изменений (`v0.1.0` → `v0.5.0`) и список следующих доработок.
+- [docs/STAGE2_DESIGN.md](docs/STAGE2_DESIGN.md) — архитектура клиентского плагина и поэтапной альтернативы SAIN.
+
+## Диагностика: «боты стоят AFK», «видят сквозь стены», зависимости
 - **AFK-боты:** проверь конфиг `Ai Limit` (`com.dvize.ailimit.cfg`). Значение `[Bot Limit (At Distance)] = 6` замораживает всех ботов сверх 6 активных на карте; `Delay frames before recheck bots = 300` добавляет до 5 секунд задержки пробуждения при 60 FPS.
 - **Реакция на звук сквозь стены:** в `SAIN` (`F6`) и его `CoreOverrides.json` двери слышны на `40 м` (выбивание на `70 м`). Ослабь **Hearing** и **Vision** в меню `SAIN` или рассмотри постепенную замену из [docs/STAGE2_DESIGN.md](docs/STAGE2_DESIGN.md).
+- **Отключение SAIN и зависимости:** моды `Black Division` и `MoreBotsAPI` жёстко требуют `me.sol.sain`; если отключить только `SAIN`, валидатор SPT не загрузит вообще ни один серверный мод.
+- **Рекомендуемая настройка `Looting Bots`:** выставь `Enable corpse looting = All` (по умолчанию боссы, свита, сектанты и бладхаунды исключены), `Use weight restriction = true`, и при желании включи проверку прямой видимости для трупов/контейнеров.
 
 ## Новые флаги в `config.json` (v0.2.0)
 - `EnableFiniteAmmo: true` и `SecureContainerAmmoStackCount: 0` — убирает скрытые `20` стаков патронов из `SecuredContainer` ботов, чтобы они воевали только реальными магазинами и россыпью в карманах/разгрузке.
