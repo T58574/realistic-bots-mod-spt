@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
@@ -8,19 +7,63 @@ using HarmonyLib;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Makes bots react realistically when running out of magazines/ammo (panic/retreat + phrase)
-/// and adds stress tremor when scavs/Reshala/raiders reload under fire.
+/// Preserves sidearm switching when a bot still has ammo in another weapon slot.
+/// When ALL firearms are completely dry, stops endless weapon swapping and makes
+/// regular bots sprint away in panic (or melee-rush for Tagilla/Killa/Kolontay).
 /// </summary>
+[HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo))]
+public static class BotNoAmmoSelectorPatch
+{
+    private static bool Prefix(BotWeaponSelector __instance)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        {
+            return true;
+        }
+
+        var bot = __instance?._owner;
+        if (bot == null || bot.IsDead)
+        {
+            return true;
+        }
+
+        if (BotFleeController.HasAnyAmmoLeft(bot))
+        {
+            BotFleeController.ResetEmptyHandled(bot);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 4f);
+            return true;
+        }
+
+        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (BotFleeController.IsMeleeRushRole(role))
+        {
+            if (BotFleeController.MarkEmptyHandled(bot))
+            {
+                __instance.ChangeToMelee();
+                if (bot.HealthController is ActiveHealthController ahc)
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 30f, 5f, 1f, null);
+                }
+
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
+            }
+
+            return false;
+        }
+
+        if (BotFleeController.MarkEmptyHandled(bot))
+        {
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 2.5f, force: true);
+        }
+
+        BotFleeController.TriggerFlee(bot, BotFleeController.GetThreatPosition(bot, bot.Position), 12f, "selector dry");
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(BotReload), nameof(BotReload.GetMagazineForReload))]
 public static class BotOutOfAmmoPatch
 {
-    private sealed class AmmoState
-    {
-        public bool AnnouncedEmpty;
-    }
-
-    private static readonly ConditionalWeakTable<BotOwner, AmmoState> States = new();
-
     private static void Postfix(BotReload __instance, Magazine __result)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
@@ -39,39 +82,24 @@ public static class BotOutOfAmmoPatch
             return;
         }
 
-        if (!__instance.NoAmmoForReloadCached && bot.WeaponManager?.HaveBullets == true)
+        if (BotFleeController.HasAnyAmmoLeft(bot))
+        {
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 4f);
+            return;
+        }
+
+        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (BotFleeController.IsMeleeRushRole(role))
         {
             return;
         }
 
-        var state = States.GetOrCreateValue(bot);
-        if (state.AnnouncedEmpty)
+        if (BotFleeController.MarkEmptyHandled(bot))
         {
-            return;
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 2.5f, force: true);
         }
 
-        state.AnnouncedEmpty = true;
-
-        try
-        {
-            var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
-            bot.Memory.ShallRunIfNoAmmo = true;
-            bot.BotTalk?.TrySay(EPhraseTrigger.OnOutOfAmmo);
-
-            if (role is not ("bosstagilla" or "bosstagillaagro" or "bosskilla" or "bosskillaagro" or "bosskolontay"))
-            {
-                bot.Memory.SetPanicPoint(new PlaceForCheck(bot.Position, PlaceForCheckType.danger), true);
-            }
-
-            if (RealisticBotsClientPlugin.DebugLogging.Value)
-            {
-                RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' ran out of ammo -> ShallRunIfNoAmmo + OnOutOfAmmo.");
-            }
-        }
-        catch (Exception ex)
-        {
-            RealisticBotsClientPlugin.Log.LogWarning($"Failed out-of-ammo panic reaction: {ex.Message}");
-        }
+        BotFleeController.TriggerFlee(bot, BotFleeController.GetThreatPosition(bot, bot.Position), 12f, "no mag for reload");
     }
 }
 
@@ -82,13 +110,20 @@ public static class BotReloadStressPatch
 
     private static void Postfix(BotReload __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableCombatMorale.Value)
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
         {
             return;
         }
 
         var bot = __instance?._owner;
         if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        BotVoiceMap.TrySpeak(bot, VoiceSituation.Reloading, 5f);
+
+        if (!RealisticBotsClientPlugin.EnableCombatMorale.Value)
         {
             return;
         }

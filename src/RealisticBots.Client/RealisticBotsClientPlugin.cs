@@ -10,7 +10,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.2.0";
+    public const string PluginVersion = "0.3.0";
 
     internal static ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
@@ -19,7 +19,11 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableSpawnEffects { get; private set; }
     internal static ConfigEntry<bool> EnableCombatMorale { get; private set; }
     internal static ConfigEntry<bool> EnableOutOfAmmoPanic { get; private set; }
+    internal static ConfigEntry<bool> EnableFleeBehavior { get; private set; }
+    internal static ConfigEntry<bool> EnableExpandedVoices { get; private set; }
     internal static ConfigEntry<bool> EnableFairHearing { get; private set; }
+
+    internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
 
     internal static ConfigEntry<float> ScavPainChance { get; private set; }
     internal static ConfigEntry<float> ScavContusionChance { get; private set; }
@@ -86,7 +90,20 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
             "FiniteAmmo",
             "EnableOutOfAmmoPanic",
             true,
-            "When a bot runs completely dry on magazines/ammo, enable ShallRunIfNoAmmo, call out OnOutOfAmmo, and trigger panic retreat for non-melee roles.");
+            "Preserve sidearm switching while ammo remains; when all firearms are empty, stop weapon cycling and flee (or melee-rush for Tagilla/Killa/Kolontay).");
+
+        EnableFleeBehavior = Config.Bind(
+            "Flee",
+            "EnableFleeBehavior",
+            true,
+            "Actively sprint away on NavMesh when a bot panics from low HP, hits, or running completely out of ammo.");
+        FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 24f, new ConfigDescription("Target distance (meters) bots try to flee away from threat.", new AcceptableValueRange<float>(10f, 50f)));
+
+        EnableExpandedVoices = Config.Bind(
+            "Voices",
+            "EnableExpandedVoices",
+            true,
+            "Enable expanded contextual voice reactions (first contact, lost visual, wounded severity, reload, dry switch, flee, berserk, ambient mumble).");
 
         EnableFairHearing = Config.Bind(
             "FairHearing",
@@ -102,6 +119,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
             $"{PluginName} {PluginVersion} loaded " +
             $"(KollontayAuraDisabled={DisableKollontayAura.Value}, SpawnEffects={EnableSpawnEffects.Value}, " +
             $"CombatMorale={EnableCombatMorale.Value}, OutOfAmmoPanic={EnableOutOfAmmoPanic.Value}, " +
+            $"Flee={EnableFleeBehavior.Value}@{FleeDistanceMeters.Value:0}m, Voices={EnableExpandedVoices.Value}, " +
             $"FairHearing={EnableFairHearing.Value}x{HearingPowerMultiplier.Value:0.00}).");
     }
 }

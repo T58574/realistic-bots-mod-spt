@@ -9,7 +9,8 @@ using UnityEngine;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Adds dynamic combat morale reactions (panic/retreat, tremor, berserk) when a bot takes damage.
+/// Adds dynamic combat morale reactions (active flee/retreat, tremor, berserk, contextual wounded voices)
+/// when a bot takes damage.
 /// </summary>
 [HarmonyPatch(typeof(BotMemory), nameof(BotMemory.GetHit))]
 public static class BotMoralePatch
@@ -52,54 +53,68 @@ public static class BotMoralePatch
 
         var ahc = bot.HealthController as ActiveHealthController;
         var lower = role.ToLowerInvariant();
-        var hitPoint = damageInfo.HitPoint != Vector3.zero ? damageInfo.HitPoint : bot.Position;
+        var shooterPos = damageInfo.Player?.iPlayer?.Position ?? (damageInfo.HitPoint != Vector3.zero ? damageInfo.HitPoint : bot.Position);
+
+        var hpRatio = 1f;
+        if (ahc != null)
+        {
+            var common = ahc.GetBodyPartHealth(EBodyPart.Common, false);
+            if (common.Maximum > 0f)
+            {
+                hpRatio = common.Current / common.Maximum;
+            }
+        }
 
         try
         {
-            switch (lower)
+            BotVoiceMap.TrySpeak(bot, hpRatio < 0.5f ? VoiceSituation.WoundedHeavy : VoiceSituation.WoundedLight, 2.5f);
+
+            if (BotFleeController.IsCowardRole(lower))
             {
-                case "assault":
-                case "marksman":
-                case "cursedassault":
-                case "bossbully":
-                    if (Roll(RealisticBotsClientPlugin.ScavHitPanicChance.Value))
-                    {
-                        __instance.SetPanicPoint(new PlaceForCheck(hitPoint, PlaceForCheckType.danger), true);
-                        bot.BotTalk?.TrySay(EPhraseTrigger.OnBeingHurt);
-                        ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 30f, 5f, 1f, null);
-                        LogMorale(role, "Panic + Tremor");
-                    }
-                    else if (ahc != null && lower != "bossbully" && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
-                    {
-                        ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
-                        bot.BotTalk?.TrySay(EPhraseTrigger.OnFight);
-                        LogMorale(role, "Berserk");
-                    }
+                var panicChance = RealisticBotsClientPlugin.ScavHitPanicChance.Value;
+                if (hpRatio < 0.5f)
+                {
+                    panicChance = Mathf.Min(0.95f, panicChance + 0.30f);
+                }
 
-                    break;
+                if (Roll(panicChance))
+                {
+                    ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 35f, 5f, 1f, null);
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.PanicFlee, 2.5f, force: true);
+                    BotFleeController.TriggerFlee(bot, shooterPos, 9f, $"hit panic (hp {hpRatio:P0})");
+                }
+                else if (ahc != null && lower != "bossbully" && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                }
 
-                case "bosstagilla":
-                case "bosstagillaagro":
-                case "pmcbot":
-                    if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value))
-                    {
-                        ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
-                        bot.BotTalk?.TrySay(EPhraseTrigger.OnFight);
-                        LogMorale(role, "Berserk");
-                    }
+                return;
+            }
 
-                    break;
+            if (lower is "bosstagilla" or "bosstagillaagro" or "pmcbot")
+            {
+                if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                }
 
-                case "pmcbear":
-                case "pmcusec":
-                    if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
-                    {
-                        ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
-                        bot.BotTalk?.TrySay(EPhraseTrigger.OnFight);
-                        LogMorale(role, "Berserk");
-                    }
+                return;
+            }
 
-                    break;
+            if (lower is "pmcbear" or "pmcusec")
+            {
+                if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                }
+                else if (hpRatio < 0.4f && Roll(0.45f))
+                {
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.PanicFlee, 3f, force: true);
+                    BotFleeController.TriggerFlee(bot, shooterPos, 7f, "pmc wounded retreat");
+                }
             }
         }
         catch (Exception ex)
@@ -109,12 +124,4 @@ public static class BotMoralePatch
     }
 
     private static bool Roll(float chance) => chance > 0f && Rng.NextDouble() < chance;
-
-    private static void LogMorale(string role, string reaction)
-    {
-        if (RealisticBotsClientPlugin.DebugLogging.Value)
-        {
-            RealisticBotsClientPlugin.Log.LogInfo($"Combat morale [{reaction}] triggered on '{role}'.");
-        }
-    }
 }
