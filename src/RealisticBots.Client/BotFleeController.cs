@@ -86,7 +86,7 @@ public static class BotFleeController
         // CRITICAL: Never release a dry bot back to vanilla combat layers (which drag it straight back to its old cover).
         if (state.IsDryDisengaged)
         {
-            return ContinueDryBehavior(bot, state);
+            return ContinueDryBehaviorInternal(bot, state, null);
         }
 
         return false;
@@ -619,7 +619,17 @@ public static class BotFleeController
             AlertNearbyAggressiveBotsOfDryEnemy(bot);
         }
 
-        ContinueDryBehavior(bot, state, lowerRole);
+        ContinueDryBehaviorInternal(bot, state, lowerRole);
+    }
+
+    public static bool ContinueDryBehavior(BotOwner bot)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        return ContinueDryBehaviorInternal(bot, States.GetOrCreateValue(bot), null);
     }
 
     /// <summary>
@@ -630,14 +640,13 @@ public static class BotFleeController
     /// 4) Open extract -> Extract from raid.
     /// 5) Fallback -> Flee to distant cover (and stay dry-disengaged so vanilla never pulls it back).
     /// </summary>
-    public static bool ContinueDryBehavior(BotOwner bot, BotRuntimeState existingState = null, string lowerRole = null)
+    private static bool ContinueDryBehaviorInternal(BotOwner bot, BotRuntimeState state, string lowerRole)
     {
         if (bot == null || bot.IsDead)
         {
             return false;
         }
 
-        var state = existingState ?? States.GetOrCreateValue(bot);
         if (HasAnyAmmoLeft(bot, forceRefresh: true))
         {
             ClearIntent(bot, clearDryState: true);
