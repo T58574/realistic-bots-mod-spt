@@ -6,6 +6,11 @@ public record RealisticBotsConfig
     public bool DebugLogging { get; set; } = false;
 
     /// <summary>
+    /// When true, computes changes and logs summaries without mutating the bot database.
+    /// </summary>
+    public bool DryRun { get; set; } = false;
+
+    /// <summary>
     /// When true, HP and Energy/Hydration are only capped downward (Math.Min),
     /// so bots weakened by other mods are never buffed back up.
     /// </summary>
@@ -72,5 +77,7 @@ public record DifficultyLimitsConfig
     public float? MinAccuracySpeed { get; set; }
     public float? MinFirstContactAddSec { get; set; }
     public float? MaxFarDistance { get; set; }
+    public float? MaxMiddleDistance { get; set; }
+    public float? MaxVisibleDistanceWithLight { get; set; }
     public bool? DisableLookThroughGrass { get; set; }
 }
