@@ -3,9 +3,20 @@
 All notable changes to `RealisticBots` are documented in this file.
 
 ## Unreleased / Next Iteration
-- Live in-raid tuning of `v0.6.0` dry-bot scavenging, exfil routing, suppression morale, and wall-occlusion fair hearing across Factory/Customs/Streets.
-- Evaluate dynamic visor/helmet vision penalties (checking equipped & lowered `FaceShieldComponent`) for bosses and PMCs alike.
-- Evaluate lightweight ambient patrol/roam behavior when running without SAIN.
+- Live raid verification of `v0.7.0` (clean non-blinking corpse weapon swaps, PMC backpack stashing, ruined-armor swaps, dynamic visor/headset perception, calm mag repacking, blacked-leg painkillers & corpse med scavenging, and crippled extraction).
+- Next candidate features: punishing player reload/heal/dry-click within `15–18m`, PMC squad cover-fire pairing (`RetreatHeal`/`SeekWeapon` ally suppression).
+
+## v0.7.0 (Client) - 2026-12-25
+### Fixed
+- **Blinking weapons on source corpses:** switched all `ItemManipulator.Move`, `QuickFindAppropriatePlace`, and `Magazine.Apply` calls to `simulate: true` + `TryRunNetworkTransaction` callbacks so source corpse UI slots update cleanly without stuck pending icons.
+- **AFK crouch freeze after looting / `RetreatHeal`:** added an in-flight transaction guard (`_txInFlight` with `4.5s` safety timeout), refreshed `BotWeaponSelector` (`UpdateWeaponsList` + `IsWeaponReady = false` + `TryChangeToSlot`/`SetSlotItem`) only inside completion callbacks, aborted `RetreatHeal` if healing fails to start (`1.1s`) or if an armed enemy closes within `10m` with line of sight.
+
+### Added
+- **Smart Weapon Rotation (`EnableSmartWeaponRotation`):** dry PMCs stash their empty primary gun into their backpack when space permits (else drop it via `ThrowItem`), equip the scavenged loaded weapon directly into `FirstPrimaryWeapon`, and drop up to 2 empty incompatible mags to free vest/pocket space.
+- **Post-Combat Gear Upgrade (`EnableCombatGearUpgrade`):** calm bots with ruined armor (`<25%` durability) or low-tier scav guns (`<=10`-round mag) swap for intact armor (`>=55%`) or loaded rifles on nearby corpses (`<=18m`).
+- **Dynamic Headgear Vision & Hearing (`BotGearPerceptionPatch`, `EnableDynamicGearPerception`):** inspects actually equipped & lowered `FaceShieldComponent` (`Narrow`/`Wide` + visor cracks `Hits >= 2`), helmet `ArmorComponent.Deaf` (`EDeafStrength`), and active `EquipmentSlot.Earpiece` across all bots (bosses, PMCs, scavs), scaling `LookSensor.VisibleDist`/`ClearVisibleDist`/`VISIBLE_ANGLE` and `BotFairHearingPatch`.
+- **Tactical Magazine Repacking (`EnableTacticalMagRepack`):** calm bots (`>10s` out of combat) crouch in cover and pack loose compatible rounds into partial magazines via native `Magazine.Apply(..., 1, simulate: true)` at ~1.5 rounds/sec, cancelling immediately on enemy contact.
+- **Crippled / Blacked-Leg Survival & Med Scavenging (`BotMedSurvivalHelper`, `EnableCrippledSurvival`):** bots with blacked legs, heavy bleeds, or `<30% HP` take painkillers/stimulators/FirstAid in cover, search nearby corpses/ground for painkillers or medkits (`SeekMeds`, `<=35m`) when empty, and disengage to `Extract` when critically crippled with no meds available.
 
 ## v0.6.0 (Client) & v0.3.0 (Server) - 2026-12-25
 ### Fixed
