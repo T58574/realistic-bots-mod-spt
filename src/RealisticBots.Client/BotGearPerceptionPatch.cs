@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using EFT;
 using EFT.InventoryLogic;
@@ -190,6 +191,7 @@ public static class BotGearVisionPatch
     }
 
     private static readonly ConditionalWeakTable<LookSensor, BaseVisionState> BaseStates = new();
+    private static readonly FieldInfo VisibleAngleField = AccessTools.Field(typeof(LookSensor), nameof(LookSensor.VISIBLE_ANGLE));
 
     private static void Postfix(LookSensor __instance)
     {
@@ -207,7 +209,7 @@ public static class BotGearVisionPatch
 
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value)
         {
-            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle;
+            VisibleAngleField?.SetValue(__instance, state.BaseVisibleAngle);
             return;
         }
 
@@ -220,6 +222,6 @@ public static class BotGearVisionPatch
         }
 
         // Always compute from saved base angle so raising/removing a visor restores full FOV cleanly.
-        __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * angleMult;
+        VisibleAngleField?.SetValue(__instance, state.BaseVisibleAngle * angleMult);
     }
 }
