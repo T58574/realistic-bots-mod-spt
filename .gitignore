@@ -1,0 +1,15 @@
+bin/
+obj/
+out/
+dist/
+*.user
+*.suo
+*.cache
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+*.nupkg
+.env

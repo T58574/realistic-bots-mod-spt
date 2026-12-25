@@ -1,0 +1,391 @@
+{
+  "Enabled": true,
+  "DebugLogging": false,
+  "CapOnly": true,
+  "EnableHealthTweaks": true,
+  "EnableEnergyHydrationTweaks": true,
+  "EnableDifficultyTweaks": true,
+  "EnableReloadSkillNormalization": true,
+  "ExcludedRoles": [
+    "shooterbtr",
+    "ravangezryachiyevent",
+    "gifter",
+    "spiritspring",
+    "spiritwinter",
+    "peacemaker",
+    "skier",
+    "infectedassault",
+    "infectedcivil",
+    "infectedlaborant",
+    "infectedpmc",
+    "infectedtagilla",
+    "tagillahelperagro"
+  ],
+  "Groups": {
+    "scavs": {
+      "Enabled": true,
+      "Roles": ["assault"],
+      "BodyParts": {
+        "Head": 30,
+        "Chest": 65,
+        "Stomach": 55,
+        "LeftArm": 45,
+        "RightArm": 45,
+        "LeftLeg": 40,
+        "RightLeg": 40
+      },
+      "Energy": { "Min": 40, "Max": 65 },
+      "Hydration": { "Min": 40, "Max": 65 },
+      "NormalizeReloadSkill": false
+    },
+    "marksman_scavs": {
+      "Enabled": true,
+      "Roles": ["marksman"],
+      "BodyParts": {
+        "Head": 30,
+        "Chest": 75,
+        "Stomach": 63,
+        "LeftArm": 48,
+        "RightArm": 48,
+        "LeftLeg": 48,
+        "RightLeg": 48
+      },
+      "Energy": { "Min": 55, "Max": 80 },
+      "Hydration": { "Min": 55, "Max": 80 },
+      "NormalizeReloadSkill": false
+    },
+    "cursed_scavs": {
+      "Enabled": true,
+      "Roles": ["cursedassault", "crazyassaultevent"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 75,
+        "Stomach": 62,
+        "LeftArm": 47,
+        "RightArm": 47,
+        "LeftLeg": 47,
+        "RightLeg": 47
+      },
+      "Energy": { "Min": 40, "Max": 65 },
+      "Hydration": { "Min": 40, "Max": 65 },
+      "NormalizeReloadSkill": false
+    },
+    "pmc": {
+      "Enabled": true,
+      "Roles": ["pmcbear", "pmcusec", "bear", "usec"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 75, "Max": 100 },
+      "Hydration": { "Min": 75, "Max": 100 },
+      "NormalizeReloadSkill": false
+    },
+    "raiders": {
+      "Enabled": true,
+      "Roles": ["pmcbot"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 80,
+        "Stomach": 69,
+        "LeftArm": 54,
+        "RightArm": 54,
+        "LeftLeg": 54,
+        "RightLeg": 54
+      },
+      "Energy": { "Min": 60, "Max": 80 },
+      "Hydration": { "Min": 60, "Max": 80 },
+      "NormalizeReloadSkill": true
+    },
+    "rogues": {
+      "Enabled": true,
+      "Roles": ["exusec"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 85, "Max": 100 },
+      "Hydration": { "Min": 85, "Max": 100 },
+      "NormalizeReloadSkill": true
+    },
+    "bloodhounds": {
+      "Enabled": true,
+      "Roles": ["arenafighterevent"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 55,
+        "RightArm": 55,
+        "LeftLeg": 60,
+        "RightLeg": 60
+      },
+      "Energy": { "Min": 75, "Max": 100 },
+      "Hydration": { "Min": 75, "Max": 100 },
+      "NormalizeReloadSkill": true
+    },
+    "boss_reshala": {
+      "Enabled": true,
+      "Roles": ["bossbully"],
+      "BodyParts": {
+        "Head": 30,
+        "Chest": 70,
+        "Stomach": 56,
+        "LeftArm": 48,
+        "RightArm": 48,
+        "LeftLeg": 44,
+        "RightLeg": 44
+      },
+      "Energy": { "Min": 65, "Max": 85 },
+      "Hydration": { "Min": 65, "Max": 85 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 120,
+        "MaxVisibleAngle": 140,
+        "MaxHearingSense": 2.8,
+        "MinAccuracySpeed": 0.3,
+        "MinFirstContactAddSec": 0.35,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "guards_reshala": {
+      "Enabled": true,
+      "Roles": ["followerbully"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 80,
+        "Stomach": 69,
+        "LeftArm": 54,
+        "RightArm": 54,
+        "LeftLeg": 54,
+        "RightLeg": 54
+      },
+      "Energy": { "Min": 65, "Max": 85 },
+      "Hydration": { "Min": 65, "Max": 85 },
+      "NormalizeReloadSkill": true
+    },
+    "boss_shturman_and_guards": {
+      "Enabled": true,
+      "Roles": ["bosskojaniy", "followerkojaniy"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 80, "Max": 100 },
+      "Hydration": { "Min": 80, "Max": 100 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 160,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 3.0,
+        "MinAccuracySpeed": 0.3,
+        "MinFirstContactAddSec": 0.3,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "boss_elite_500": {
+      "Enabled": true,
+      "Roles": ["bossgluhar", "bosskilla", "bosskillaagro", "bosskolontay", "bossknight", "followerbigpipe", "followerbirdeye"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 95,
+        "Stomach": 80,
+        "LeftArm": 70,
+        "RightArm": 70,
+        "LeftLeg": 75,
+        "RightLeg": 75
+      },
+      "Energy": { "Min": 85, "Max": 100 },
+      "Hydration": { "Min": 85, "Max": 100 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 135,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 3.0,
+        "MinAccuracySpeed": 0.3,
+        "MinFirstContactAddSec": 0.3,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "guards_gluhar": {
+      "Enabled": true,
+      "Roles": ["followergluharscout", "followergluharassault", "followergluharsecurity"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 80, "Max": 100 },
+      "Hydration": { "Min": 80, "Max": 100 },
+      "NormalizeReloadSkill": true
+    },
+    "boss_400": {
+      "Enabled": true,
+      "Roles": [
+        "bosspartisan",
+        "bosstagilla",
+        "bosstagillaagro",
+        "bosssanitar",
+        "followersanitar",
+        "bossboar",
+        "followerboar",
+        "followerboarclose1",
+        "followerboarclose2",
+        "bossboarsniper",
+        "followerkolontayassault",
+        "followerkolontaysecurity"
+      ],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 80,
+        "Stomach": 69,
+        "LeftArm": 54,
+        "RightArm": 54,
+        "LeftLeg": 54,
+        "RightLeg": 54
+      },
+      "Energy": { "Min": 55, "Max": 80 },
+      "Hydration": { "Min": 55, "Max": 80 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 125,
+        "MaxVisibleAngle": 140,
+        "MaxHearingSense": 2.8,
+        "MinAccuracySpeed": 0.32,
+        "MinFirstContactAddSec": 0.35,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "boss_zryachiy_and_guards": {
+      "Enabled": true,
+      "Roles": ["bosszryachiy", "followerzryachiy"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 80,
+        "Stomach": 69,
+        "LeftArm": 54,
+        "RightArm": 54,
+        "LeftLeg": 54,
+        "RightLeg": 54
+      },
+      "Energy": { "Min": 60, "Max": 85 },
+      "Hydration": { "Min": 60, "Max": 85 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 220,
+        "MaxVisibleAngle": 125,
+        "MaxHearingSense": 2.5,
+        "MinScatteringPerMeter": 0.035,
+        "MinAccuracySpeed": 0.35,
+        "MinFirstContactAddSec": 0.45,
+        "MaxFarDistance": 260,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "cultists": {
+      "Enabled": true,
+      "Roles": ["sectantwarrior", "sectantoni", "sectantpredvestnik", "sectantprizrak"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 75,
+        "Stomach": 66,
+        "LeftArm": 52,
+        "RightArm": 52,
+        "LeftLeg": 50,
+        "RightLeg": 50
+      },
+      "Energy": { "Min": 50, "Max": 75 },
+      "Hydration": { "Min": 50, "Max": 75 },
+      "NormalizeReloadSkill": true
+    },
+    "cultist_priest": {
+      "Enabled": true,
+      "Roles": ["sectantpriest"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 80,
+        "Stomach": 69,
+        "LeftArm": 54,
+        "RightArm": 54,
+        "LeftLeg": 54,
+        "RightLeg": 54
+      },
+      "Energy": { "Min": 60, "Max": 80 },
+      "Hydration": { "Min": 60, "Max": 80 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 125,
+        "MaxVisibleAngle": 140,
+        "MaxHearingSense": 2.8,
+        "MinAccuracySpeed": 0.32,
+        "MinFirstContactAddSec": 0.35,
+        "DisableLookThroughGrass": true
+      }
+    }
+  },
+  "RoleOverrides": {
+    "bosskilla": {
+      "Difficulty": {
+        "MaxVisibleDistance": 75,
+        "MaxVisibleAngle": 95,
+        "MaxHearingSense": 2.4
+      }
+    },
+    "bosskillaagro": {
+      "Difficulty": {
+        "MaxVisibleDistance": 75,
+        "MaxVisibleAngle": 95,
+        "MaxHearingSense": 2.4
+      }
+    },
+    "bosstagilla": {
+      "Energy": { "Min": 50, "Max": 75 },
+      "Hydration": { "Min": 50, "Max": 75 },
+      "Difficulty": {
+        "MaxVisibleDistance": 65,
+        "MaxVisibleAngle": 90,
+        "MaxHearingSense": 2.2
+      }
+    },
+    "bosstagillaagro": {
+      "Energy": { "Min": 50, "Max": 75 },
+      "Hydration": { "Min": 50, "Max": 75 },
+      "Difficulty": {
+        "MaxVisibleDistance": 65,
+        "MaxVisibleAngle": 90,
+        "MaxHearingSense": 2.2
+      }
+    },
+    "bossgluhar": {
+      "Energy": { "Min": 90, "Max": 100 },
+      "Hydration": { "Min": 90, "Max": 100 }
+    },
+    "bosskolontay": {
+      "Energy": { "Min": 90, "Max": 100 },
+      "Hydration": { "Min": 90, "Max": 100 }
+    },
+    "bossboar": {
+      "Energy": { "Min": 60, "Max": 85 },
+      "Hydration": { "Min": 60, "Max": 85 }
+    }
+  }
+}
