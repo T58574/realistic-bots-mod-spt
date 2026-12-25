@@ -8,8 +8,9 @@ namespace RealisticBots.Client;
 
 /// <summary>
 /// Preserves sidearm switching when a bot still has ammo in another weapon slot.
-/// When ALL firearms are completely dry, stops endless weapon swapping and makes
-/// regular bots sprint away in panic (or melee-rush for Tagilla/Killa/Kolontay).
+/// When ALL firearms are completely dry, stops endless weapon swapping and calls
+/// BotFleeController.HandleDryNonMeleeBot (seek corpse -> flee -> cornered surrender),
+/// or switches to melee + Berserk for Tagilla/Killa/Kolontay.
 /// </summary>
 [HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo))]
 public static class BotNoAmmoSelectorPatch
@@ -51,12 +52,7 @@ public static class BotNoAmmoSelectorPatch
             return false;
         }
 
-        if (BotFleeController.MarkEmptyHandled(bot))
-        {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 2.5f, force: true);
-        }
-
-        BotFleeController.TriggerFlee(bot, BotFleeController.GetThreatPosition(bot, bot.Position), 12f, "selector dry");
+        BotFleeController.HandleDryNonMeleeBot(bot, role);
         return false;
     }
 }
@@ -94,12 +90,7 @@ public static class BotOutOfAmmoPatch
             return;
         }
 
-        if (BotFleeController.MarkEmptyHandled(bot))
-        {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 2.5f, force: true);
-        }
-
-        BotFleeController.TriggerFlee(bot, BotFleeController.GetThreatPosition(bot, bot.Position), 12f, "no mag for reload");
+        BotFleeController.HandleDryNonMeleeBot(bot, role);
     }
 }
 

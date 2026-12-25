@@ -9,8 +9,8 @@ using UnityEngine;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Adds dynamic combat morale reactions (active flee/retreat, tremor, berserk, contextual wounded voices)
-/// when a bot takes damage.
+/// Adds dynamic combat morale reactions (active flee/retreat, wounded retreat+heal,
+/// grenade/explosion shock, tremor, berserk, contextual wounded voices) when a bot takes damage.
 /// </summary>
 [HarmonyPatch(typeof(BotMemory), nameof(BotMemory.GetHit))]
 public static class BotMoralePatch
@@ -36,6 +36,27 @@ public static class BotMoralePatch
             return;
         }
 
+        var ahc = bot.HealthController as ActiveHealthController;
+        var shooterPos = damageInfo.Player?.iPlayer?.Position ?? (damageInfo.HitPoint != Vector3.zero ? damageInfo.HitPoint : bot.Position);
+
+        // Scenario 5: grenade / explosion contusion and shock (bypasses normal hit cooldown).
+        if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
+        {
+            try
+            {
+                ahc?.DoContusion(20f, 0.55f);
+                ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.GrenadeShock, 3f, force: true);
+                BotFleeController.TriggerFlee(bot, shooterPos, 7f, "explosion shock");
+            }
+            catch (Exception ex)
+            {
+                RealisticBotsClientPlugin.Log.LogWarning($"Grenade shock reaction failed: {ex.Message}");
+            }
+
+            return;
+        }
+
         var now = Time.time;
         var state = States.GetOrCreateValue(bot);
         if (now < state.NextAllowedTime)
@@ -51,10 +72,7 @@ public static class BotMoralePatch
             return;
         }
 
-        var ahc = bot.HealthController as ActiveHealthController;
         var lower = role.ToLowerInvariant();
-        var shooterPos = damageInfo.Player?.iPlayer?.Position ?? (damageInfo.HitPoint != Vector3.zero ? damageInfo.HitPoint : bot.Position);
-
         var hpRatio = 1f;
         if (ahc != null)
         {
@@ -68,6 +86,18 @@ public static class BotMoralePatch
         try
         {
             BotVoiceMap.TrySpeak(bot, hpRatio < 0.5f ? VoiceSituation.WoundedHeavy : VoiceSituation.WoundedLight, 2.5f);
+
+            // Scenario 1: wounded tactical bots retreat and heal when below 60% HP.
+            if (RealisticBotsClientPlugin.EnableRetreatHeal.Value && hpRatio < 0.60f && BotFleeController.IsTacticalHealRole(lower))
+            {
+                var firstAid = bot.Medecine?.FirstAid;
+                if (firstAid != null && firstAid.Damaged && firstAid.Have2Do && firstAid.CanUseByTime())
+                {
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
+                    BotFleeController.TriggerFlee(bot, shooterPos, 6f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
+                    return;
+                }
+            }
 
             if (BotFleeController.IsCowardRole(lower))
             {
@@ -122,6 +152,13 @@ public static class BotMoralePatch
             RealisticBotsClientPlugin.Log.LogWarning($"Failed combat morale reaction for '{role}': {ex.Message}");
         }
     }
+
+    private static bool IsExplosiveDamage(EDamageType type) =>
+        type is EDamageType.Explosion
+            or EDamageType.GrenadeFragment
+            or EDamageType.Landmine
+            or EDamageType.ThermobaricExplosion
+            or EDamageType.Artillery;
 
     private static bool Roll(float chance) => chance > 0f && Rng.NextDouble() < chance;
 }

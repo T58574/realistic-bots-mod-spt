@@ -14,9 +14,18 @@ public enum VoiceSituation
     Reloading,
     DrySwitchSidearm,
     OutOfAmmoFlee,
+    OutOfAmmoSeekCorpse,
     MeleeRush,
     Berserk,
     PanicFlee,
+    SurrenderCornered,
+    AllyDown,
+    BossDown,
+    RetreatHeal,
+    GrenadeShock,
+    PushDryEnemy,
+    ScavengeCorpse,
+    BackInFight,
     IdleAmbient
 }
 
@@ -108,6 +117,14 @@ public static class BotVoiceMap
         EPhraseTrigger.OnBeingHurtDissapoinment
     ];
 
+    private static readonly EPhraseTrigger[] OutOfAmmoSeekCorpsePhrases =
+    [
+        EPhraseTrigger.NeedWeapon,
+        EPhraseTrigger.LootWeapon,
+        EPhraseTrigger.LootBody,
+        EPhraseTrigger.NeedAmmo
+    ];
+
     private static readonly EPhraseTrigger[] PanicFleePhrases =
     [
         EPhraseTrigger.GetBack,
@@ -116,6 +133,73 @@ public static class BotVoiceMap
         EPhraseTrigger.CoverMe,
         EPhraseTrigger.OnBeingHurt,
         EPhraseTrigger.OnBeingHurtDissapoinment
+    ];
+
+    private static readonly EPhraseTrigger[] SurrenderPhrases =
+    [
+        EPhraseTrigger.HoldFire,
+        EPhraseTrigger.DontKnow,
+        EPhraseTrigger.OnAgony,
+        EPhraseTrigger.OnBeingHurtDissapoinment,
+        EPhraseTrigger.NeedHelp
+    ];
+
+    private static readonly EPhraseTrigger[] AllyDownPhrases =
+    [
+        EPhraseTrigger.OnFriendlyDown,
+        EPhraseTrigger.ScavDown,
+        EPhraseTrigger.Down,
+        EPhraseTrigger.GetInCover
+    ];
+
+    private static readonly EPhraseTrigger[] BossDownPhrases =
+    [
+        EPhraseTrigger.OnFriendlyDown,
+        EPhraseTrigger.ScavDown,
+        EPhraseTrigger.NeedHelp,
+        EPhraseTrigger.GetBack,
+        EPhraseTrigger.OnBeingHurtDissapoinment
+    ];
+
+    private static readonly EPhraseTrigger[] HealPhrases =
+    [
+        EPhraseTrigger.StartHeal,
+        EPhraseTrigger.NeedMedkit,
+        EPhraseTrigger.CoverMe,
+        EPhraseTrigger.GetInCover
+    ];
+
+    private static readonly EPhraseTrigger[] GrenadeShockPhrases =
+    [
+        EPhraseTrigger.OnEnemyGrenade,
+        EPhraseTrigger.OnGrenade,
+        EPhraseTrigger.GetBack,
+        EPhraseTrigger.HurtHeavy
+    ];
+
+    private static readonly EPhraseTrigger[] PushDryPhrases =
+    [
+        EPhraseTrigger.Gogogo,
+        EPhraseTrigger.GoForward,
+        EPhraseTrigger.Suppress,
+        EPhraseTrigger.OnFight,
+        EPhraseTrigger.Provocation
+    ];
+
+    private static readonly EPhraseTrigger[] ScavengePhrases =
+    [
+        EPhraseTrigger.LootBody,
+        EPhraseTrigger.OnLoot,
+        EPhraseTrigger.CheckHim,
+        EPhraseTrigger.GoLoot
+    ];
+
+    private static readonly EPhraseTrigger[] BackInFightPhrases =
+    [
+        EPhraseTrigger.Ready,
+        EPhraseTrigger.OnPosition,
+        EPhraseTrigger.OnFight,
+        EPhraseTrigger.LootWeapon
     ];
 
     private static readonly EPhraseTrigger[] MeleeRushPhrases =
@@ -171,7 +255,16 @@ public static class BotVoiceMap
             VoiceSituation.Reloading => ReloadPhrases,
             VoiceSituation.DrySwitchSidearm => DrySwitchPhrases,
             VoiceSituation.OutOfAmmoFlee => OutOfAmmoFleePhrases,
+            VoiceSituation.OutOfAmmoSeekCorpse => OutOfAmmoSeekCorpsePhrases,
             VoiceSituation.PanicFlee => PanicFleePhrases,
+            VoiceSituation.SurrenderCornered => SurrenderPhrases,
+            VoiceSituation.AllyDown => AllyDownPhrases,
+            VoiceSituation.BossDown => BossDownPhrases,
+            VoiceSituation.RetreatHeal => HealPhrases,
+            VoiceSituation.GrenadeShock => GrenadeShockPhrases,
+            VoiceSituation.PushDryEnemy => PushDryPhrases,
+            VoiceSituation.ScavengeCorpse => ScavengePhrases,
+            VoiceSituation.BackInFight => BackInFightPhrases,
             VoiceSituation.MeleeRush => MeleeRushPhrases,
             VoiceSituation.Berserk => BerserkPhrases,
             VoiceSituation.IdleAmbient => IdlePhrases,

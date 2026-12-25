@@ -10,7 +10,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.3.0";
+    public const string PluginVersion = "0.4.0";
 
     internal static ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
@@ -22,6 +22,14 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableFleeBehavior { get; private set; }
     internal static ConfigEntry<bool> EnableExpandedVoices { get; private set; }
     internal static ConfigEntry<bool> EnableFairHearing { get; private set; }
+
+    internal static ConfigEntry<bool> EnableRetreatHeal { get; private set; }
+    internal static ConfigEntry<bool> EnableAllyDeathMorale { get; private set; }
+    internal static ConfigEntry<bool> EnableCorneredSurrender { get; private set; }
+    internal static ConfigEntry<bool> EnablePostCombatScavenge { get; private set; }
+    internal static ConfigEntry<bool> EnableGrenadeShock { get; private set; }
+    internal static ConfigEntry<bool> EnablePushDryEnemy { get; private set; }
+    internal static ConfigEntry<bool> EnableSeekCorpseWhenDry { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
 
@@ -103,7 +111,15 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
             "Voices",
             "EnableExpandedVoices",
             true,
-            "Enable expanded contextual voice reactions (first contact, lost visual, wounded severity, reload, dry switch, flee, berserk, ambient mumble).");
+            "Enable expanded contextual voice reactions (first contact, lost visual, wounded severity, reload, dry switch, flee, heal, loot, berserk, ambient mumble).");
+
+        EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover and trigger FirstAid.");
+        EnableAllyDeathMorale = Config.Bind("Scenarios", "EnableAllyDeathMorale", true, "Squadmates react to ally/boss deaths with panic/tremor or berserk.");
+        EnableCorneredSurrender = Config.Bind("Scenarios", "EnableCorneredSurrender", true, "Cornered unarmed scavs stop aiming empty guns and cower.");
+        EnablePostCombatScavenge = Config.Bind("Scenarios", "EnablePostCombatScavenge", true, "After combat ends, bots move toward nearby fresh corpses (works alongside Looting Bots).");
+        EnableGrenadeShock = Config.Bind("Scenarios", "EnableGrenadeShock", true, "Explosive damage applies contusion, tremor, shout, and retreat.");
+        EnablePushDryEnemy = Config.Bind("Scenarios", "EnablePushDryEnemy", true, "Nearby aggressive enemies rush when an enemy runs completely dry.");
+        EnableSeekCorpseWhenDry = Config.Bind("Scenarios", "EnableSeekCorpseWhenDry", true, "Dry bots sprint to the nearest corpse to scavenge a weapon, then return to combat.");
 
         EnableFairHearing = Config.Bind(
             "FairHearing",

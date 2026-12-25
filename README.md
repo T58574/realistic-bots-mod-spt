@@ -4,7 +4,14 @@ Realistic bot rebalance for Single Player Tarkov (`SPT 4.1.x`, `.NET 10`).
 
 The mod is split into two independent layers to avoid breaking other AI mods:
 - **Stage 1 (`src/RealisticBots.Server`, v0.2.0)**: server-side mod that tunes bot HP (`BodyParts`), `Energy`/`Hydration`, `BotReload` skill normalization, finite bot ammo (`BotConfig.SecureContainerAmmoStackCount = 0`), and baseline `difficulty` limits (`VisibleDistance`, `VisibleAngle`, `HearingSense`, `ScatteringPerMeter`, `AccuratySpeed`, `FirstContactAddSec`, `LookThroughGrass`).
-- **Stage 2 (`src/RealisticBots.Client`, v0.3.0)**: BepInEx client plugin (`netstandard2.1` + Harmony) that disables Kollontay's forced weapon-misfire/panic aura (`ActiveHealthController.AddMisfireEffect`), applies randomized spawn effects (`Pain`, `Contusion`, `Tremor`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`), adds dynamic combat morale (`Panic`/`Tremor`/`Berserk` on hit & reload stress), active NavMesh fleeing when wounded or completely dry (`BotFleeController`, while preserving sidearm switching when pistol/secondary still has ammo), melee rush for Tagilla/Killa/Kolontay when dry, expanded contextual voice map (`BotVoiceMap`), and fair hearing scaling (`BotHearingSensor.IsSoundHeard`).
+- **Stage 2 (`src/RealisticBots.Client`, v0.4.0)**: BepInEx client plugin (`netstandard2.1` + Harmony) that disables Kollontay's forced weapon-misfire/panic aura, applies randomized spawn effects (`Pain`, `Contusion`, `Tremor`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`), adds fair hearing scaling, expanded contextual voice map (`BotVoiceMap`), and 7 dynamic combat scenarios:
+  1. Wounded tactical bots (`<60%` HP) retreat to cover and trigger `FirstAid`.
+  2. Squadmates panic/tremor (or berserk for Gluhar/Killa/Tagilla guards) when a boss or ally dies.
+  3. Cornered unarmed scavs stop aiming empty guns and cower.
+  4. Out-of-combat bots move toward nearby fresh corpses (works smoothly alongside `Looting Bots`).
+  5. Explosive damage applies contusion, tremor, shout, and retreat.
+  6. Nearby aggressive enemies push when an enemy runs completely dry.
+  7. Dry bots sprint to the nearest corpse to scavenge a weapon, then return to combat once armed again (sidearm switching is preserved while pistol/secondary still has ammo).
 
 ## Как это не конфликтует с другими модами
 - Загружается на `OnLoadOrder.PostLoad + 100`.
