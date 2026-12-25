@@ -112,7 +112,7 @@ public static class BotReloadStressPatch
             return;
         }
 
-        BotVoiceMap.TrySpeak(bot, VoiceSituation.Reloading, 5f);
+        BotVoiceMap.TrySpeak(bot, VoiceSituation.Reloading, 14f);
 
         if (!RealisticBotsClientPlugin.EnableCombatMorale.Value)
         {

@@ -10,7 +10,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.4.0";
+    public const string PluginVersion = "0.4.1";
 
     internal static ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
@@ -116,7 +116,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover and trigger FirstAid.");
         EnableAllyDeathMorale = Config.Bind("Scenarios", "EnableAllyDeathMorale", true, "Squadmates react to ally/boss deaths with panic/tremor or berserk.");
         EnableCorneredSurrender = Config.Bind("Scenarios", "EnableCorneredSurrender", true, "Cornered unarmed scavs stop aiming empty guns and cower.");
-        EnablePostCombatScavenge = Config.Bind("Scenarios", "EnablePostCombatScavenge", true, "After combat ends, bots move toward nearby fresh corpses (works alongside Looting Bots).");
+        EnablePostCombatScavenge = Config.Bind("Scenarios", "EnablePostCombatScavenge", false, "After combat ends, nudge bots toward nearby fresh corpses (default false to avoid fighting Looting Bots BigBrain layers).");
         EnableGrenadeShock = Config.Bind("Scenarios", "EnableGrenadeShock", true, "Explosive damage applies contusion, tremor, shout, and retreat.");
         EnablePushDryEnemy = Config.Bind("Scenarios", "EnablePushDryEnemy", true, "Nearby aggressive enemies rush when an enemy runs completely dry.");
         EnableSeekCorpseWhenDry = Config.Bind("Scenarios", "EnableSeekCorpseWhenDry", true, "Dry bots sprint to the nearest corpse to scavenge a weapon, then return to combat.");
