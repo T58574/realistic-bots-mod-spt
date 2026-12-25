@@ -77,6 +77,12 @@ public static class BotSpawnEffectsPatch
                     applied.Add("Contusion");
                 }
 
+                if (Roll(RealisticBotsClientPlugin.ScavTremorChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
+                }
+
                 if (Roll(RealisticBotsClientPlugin.ScavArmFractureChance.Value))
                 {
                     ahc.DoFracture(PickRandomArm());
@@ -98,6 +104,12 @@ public static class BotSpawnEffectsPatch
                     applied.Add("Contusion");
                 }
 
+                if (Roll(RealisticBotsClientPlugin.ScavTremorChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
+                }
+
                 if (Roll(RealisticBotsClientPlugin.ScavPainChance.Value * 0.7f))
                 {
                     ahc.DoPain(PickRandomTorso(), 0f, 180f, 20f, 0.4f);
@@ -117,16 +129,55 @@ public static class BotSpawnEffectsPatch
                 break;
 
             case "pmcbot":
+                if (Roll(RealisticBotsClientPlugin.BossContusionChance.Value))
+                {
+                    ahc.DoContusion(30f, 0.45f);
+                    applied.Add("Contusion");
+                }
+
+                if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value * 0.75f))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
+                }
+
+                break;
+
             case "exusec":
             case "bosskilla":
             case "bosskillaagro":
-            case "bosstagilla":
-            case "bosstagillaagro":
             case "bosskojaniy":
                 if (Roll(RealisticBotsClientPlugin.BossContusionChance.Value))
                 {
                     ahc.DoContusion(30f, 0.45f);
                     applied.Add("Contusion");
+                }
+
+                break;
+
+            case "bosstagilla":
+            case "bosstagillaagro":
+                if (Roll(RealisticBotsClientPlugin.BossContusionChance.Value))
+                {
+                    ahc.DoContusion(30f, 0.45f);
+                    applied.Add("Contusion");
+                }
+
+                if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
+                }
+
+                break;
+
+            case "bosspartisan":
+            case "bosssanitar":
+            case "followersanitar":
+                if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
                 }
 
                 break;
@@ -140,6 +191,12 @@ public static class BotSpawnEffectsPatch
                 {
                     ahc.DoContusion(25f, 0.45f);
                     applied.Add("Contusion");
+                }
+
+                if (Roll(RealisticBotsClientPlugin.CultistTremorChance.Value))
+                {
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    applied.Add("Tremor");
                 }
 
                 if (Roll(RealisticBotsClientPlugin.CultistLightBleedChance.Value))

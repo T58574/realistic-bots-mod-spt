@@ -3,8 +3,8 @@
 Realistic bot rebalance for Single Player Tarkov (`SPT 4.1.x`, `.NET 10`).
 
 The mod is split into two independent layers to avoid breaking other AI mods:
-- **Stage 1 (`src/RealisticBots.Server`)**: server-side mod that tunes bot HP (`BodyParts`), `Energy`/`Hydration`, `BotReload` skill normalization, and baseline `difficulty` limits (`VisibleDistance`, `VisibleAngle`, `HearingSense`, `ScatteringPerMeter`, `AccuratySpeed`, `FirstContactAddSec`, `LookThroughGrass`).
-- **Stage 2 (`src/RealisticBots.Client`)**: BepInEx client plugin (`netstandard2.1` + Harmony) that disables Kollontay's forced weapon-misfire/panic aura (`ActiveHealthController.AddMisfireEffect`) and applies configurable, safe-by-default randomized spawn effects (`Pain`, `Contusion`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`).
+- **Stage 1 (`src/RealisticBots.Server`, v0.2.0)**: server-side mod that tunes bot HP (`BodyParts`), `Energy`/`Hydration`, `BotReload` skill normalization, finite bot ammo (`BotConfig.SecureContainerAmmoStackCount = 0`), and baseline `difficulty` limits (`VisibleDistance`, `VisibleAngle`, `HearingSense`, `ScatteringPerMeter`, `AccuratySpeed`, `FirstContactAddSec`, `LookThroughGrass`).
+- **Stage 2 (`src/RealisticBots.Client`, v0.2.0)**: BepInEx client plugin (`netstandard2.1` + Harmony) that disables Kollontay's forced weapon-misfire/panic aura (`ActiveHealthController.AddMisfireEffect`), applies randomized spawn effects (`Pain`, `Contusion`, `Tremor`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`), adds dynamic combat morale (`Panic`/`Tremor`/`Berserk` on hit & reload stress), out-of-ammo panic (`ShallRunIfNoAmmo` + `OnOutOfAmmo`), and fair hearing scaling (`BotHearingSensor.IsSoundHeard`).
 
 ## Как это не конфликтует с другими модами
 - Загружается на `OnLoadOrder.PostLoad + 100`.
@@ -60,7 +60,8 @@ dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 - **AFK-боты:** проверь конфиг `Ai Limit` (`com.dvize.ailimit.cfg`). Значение `[Bot Limit (At Distance)] = 6` замораживает всех ботов сверх 6 активных на карте; `Delay frames before recheck bots = 300` добавляет до 5 секунд задержки пробуждения при 60 FPS.
 - **Реакция на звук сквозь стены:** в `SAIN` (`F6`) и его `CoreOverrides.json` двери слышны на `40 м` (выбивание на `70 м`). Ослабь **Hearing** и **Vision** в меню `SAIN` или рассмотри постепенную замену из [docs/STAGE2_DESIGN.md](docs/STAGE2_DESIGN.md).
 
-## Новые флаги в `config.json`
+## Новые флаги в `config.json` (v0.2.0)
+- `EnableFiniteAmmo: true` и `SecureContainerAmmoStackCount: 0` — убирает скрытые `20` стаков патронов из `SecuredContainer` ботов, чтобы они воевали только реальными магазинами и россыпью в карманах/разгрузке.
 - `DryRun: true` — считает и логирует изменения без записи в базу.
 - `DebugLogging: true` — печатает предупреждения (дубли ролей, выход за границы) и сводку по каждой роли (`HP до -> после`).
 - `MaxMiddleDistance` / `MaxVisibleDistanceWithLight` — по умолчанию ограничиваются значением `MaxVisibleDistance`, чтобы фонарик не давал боссу в маске обзор на 200 м.

@@ -6,6 +6,8 @@
   "EnableEnergyHydrationTweaks": true,
   "EnableDifficultyTweaks": true,
   "EnableReloadSkillNormalization": true,
+  "EnableFiniteAmmo": true,
+  "SecureContainerAmmoStackCount": 0,
   "ExcludedRoles": [
     "shooterbtr",
     "ravangezryachiyevent",

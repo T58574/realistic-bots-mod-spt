@@ -3,6 +3,7 @@ using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Server;
+using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace RealisticBots.Server;
@@ -11,7 +12,8 @@ namespace RealisticBots.Server;
 public class RealisticBotsPatcher(
     ISptLogger<RealisticBotsPatcher> logger,
     ModHelper modHelper,
-    BotTable botTable) : IOnLoad
+    BotTable botTable,
+    BotConfig botConfig) : IOnLoad
 {
     private const string ConfigFileName = "config.json";
 
@@ -38,6 +40,24 @@ public class RealisticBotsPatcher(
 
         var report = BotPatchEngine.Apply(botTable.Types, config);
 
+        var finiteAmmoSummary = "unchanged";
+        if (config.EnableFiniteAmmo)
+        {
+            var nextStacks = Math.Max(0, config.SecureContainerAmmoStackCount);
+            var prevStacks = botConfig.SecureContainerAmmoStackCount;
+            if (config.CapOnly)
+            {
+                nextStacks = Math.Min(prevStacks, nextStacks);
+            }
+
+            if (!config.DryRun)
+            {
+                botConfig.SecureContainerAmmoStackCount = nextStacks;
+            }
+
+            finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks";
+        }
+
         if (config.DebugLogging)
         {
             foreach (var warning in report.Warnings)
@@ -57,9 +77,10 @@ public class RealisticBotsPatcher(
 
         var modeLabel = config.DryRun ? "DRY-RUN" : "APPLIED";
         logger.Success(
-            $"[RealisticBots] Stage 1 {modeLabel}: {report.TouchedRoles.Count} bot roles " +
+            $"[RealisticBots] v0.2.0 {modeLabel}: {report.TouchedRoles.Count} bot roles " +
             $"(HP: {report.HealthUpdated}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
-            $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, CapOnly: {config.CapOnly}).");
+            $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, " +
+            $"ReserveAmmo: {finiteAmmoSummary}, CapOnly: {config.CapOnly}).");
 
         return Task.CompletedTask;
     }

@@ -21,6 +21,13 @@ public record RealisticBotsConfig
     public bool EnableDifficultyTweaks { get; set; } = true;
     public bool EnableReloadSkillNormalization { get; set; } = true;
 
+    /// <summary>
+    /// Replaces SPT's hidden reserve ammo stacks inside bots' SecuredContainer (default vanilla is 20 stacks).
+    /// Setting SecureContainerAmmoStackCount = 0 makes bots use only the real magazines and pocket ammo they spawned with.
+    /// </summary>
+    public bool EnableFiniteAmmo { get; set; } = true;
+    public int SecureContainerAmmoStackCount { get; set; } = 0;
+
     public List<string> ExcludedRoles { get; set; } = [];
     public Dictionary<string, GroupConfig> Groups { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, RoleOverrideConfig> RoleOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
