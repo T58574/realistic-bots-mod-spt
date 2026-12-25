@@ -10,6 +10,7 @@ public sealed class PatchReport
     public int EnergyHydrationUpdated { get; set; }
     public int DifficultyUpdated { get; set; }
     public int ReloadSkillUpdated { get; set; }
+    public int RandomDropDisabled { get; set; }
     public List<string> Warnings { get; } = [];
     public List<string> RoleSummaries { get; } = [];
 }
@@ -170,6 +171,12 @@ public static class BotPatchEngine
         {
             report.ReloadSkillUpdated++;
             changes.Add("BotReload removed");
+        }
+
+        if (config.DisableRandomItemDrop && DisableRandomDropItem(botType, config.DryRun))
+        {
+            report.RandomDropDisabled++;
+            changes.Add("RandomDrop disabled");
         }
 
         if (changes.Count > 0)
@@ -465,6 +472,30 @@ public static class BotPatchEngine
         }
 
         return true;
+    }
+
+    public static bool DisableRandomDropItem(BotType botType, bool dryRun)
+    {
+        if (botType.BotDifficulty is null || botType.BotDifficulty.Count == 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        foreach (var difficulty in botType.BotDifficulty.Values)
+        {
+            if (difficulty.Patrol?.DoRandomDropItem == true)
+            {
+                if (!dryRun)
+                {
+                    difficulty.Patrol.DoRandomDropItem = false;
+                }
+
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     public static BodyPartsConfig? MergeBodyParts(BodyPartsConfig? baseCfg, BodyPartsConfig? overrideCfg)

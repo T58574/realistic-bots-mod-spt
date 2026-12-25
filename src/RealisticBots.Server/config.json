@@ -8,6 +8,7 @@
   "EnableReloadSkillNormalization": true,
   "EnableFiniteAmmo": true,
   "SecureContainerAmmoStackCount": 0,
+  "DisableRandomItemDrop": true,
   "ExcludedRoles": [
     "shooterbtr",
     "ravangezryachiyevent",

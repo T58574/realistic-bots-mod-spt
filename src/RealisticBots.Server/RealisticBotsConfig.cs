@@ -28,6 +28,12 @@ public record RealisticBotsConfig
     public bool EnableFiniteAmmo { get; set; } = true;
     public int SecureContainerAmmoStackCount { get; set; } = 0;
 
+    /// <summary>
+    /// When true, sets Patrol.DO_RANDOM_DROP_ITEM = false across managed roles so vanilla
+    /// BotRandomPlanItemDropper stops randomly throwing items on the floor during peaceful patrols.
+    /// </summary>
+    public bool DisableRandomItemDrop { get; set; } = true;
+
     public List<string> ExcludedRoles { get; set; } = [];
     public Dictionary<string, GroupConfig> Groups { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, RoleOverrideConfig> RoleOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);

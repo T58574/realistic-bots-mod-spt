@@ -75,12 +75,13 @@ public class RealisticBotsPatcher(
             logger.Warning($"[RealisticBots] {report.Warnings.Count} config warning(s) encountered. Set DebugLogging=true for details.");
         }
 
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.3.0";
         var modeLabel = config.DryRun ? "DRY-RUN" : "APPLIED";
         logger.Success(
-            $"[RealisticBots] v0.2.0 {modeLabel}: {report.TouchedRoles.Count} bot roles " +
+            $"[RealisticBots] v{version} {modeLabel}: {report.TouchedRoles.Count} bot roles " +
             $"(HP: {report.HealthUpdated}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
             $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, " +
-            $"ReserveAmmo: {finiteAmmoSummary}, CapOnly: {config.CapOnly}).");
+            $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, CapOnly: {config.CapOnly}).");
 
         return Task.CompletedTask;
     }

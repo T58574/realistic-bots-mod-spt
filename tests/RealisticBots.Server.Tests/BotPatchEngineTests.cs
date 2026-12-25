@@ -305,6 +305,7 @@ public class BotPatchEngineTests
         Assert.NotNull(cfg);
         Assert.True(cfg.Enabled);
         Assert.True(cfg.CapOnly);
+        Assert.True(cfg.DisableRandomItemDrop);
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var group in cfg.Groups.Values)
@@ -314,5 +315,26 @@ public class BotPatchEngineTests
                 Assert.True(seen.Add(role), $"Duplicate role '{role}' in config.json");
             }
         }
+    }
+
+    [Fact]
+    public void DisableRandomItemDrop_ClearsPatrolRandomDropFlag()
+    {
+        var bot = MakeBot();
+        bot.BotDifficulty["normal"].Patrol.DoRandomDropItem = true;
+
+        var bots = new Dictionary<string, BotType?> { ["bear"] = bot };
+        var cfg = new RealisticBotsConfig
+        {
+            DisableRandomItemDrop = true,
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["pmc"] = new GroupConfig { Roles = ["bear"] }
+            }
+        };
+
+        var report = BotPatchEngine.Apply(bots, cfg);
+        Assert.Equal(1, report.RandomDropDisabled);
+        Assert.False(bots["bear"]!.BotDifficulty["normal"].Patrol.DoRandomDropItem);
     }
 }
