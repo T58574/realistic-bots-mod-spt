@@ -17,6 +17,7 @@ public enum VoiceSituation
     OutOfAmmoSeekCorpse,
     Extracting,
     Suppressed,
+    CoveringAlly,
     MeleeRush,
     Berserk,
     PanicFlee,
@@ -147,6 +148,13 @@ public static class BotVoiceMap
         EPhraseTrigger.GetInCover,
         EPhraseTrigger.Suppress,
         EPhraseTrigger.GetBack
+    ];
+
+    private static readonly EPhraseTrigger[] CoveringAllyPhrases =
+    [
+        EPhraseTrigger.Covering,
+        EPhraseTrigger.Suppress,
+        EPhraseTrigger.HoldPosition
     ];
 
     private static readonly EPhraseTrigger[] PanicFleePhrases =
@@ -299,6 +307,7 @@ public static class BotVoiceMap
             VoiceSituation.OutOfAmmoSeekCorpse => OutOfAmmoSeekCorpsePhrases,
             VoiceSituation.Extracting => ExtractingPhrases,
             VoiceSituation.Suppressed => SuppressedPhrases,
+            VoiceSituation.CoveringAlly => CoveringAllyPhrases,
             VoiceSituation.PanicFlee => PanicFleePhrases,
             VoiceSituation.SurrenderCornered => SurrenderPhrases,
             VoiceSituation.AllyDown => AllyDownPhrases,

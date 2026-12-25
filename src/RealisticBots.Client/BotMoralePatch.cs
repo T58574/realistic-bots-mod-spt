@@ -124,11 +124,14 @@ public static class BotMoralePatch
                 return;
             }
 
-            // Wounded tactical bots retreat to cover and heal when below 60% HP.
-            if (RealisticBotsClientPlugin.EnableRetreatHeal.Value && hpRatio < 0.60f && BotFleeController.IsTacticalHealRole(lower))
+            // Wounded tactical bots retreat to cover and heal when below 60% HP (respecting heal cooldown).
+            if (RealisticBotsClientPlugin.EnableRetreatHeal.Value
+                && hpRatio < 0.60f
+                && BotFleeController.IsTacticalHealRole(lower)
+                && BotFleeController.CanAttemptHealNow(bot))
             {
-                var firstAid = bot.Medecine?.FirstAid;
-                if (firstAid != null && firstAid.Damaged && firstAid.Have2Do && firstAid.CanUseByTime())
+                var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
+                if (BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med))
                 {
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
                     BotFleeController.TriggerFlee(bot, shooterPos, 8f, $"retreat to heal ({hpRatio:P0})", healAfter: true);

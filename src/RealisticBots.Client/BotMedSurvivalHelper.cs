@@ -128,31 +128,28 @@ public static class BotMedSurvivalHelper
         return false;
     }
 
-    public static bool HasUsableHealOrBleedMed(BotOwner bot)
+    public static bool HasUsableHealOrBleedMed(BotOwner bot, BotMedicalStatus med)
     {
         if (bot == null)
         {
             return false;
         }
 
-        try
+        var firstAid = bot.Medecine?.FirstAid;
+        if (firstAid == null || !firstAid.Damaged || !firstAid.Have2Do || !firstAid.CanUseByTime())
         {
-            var firstAid = bot.Medecine?.FirstAid;
-            if (firstAid != null && firstAid.Have2Do && firstAid.CanUseByTime())
-            {
-                return true;
-            }
-        }
-        catch
-        {
-            // Fall through to inventory scan.
+            return false;
         }
 
         var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
         if (equipment == null)
         {
-            return false;
+            return true;
         }
+
+        var hasHeavyBleedCure = false;
+        var hasLightBleedCure = false;
+        var hasHpMed = false;
 
         for (var i = 0; i < StorageSlots.Length; i++)
         {
@@ -164,14 +161,43 @@ public static class BotMedSurvivalHelper
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Meds med && IsHealOrBleedItem(med))
+                if (item is not Meds m)
                 {
-                    return true;
+                    continue;
+                }
+
+                var effects = m.HealthEffectsComponent?.DamageEffects;
+                if (effects != null)
+                {
+                    if (effects.ContainsKey(EDamageEffectType.HeavyBleeding))
+                    {
+                        hasHeavyBleedCure = true;
+                    }
+
+                    if (effects.ContainsKey(EDamageEffectType.LightBleeding))
+                    {
+                        hasLightBleedCure = true;
+                    }
+                }
+
+                if (m.MedKitComponent != null && m.MedKitComponent.HpResource > 15f)
+                {
+                    hasHpMed = true;
                 }
             }
         }
 
-        return false;
+        if (med.HasHeavyBleed && !hasHeavyBleedCure)
+        {
+            return false;
+        }
+
+        if (med.HasLightBleed && !hasLightBleedCure && !hasHpMed)
+        {
+            return false;
+        }
+
+        return hasHpMed || hasHeavyBleedCure || hasLightBleedCure;
     }
 
     public static bool TryUsePainkiller(BotOwner bot)

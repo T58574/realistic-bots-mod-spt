@@ -43,7 +43,14 @@ public static class BotFleeController
         // Extract state
         public string ExfilName;
         public Vector3? LastFailedExfilPos;
+
+        // Squad cover-fire & player-vulnerability push cooldowns
+        public float HoldLineUntil;
+        public float NextCoverFireTime;
+        public float NextPlayerPushTime;
     }
+
+    private static float _nextGlobalPlayerPushTime;
 
     private static readonly System.Random Rng = new();
     private static readonly ConditionalWeakTable<BotOwner, BotRuntimeState> States = new();
@@ -464,6 +471,21 @@ public static class BotFleeController
         return false;
     }
 
+    public static bool CanAttemptHealNow(BotOwner bot)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        return !States.TryGetValue(bot, out var state) || Time.time >= state.NextHealTime;
+    }
+
+    public static bool IsHoldingLineForAlly(BotOwner bot)
+    {
+        return bot != null && States.TryGetValue(bot, out var state) && Time.time < state.HoldLineUntil;
+    }
+
     public static bool TriggerFlee(BotOwner bot, Vector3 threatPos, float durationSec, string reason, bool healAfter = false)
     {
         if (!RealisticBotsClientPlugin.EnableFleeBehavior.Value || bot == null || bot.IsDead)
@@ -473,6 +495,13 @@ public static class BotFleeController
 
         var now = Time.time;
         var state = States.GetOrCreateValue(bot);
+
+        // If this bot is actively covering a retreating squadmate, don't panic-flee unless forced to heal.
+        if (!healAfter && !state.IsDryDisengaged && now < state.HoldLineUntil)
+        {
+            return false;
+        }
+
         state.Intent = healAfter ? BotMoraleIntent.RetreatHeal : BotMoraleIntent.Flee;
         state.IntentUntil = now + durationSec;
         state.TargetPos = threatPos;
@@ -483,6 +512,11 @@ public static class BotFleeController
             bot.Memory.SetPanicPoint(new PlaceForCheck(threatPos, PlaceForCheckType.danger), true);
         }
 
+        if (healAfter)
+        {
+            TriggerSquadCoverFire(bot, threatPos, "retreat to heal");
+        }
+
         if (RealisticBotsClientPlugin.DebugLogging.Value)
         {
             var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
@@ -490,6 +524,240 @@ public static class BotFleeController
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Tactical squad pairing ("Прикрой!"): when a squadmate retreats to heal or scavenge a weapon,
+    /// the closest healthy armed ally holds the line with a brief Berserk/suppression boost instead of fleeing.
+    /// </summary>
+    public static void TriggerSquadCoverFire(BotOwner retreatingBot, Vector3 threatPos, string reason)
+    {
+        if (!RealisticBotsClientPlugin.EnableSquadCoverFire.Value || retreatingBot == null)
+        {
+            return;
+        }
+
+        var group = retreatingBot.BotsGroup;
+        if (group == null || group.MembersCount <= 1)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var botPos = retreatingBot.Position;
+        var bestDistSq = 18f * 18f;
+        BotOwner bestAlly = null;
+
+        var count = group.MembersCount;
+        for (var i = 0; i < count; i++)
+        {
+            var member = group.Member(i);
+            if (member == null || member.IsDead || ReferenceEquals(member, retreatingBot))
+            {
+                continue;
+            }
+
+            var dSq = (member.Position - botPos).sqrMagnitude;
+            if (dSq >= bestDistSq)
+            {
+                continue;
+            }
+
+            var mState = States.GetOrCreateValue(member);
+            if (mState.IsDryDisengaged || mState.IsCrippledDisengaged || now < mState.NextCoverFireTime)
+            {
+                continue;
+            }
+
+            if (mState.Intent is BotMoraleIntent.RetreatHeal or BotMoraleIntent.SeekWeapon or BotMoraleIntent.SeekMeds or BotMoraleIntent.Extract or BotMoraleIntent.Surrender
+                && now < mState.IntentUntil)
+            {
+                continue;
+            }
+
+            var mRole = member.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+            if (!IsTacticalHealRole(mRole))
+            {
+                continue;
+            }
+
+            var med = BotMedSurvivalHelper.EvaluateMedicalState(member);
+            if (med.HpRatio < 0.45f || med.IsCriticallyCrippled)
+            {
+                continue;
+            }
+
+            bestDistSq = dSq;
+            bestAlly = member;
+        }
+
+        if (bestAlly == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var allyState = States.GetOrCreateValue(bestAlly);
+            allyState.HoldLineUntil = now + 7.5f;
+            allyState.NextCoverFireTime = now + 15f;
+
+            // Cancel any passive calm action so the ally actively covers.
+            if (allyState.Intent is BotMoraleIntent.RepackMags or BotMoraleIntent.CombatUpgrade or BotMoraleIntent.Flee)
+            {
+                ClearIntent(bestAlly);
+            }
+
+            if (bestAlly.HealthController is ActiveHealthController ahc)
+            {
+                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 8f, 3f, 1f, null);
+            }
+
+            BotVoiceMap.TrySpeak(bestAlly, VoiceSituation.CoveringAlly, 6f, force: true);
+
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                var allyRole = bestAlly.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                var retRole = retreatingBot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                RealisticBotsClientPlugin.Log.LogInfo($"Squad cover-fire: '{allyRole}' covering '{retRole}' ({reason}).");
+            }
+        }
+        catch
+        {
+            // Keep raid stable.
+        }
+    }
+
+    /// <summary>
+    /// Alerts up to 2 nearby aggressive bots that already know about the player when they hear
+    /// the player reload, heal, dry-click, or jam within baseRadiusMeters (attenuated by walls and helmets).
+    /// </summary>
+    public static void AlertAggressiveBotsOfPlayerVulnerability(Player player, string reason, float baseRadiusMeters)
+    {
+        if (player == null)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        if (now < _nextGlobalPlayerPushTime)
+        {
+            return;
+        }
+
+        var playerPos = player.Position;
+        var playerHead = playerPos + Vector3.up * 1.2f;
+
+        List<BotOwner> snapshot;
+        lock (ActiveBotsLock)
+        {
+            snapshot = new List<BotOwner>(ActiveBots.Count);
+            for (var i = ActiveBots.Count - 1; i >= 0; i--)
+            {
+                if (!ActiveBots[i].TryGetTarget(out var candidate) || candidate == null || candidate.IsDead)
+                {
+                    ActiveBots.RemoveAt(i);
+                    continue;
+                }
+
+                snapshot.Add(candidate);
+            }
+        }
+
+        var pushed = 0;
+        for (var i = 0; i < snapshot.Count && pushed < 2; i++)
+        {
+            var bot = snapshot[i];
+            if (bot == null || bot.IsDead)
+            {
+                continue;
+            }
+
+            var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+            if (!IsAggressivePushRole(role))
+            {
+                continue;
+            }
+
+            var bState = States.GetOrCreateValue(bot);
+            if (bState.IsDryDisengaged || bState.IsCrippledDisengaged || now < bState.NextPlayerPushTime)
+            {
+                continue;
+            }
+
+            if (bState.Intent is BotMoraleIntent.RetreatHeal or BotMoraleIntent.SeekWeapon or BotMoraleIntent.SeekMeds or BotMoraleIntent.Extract or BotMoraleIntent.Surrender
+                && now < bState.IntentUntil)
+            {
+                continue;
+            }
+
+            // Must already be aware of the player (no ESP on stealth players!).
+            var goal = bot.Memory?.GoalEnemy;
+            if (goal == null || goal.Person == null || goal.Person.Id != player.Id)
+            {
+                continue;
+            }
+
+            // Effective hearing range scales with headgear (active headset vs deafening helmet) and solid walls.
+            var gearHearMult = BotGearPerception.GetHearingModifier(bot, AISoundType.step);
+            var effectiveRange = baseRadiusMeters * gearHearMult;
+            var botHead = bot.Position + Vector3.up * 1.45f;
+            var distSq = (botHead - playerHead).sqrMagnitude;
+            if (distSq > effectiveRange * effectiveRange)
+            {
+                continue;
+            }
+
+            if (RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value
+                && Physics.Linecast(botHead, playerHead, LayersMaskController.HighPolyWithTerrainMask))
+            {
+                var wallRange = effectiveRange * RealisticBotsClientPlugin.WallOcclusionMultiplier.Value;
+                if (distSq > wallRange * wallRange)
+                {
+                    continue;
+                }
+            }
+
+            var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
+            if (med.HpRatio < 0.45f || med.IsCriticallyCrippled)
+            {
+                continue;
+            }
+
+            try
+            {
+                bState.NextPlayerPushTime = now + 18f;
+                bState.HoldLineUntil = now + 6f;
+
+                if (bState.Intent is BotMoraleIntent.Flee or BotMoraleIntent.RepackMags or BotMoraleIntent.CombatUpgrade)
+                {
+                    ClearIntent(bot);
+                }
+
+                if (bot.HealthController is ActiveHealthController ahc)
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 12f, 4f, 1f, null);
+                }
+
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.PushDryEnemy, 6f, force: true);
+                pushed++;
+
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    RealisticBotsClientPlugin.Log.LogInfo(
+                        $"Player vulnerability push ({reason}, {Mathf.Sqrt(distSq):0.0}m) -> '{role}' rushing with Berserk!");
+                }
+            }
+            catch
+            {
+                // Keep raid stable.
+            }
+        }
+
+        if (pushed > 0)
+        {
+            _nextGlobalPlayerPushTime = now + 3.0f;
+        }
     }
 
     public static void AlertNearbyAggressiveBotsOfDryEnemy(BotOwner dryBot)
@@ -705,24 +973,35 @@ public static class BotFleeController
 
     private static bool TryHandleMedicalNeed(BotOwner bot, BotRuntimeState state, BotMedicalStatus med, string role)
     {
+        var now = Time.time;
         var threatPos = GetThreatPosition(bot, bot.Position + bot.LookDirection * 12f);
 
-        // 1. Blacked leg without painkiller -> use painkiller if bot has one!
-        if (med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _))
+        // If bot is dry, prioritize finding a weapon unless critically low (<30% HP) or heavy bleeding.
+        if (state.IsDryDisengaged && med.HpRatio >= 0.30f && !med.HasHeavyBleed)
         {
-            TriggerFlee(bot, threatPos, 7f, "blacked leg painkiller retreat", healAfter: true);
+            return false;
+        }
+
+        var hasPainkiller = med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _);
+        var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || med.HasLightBleed)
+            && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
+
+        // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when heal cooldown is ready!
+        if (hasPainkiller || hasHealMed)
+        {
+            if (now < state.NextHealTime)
+            {
+                // Still on heal cooldown — wait cleanly instead of spamming RetreatHeal every 4.5s!
+                return false;
+            }
+
+            var reason = hasPainkiller ? "blacked leg painkiller retreat" : $"wounded heal ({med.HpRatio:P0})";
+            TriggerFlee(bot, threatPos, 8f, reason, healAfter: true);
             return true;
         }
 
-        // 2. Low HP or bleed -> retreat and heal if bot has usable meds!
-        if ((med.HpRatio < 0.55f || med.HasHeavyBleed || med.HasLightBleed) && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot))
-        {
-            TriggerFlee(bot, threatPos, 8f, $"wounded heal ({med.HpRatio:P0})", healAfter: true);
-            return true;
-        }
-
-        // 3. No usable meds/painkillers! Search nearby corpses for meds before giving up.
-        if (med.IsCriticallyCrippled || med.NeedsPainkiller)
+        // 2. Bot genuinely LACKS the needed med/painkiller! Search nearby corpses for meds before giving up.
+        if (med.IsCriticallyCrippled || med.NeedsPainkiller || med.HasHeavyBleed)
         {
             if (BotMedSurvivalHelper.TryFindCorpseOrLooseMeds(
                 bot,
@@ -735,7 +1014,7 @@ public static class BotFleeController
             {
                 state.MedTarget = medTarget;
                 state.Intent = BotMoraleIntent.SeekMeds;
-                state.IntentUntil = Time.time + 22f;
+                state.IntentUntil = now + 22f;
                 state.TargetPos = medTarget.NavPos;
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 8f);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
@@ -747,7 +1026,7 @@ public static class BotFleeController
                 return true;
             }
 
-            // 4. Critically crippled (<30% HP, heavy bleed, or blacked leg) AND zero meds nearby -> Extract!
+            // 3. Critically crippled (<30% HP, heavy bleed, or blacked leg) AND zero usable meds nearby -> Extract!
             if (med.IsCriticallyCrippled)
             {
                 state.IsCrippledDisengaged = true;
@@ -780,9 +1059,10 @@ public static class BotFleeController
         var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
         var threatPos = GetThreatPosition(bot, bot.Position + bot.LookDirection * 12f);
 
-        // If the bot picked up meds or painkillers, heal right away instead of extracting.
-        if ((med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _))
-            || BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot))
+        // If the bot picked up meds or painkillers and heal cooldown is ready, heal right away instead of extracting.
+        if (Time.time >= state.NextHealTime
+            && ((med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _))
+                || BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med)))
         {
             TriggerFlee(bot, threatPos, 8f, "crippled bot found meds -> heal", healAfter: true);
             return true;
@@ -901,6 +1181,7 @@ public static class BotFleeController
             state.TargetPos = scavengeTarget.NavPos;
             state.NextScavengeRescanTime = now + 4f;
             BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoSeekCorpse, 6f, force: true);
+            TriggerSquadCoverFire(bot, threatPos, "dry weapon scavenge");
 
             if (RealisticBotsClientPlugin.DebugLogging.Value)
             {

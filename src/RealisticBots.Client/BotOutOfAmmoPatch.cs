@@ -1,8 +1,10 @@
 using System;
+using System.Runtime.CompilerServices;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using UnityEngine;
 
 namespace RealisticBots.Client;
 
@@ -97,7 +99,13 @@ public static class BotOutOfAmmoPatch
 [HarmonyPatch(typeof(BotReload), nameof(BotReload.Reload))]
 public static class BotReloadStressPatch
 {
-    private static readonly Random Rng = new();
+    private sealed class ReloadStressState
+    {
+        public float NextAllowedTime;
+    }
+
+    private static readonly System.Random Rng = new();
+    private static readonly ConditionalWeakTable<BotOwner, ReloadStressState> States = new();
 
     private static void Postfix(BotReload __instance)
     {
@@ -118,6 +126,16 @@ public static class BotReloadStressPatch
         {
             return;
         }
+
+        // Prevent tube-fed shotguns / revolvers (which call Reload() per shell) from rolling tremor 5-6x per reload.
+        var now = Time.time;
+        var state = States.GetOrCreateValue(bot);
+        if (now < state.NextAllowedTime)
+        {
+            return;
+        }
+
+        state.NextAllowedTime = now + 12f;
 
         var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant();
         if (role is not ("assault" or "marksman" or "cursedassault" or "bossbully" or "pmcbot"))

@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.7.0";
+    public const string PluginVersion = "0.8.0";
     public const int MoraleLayerPriority = 76;
 
     // Exact BaseBrain.ShortName() list verified against EFT 4.1.7.
@@ -87,6 +87,8 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableDynamicGearPerception { get; private set; }
     internal static ConfigEntry<bool> EnableTacticalMagRepack { get; private set; }
     internal static ConfigEntry<bool> EnableCrippledSurvival { get; private set; }
+    internal static ConfigEntry<bool> EnablePunishPlayerVulnerability { get; private set; }
+    internal static ConfigEntry<bool> EnableSquadCoverFire { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -164,6 +166,8 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         EnableDynamicGearPerception = Config.Bind("Survival", "EnableDynamicGearPerception", true, "Lowered face shields/narrow masks narrow vision FOV & range; deafening helmets muffle hearing; active headsets boost footstep hearing.");
         EnableTacticalMagRepack = Config.Bind("Survival", "EnableTacticalMagRepack", true, "Calm bots (>10s out of combat) crouch in cover and gradually pack loose compatible rounds into partial magazines.");
         EnableCrippledSurvival = Config.Bind("Survival", "EnableCrippledSurvival", true, "Bots with blacked legs, heavy bleeds, or <30% HP take painkillers/meds in cover, scavenge corpses for meds when empty, or extract when critically crippled without meds.");
+        EnablePunishPlayerVulnerability = Config.Bind("Scenarios", "EnablePunishPlayerVulnerability", true, "Nearby aggressive bots that already know about the player push with Berserk + shout when they hear the player reload, heal, dry-click, or jam within ~18m.");
+        EnableSquadCoverFire = Config.Bind("Scenarios", "EnableSquadCoverFire", true, "When a tactical squadmate retreats to heal or scavenge a weapon, the closest healthy ally holds the line and provides cover fire instead of fleeing.");
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.55f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
