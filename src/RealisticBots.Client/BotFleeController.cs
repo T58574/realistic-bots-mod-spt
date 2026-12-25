@@ -424,13 +424,18 @@ public static class BotFleeController
         }
     }
 
-    public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole, BotRuntimeState state = null, float now = -1f)
+    public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole)
     {
-        state ??= States.GetOrCreateValue(bot);
-        if (now < 0f)
+        if (bot == null)
         {
-            now = Time.time;
+            return;
         }
+
+        HandleDryNonMeleeBot(bot, lowerRole, States.GetOrCreateValue(bot), Time.time);
+    }
+
+    private static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole, BotRuntimeState state, float now)
+    {
 
         if (MarkEmptyHandled(bot))
         {
