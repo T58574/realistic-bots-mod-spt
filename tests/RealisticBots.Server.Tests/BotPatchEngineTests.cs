@@ -121,11 +121,11 @@ public class BotPatchEngineTests
         };
 
         var report = BotPatchEngine.Apply(bots, cfg);
-        var part = bots["bosskilla"].BotHealth.BodyParts.First();
+        var part = bots["bosskilla"]!.BotHealth.BodyParts.First();
         Assert.Equal(25, part.Head.Max);
         Assert.Equal(60, part.Chest.Max);
-        Assert.Equal(30, bots["bosskilla"].BotHealth.Energy.Max);
-        Assert.Equal(25, bots["bosskilla"].BotHealth.Hydration.Max);
+        Assert.Equal(30, bots["bosskilla"]!.BotHealth.Energy.Max);
+        Assert.Equal(25, bots["bosskilla"]!.BotHealth.Hydration.Max);
         Assert.Equal(0, report.HealthUpdated);
     }
 
@@ -165,9 +165,9 @@ public class BotPatchEngineTests
         Assert.Equal(1, report.HealthUpdated);
         Assert.Equal(1, report.DifficultyUpdated);
         Assert.Equal(1, report.ReloadSkillUpdated);
-        Assert.Equal(175, bots["bosszryachiy"].BotHealth.BodyParts.First().Head.Max);
-        Assert.Equal(392, bots["bosszryachiy"].BotDifficulty["normal"].Core.VisibleDistance);
-        Assert.True(bots["bosszryachiy"].BotSkills.Common.ContainsKey(BotPatchEngine.BotReloadSkillName));
+        Assert.Equal(175, bots["bosszryachiy"]!.BotHealth.BodyParts.First().Head.Max);
+        Assert.Equal(392, bots["bosszryachiy"]!.BotDifficulty["normal"].Core.VisibleDistance);
+        Assert.True(bots["bosszryachiy"]!.BotSkills.Common.ContainsKey(BotPatchEngine.BotReloadSkillName));
     }
 
     [Fact]
@@ -197,14 +197,14 @@ public class BotPatchEngineTests
         };
 
         BotPatchEngine.Apply(bots, cfg);
-        var diff = bots["bosskilla"].BotDifficulty["normal"];
+        var diff = bots["bosskilla"]!.BotDifficulty["normal"];
         Assert.Equal(75, diff.Core.VisibleDistance);
         Assert.Equal(95, diff.Core.VisibleAngle);
         Assert.Equal(2.4f, diff.Core.HearingSense);
         Assert.Equal(75, diff.Look.MiddleDist);
         Assert.Equal(75, diff.Look.VisibleDisnaceWithLight);
         Assert.False(diff.Look.LookThroughGrass);
-        Assert.False(bots["bosskilla"].BotSkills.Common.ContainsKey(BotPatchEngine.BotReloadSkillName));
+        Assert.False(bots["bosskilla"]!.BotSkills.Common.ContainsKey(BotPatchEngine.BotReloadSkillName));
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public class BotPatchEngineTests
         };
 
         BotPatchEngine.Apply(bots, cfg);
-        foreach (var variant in bots["assault"].BotHealth.BodyParts)
+        foreach (var variant in bots["assault"]!.BotHealth.BodyParts)
         {
             Assert.Equal(65, variant.Chest.Max);
             Assert.Equal(40, variant.LeftLeg.Max);

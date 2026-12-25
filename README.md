@@ -4,7 +4,7 @@ Realistic bot rebalance for Single Player Tarkov (`SPT 4.1.x`, `.NET 10`).
 
 The mod is split into two independent layers to avoid breaking other AI mods:
 - **Stage 1 (`src/RealisticBots.Server`)**: server-side mod that tunes bot HP (`BodyParts`), `Energy`/`Hydration`, `BotReload` skill normalization, and baseline `difficulty` limits (`VisibleDistance`, `VisibleAngle`, `HearingSense`, `ScatteringPerMeter`, `AccuratySpeed`, `FirstContactAddSec`, `LookThroughGrass`).
-- **Stage 2 (`src/RealisticBots.Client`, planned)**: BepInEx client plugin for in-raid status effects (fresh wound, contusion, tremor, exhaustion, overweight, panic/berserk triggers), disabling Kollontay's panic/jam aura, and enforcing helmet/visor vision limits alongside SAIN.
+- **Stage 2 (`src/RealisticBots.Client`)**: BepInEx client plugin (`netstandard2.1` + Harmony) that disables Kollontay's forced weapon-misfire/panic aura (`ActiveHealthController.AddMisfireEffect`) and applies configurable, safe-by-default randomized spawn effects (`Pain`, `Contusion`, arm `Fracture`, optional `LightBleed`, PMC `PainKiller`).
 
 ## Как это не конфликтует с другими модами
 - Загружается на `OnLoadOrder.PostLoad + 100`.
@@ -65,8 +65,14 @@ dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 - `DebugLogging: true` — печатает предупреждения (дубли ролей, выход за границы) и сводку по каждой роли (`HP до -> после`).
 - `MaxMiddleDistance` / `MaxVisibleDistanceWithLight` — по умолчанию ограничиваются значением `MaxVisibleDistance`, чтобы фонарик не давал боссу в маске обзор на 200 м.
 
+Сборка клиентского плагина (Этап 2, BepInEx):
+```powershell
+dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:SptPath="<path-to-SPT-install>"
+```
+
 ## Установка
-Скопируй содержимое `src/RealisticBots.Server/bin/Release/RealisticBots.Server/` (`RealisticBots.Server.dll` и `config.json`) в `<SPT>/user/mods/RealisticBots.Server/`.
+- Сервер: скопируй содержимое `src/RealisticBots.Server/bin/Release/RealisticBots.Server/` (`RealisticBots.Server.dll` и `config.json`) в `<SPT>/user/mods/RealisticBots.Server/`.
+- Клиент: скопируй `src/RealisticBots.Client/bin/Release/RealisticBots.Client/RealisticBots.Client.dll` в `<SPT>/BepInEx/plugins/RealisticBots.Client/`.
 
 Любые значения HP, энергии, воды, лимитов сложности и списков ролей можно менять в `config.json` без пересборки.
 
