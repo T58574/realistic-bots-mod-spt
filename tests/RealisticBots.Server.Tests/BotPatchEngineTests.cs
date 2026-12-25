@@ -101,7 +101,7 @@ public class BotPatchEngineTests
     [Fact]
     public void CapOnly_NeverBuffsWeakerBots()
     {
-        var bots = new Dictionary<string, BotType>
+        var bots = new Dictionary<string, BotType?>
         {
             ["bosskilla"] = MakeBot(head: 25, chest: 60, stomach: 50, limb: 40, energy: 30, hydration: 25)
         };
@@ -132,7 +132,7 @@ public class BotPatchEngineTests
     [Fact]
     public void DryRun_ReportsChangesWithoutMutatingDatabase()
     {
-        var bots = new Dictionary<string, BotType>
+        var bots = new Dictionary<string, BotType?>
         {
             ["bosszryachiy"] = MakeBot(head: 175, chest: 450, visibleDistance: 392, visibleAngle: 188)
         };
@@ -173,7 +173,7 @@ public class BotPatchEngineTests
     [Fact]
     public void Apply_CapsLightAndMiddleDistanceWithVisibleDistance()
     {
-        var bots = new Dictionary<string, BotType>
+        var bots = new Dictionary<string, BotType?>
         {
             ["bosskilla"] = MakeBot(visibleDistance: 137, visibleAngle: 180, farDist: 250, middleDist: 160, lightDist: 200, lookThroughGrass: true)
         };
@@ -210,7 +210,7 @@ public class BotPatchEngineTests
     [Fact]
     public void DuplicateGroupAndExcludedRole_ProducesWarningsAndSkipsExcluded()
     {
-        var bots = new Dictionary<string, BotType>
+        var bots = new Dictionary<string, BotType?>
         {
             ["assault"] = MakeBot(head: 40, chest: 90),
             ["shooterbtr"] = MakeBot(head: 35, chest: 85)
@@ -227,8 +227,8 @@ public class BotPatchEngineTests
 
         var report = BotPatchEngine.Apply(bots, cfg);
         Assert.Equal(2, report.Warnings.Count);
-        Assert.Equal(30, bots["assault"].BotHealth.BodyParts.First().Head.Max);
-        Assert.Equal(35, bots["shooterbtr"].BotHealth.BodyParts.First().Head.Max);
+        Assert.Equal(30, bots["assault"]!.BotHealth.BodyParts.First().Head.Max);
+        Assert.Equal(35, bots["shooterbtr"]!.BotHealth.BodyParts.First().Head.Max);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public class BotPatchEngineTests
             }
         ];
 
-        var bots = new Dictionary<string, BotType> { ["assault"] = bot };
+        var bots = new Dictionary<string, BotType?> { ["assault"] = bot };
         var cfg = new RealisticBotsConfig
         {
             Groups = new(StringComparer.OrdinalIgnoreCase)
@@ -269,6 +269,29 @@ public class BotPatchEngineTests
             Assert.Equal(65, variant.Chest.Max);
             Assert.Equal(40, variant.LeftLeg.Max);
         }
+    }
+
+    [Fact]
+    public void ValidateConfig_WarnsOnOutOfBoundsValues()
+    {
+        var bots = new Dictionary<string, BotType?> { ["assault"] = MakeBot(head: 35) };
+        var cfg = new RealisticBotsConfig
+        {
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["bad"] = new GroupConfig
+                {
+                    Roles = ["assault"],
+                    BodyParts = new BodyPartsConfig { Head = 0 },
+                    Energy = new RangeConfig { Min = 90, Max = 40 },
+                    Difficulty = new DifficultyLimitsConfig { MaxVisibleAngle = 400 }
+                }
+            }
+        };
+
+        var report = BotPatchEngine.Apply(bots, cfg);
+        Assert.True(report.Warnings.Count >= 3);
+        Assert.Equal(1, bots["assault"]!.BotHealth.BodyParts.First().Head.Max);
     }
 
     [Fact]

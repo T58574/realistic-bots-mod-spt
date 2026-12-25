@@ -19,7 +19,7 @@ public static class BotPatchEngine
     public const string BotReloadSkillName = "BotReload";
 
     public static PatchReport Apply(
-        IDictionary<string, BotType> botTypes,
+        IDictionary<string, BotType?> botTypes,
         RealisticBotsConfig config)
     {
         var report = new PatchReport();
@@ -28,11 +28,16 @@ public static class BotPatchEngine
             return report;
         }
 
+        ValidateConfig(config, report);
+
         var excluded = new HashSet<string>(config.ExcludedRoles, StringComparer.OrdinalIgnoreCase);
         var rolesCaseInsensitive = new Dictionary<string, BotType>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in botTypes)
         {
-            rolesCaseInsensitive[key] = value;
+            if (value is not null)
+            {
+                rolesCaseInsensitive[key] = value;
+            }
         }
 
         var assignedGroups = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -501,6 +506,85 @@ public static class BotPatchEngine
             MaxVisibleDistanceWithLight = overrideCfg?.MaxVisibleDistanceWithLight ?? baseCfg?.MaxVisibleDistanceWithLight,
             DisableLookThroughGrass = overrideCfg?.DisableLookThroughGrass ?? baseCfg?.DisableLookThroughGrass
         };
+    }
+
+    private static void ValidateConfig(RealisticBotsConfig config, PatchReport report)
+    {
+        foreach (var (groupName, group) in config.Groups)
+        {
+            ValidateBodyParts($"group '{groupName}'", group.BodyParts, report);
+            ValidateRange($"group '{groupName}'.Energy", group.Energy, report);
+            ValidateRange($"group '{groupName}'.Hydration", group.Hydration, report);
+            ValidateDifficulty($"group '{groupName}'.Difficulty", group.Difficulty, report);
+        }
+
+        foreach (var (roleName, ov) in config.RoleOverrides)
+        {
+            ValidateBodyParts($"override '{roleName}'", ov.BodyParts, report);
+            ValidateRange($"override '{roleName}'.Energy", ov.Energy, report);
+            ValidateRange($"override '{roleName}'.Hydration", ov.Hydration, report);
+            ValidateDifficulty($"override '{roleName}'.Difficulty", ov.Difficulty, report);
+        }
+    }
+
+    private static void ValidateBodyParts(string scope, BodyPartsConfig? bp, PatchReport report)
+    {
+        if (bp is null)
+        {
+            return;
+        }
+
+        CheckPositive(scope, nameof(bp.Head), bp.Head, report);
+        CheckPositive(scope, nameof(bp.Chest), bp.Chest, report);
+        CheckPositive(scope, nameof(bp.Stomach), bp.Stomach, report);
+        CheckPositive(scope, nameof(bp.LeftArm), bp.LeftArm, report);
+        CheckPositive(scope, nameof(bp.RightArm), bp.RightArm, report);
+        CheckPositive(scope, nameof(bp.LeftLeg), bp.LeftLeg, report);
+        CheckPositive(scope, nameof(bp.RightLeg), bp.RightLeg, report);
+    }
+
+    private static void CheckPositive(string scope, string field, double? value, PatchReport report)
+    {
+        if (value.HasValue && value.Value < 1)
+        {
+            report.Warnings.Add($"{scope}: {field}={value.Value} is below 1; clamping to 1.");
+        }
+    }
+
+    private static void ValidateRange(string scope, RangeConfig? range, PatchReport report)
+    {
+        if (range is null)
+        {
+            return;
+        }
+
+        if (range.Min > range.Max)
+        {
+            report.Warnings.Add($"{scope}: Min ({range.Min}) > Max ({range.Max}); using Min for both bounds.");
+        }
+
+        if (range.Min < 1 || range.Max > 100)
+        {
+            report.Warnings.Add($"{scope}: range {range.Min}..{range.Max} exceeds 1..100; clamping.");
+        }
+    }
+
+    private static void ValidateDifficulty(string scope, DifficultyLimitsConfig? diff, PatchReport report)
+    {
+        if (diff is null)
+        {
+            return;
+        }
+
+        if (diff.MaxVisibleAngle.HasValue && (diff.MaxVisibleAngle.Value < 1 || diff.MaxVisibleAngle.Value > 360))
+        {
+            report.Warnings.Add($"{scope}: MaxVisibleAngle ({diff.MaxVisibleAngle.Value}) is outside 1..360.");
+        }
+
+        if (diff.MaxVisibleDistance.HasValue && diff.MaxVisibleDistance.Value < 1)
+        {
+            report.Warnings.Add($"{scope}: MaxVisibleDistance ({diff.MaxVisibleDistance.Value}) should be >= 1.");
+        }
     }
 
     private static string GetFirstVariantSummary(BotTypeHealth? health)
