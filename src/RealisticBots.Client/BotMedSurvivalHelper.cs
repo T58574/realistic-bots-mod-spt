@@ -1,0 +1,512 @@
+using System;
+using System.Collections.Generic;
+using Comfort.Common;
+using EFT;
+using EFT.HealthSystem;
+using EFT.Interactive;
+using EFT.InventoryLogic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace RealisticBots.Client;
+
+public struct BotMedicalStatus
+{
+    public float HpRatio;
+    public bool HasBlackedLeg;
+    public bool HasPainkiller;
+    public bool HasHeavyBleed;
+    public bool HasLightBleed;
+    public bool NeedsPainkiller => HasBlackedLeg && !HasPainkiller;
+    public bool IsCriticallyCrippled => HpRatio < 0.30f || HasHeavyBleed || (HasBlackedLeg && !HasPainkiller);
+    public bool NeedsMedicalAttention => HpRatio < 0.55f || HasHeavyBleed || HasLightBleed || NeedsPainkiller;
+}
+
+public sealed class MedScavengeTarget
+{
+    public string Id;
+    public Vector3 NavPos;
+    public LootItem SourceLoot;
+    public Item MedItem;
+    public bool IsPainkiller;
+}
+
+/// <summary>
+/// Evaluates bot crippled/bleeding/blacked-leg state, applies painkillers or FirstAid,
+/// and scavenges nearby corpses or loose ground meds via proper simulated network transactions.
+/// </summary>
+public static class BotMedSurvivalHelper
+{
+    private static readonly EquipmentSlot[] StorageSlots =
+    [
+        EquipmentSlot.Pockets,
+        EquipmentSlot.TacticalVest,
+        EquipmentSlot.Backpack
+    ];
+
+    public static BotMedicalStatus EvaluateMedicalState(BotOwner bot)
+    {
+        var status = new BotMedicalStatus { HpRatio = 1f };
+        var hc = bot?.HealthController;
+        if (hc == null)
+        {
+            return status;
+        }
+
+        try
+        {
+            var common = hc.GetBodyPartHealth(EBodyPart.Common, false);
+            if (common.Maximum > 0f)
+            {
+                status.HpRatio = common.Current / common.Maximum;
+            }
+
+            status.HasBlackedLeg = hc.IsBodyPartDestroyed(EBodyPart.LeftLeg) || hc.IsBodyPartDestroyed(EBodyPart.RightLeg);
+
+            var effects = hc.GetAllActiveEffects(EBodyPart.Common);
+            if (effects != null)
+            {
+                foreach (var eff in effects)
+                {
+                    if (eff == null)
+                    {
+                        continue;
+                    }
+
+                    var name = eff.GetType().Name;
+                    if (name.IndexOf("PainKiller", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        status.HasPainkiller = true;
+                    }
+                    else if (name.IndexOf("HeavyBleeding", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        status.HasHeavyBleed = true;
+                    }
+                    else if (name.IndexOf("LightBleeding", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        status.HasLightBleed = true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Keep default status on any health controller quirk.
+        }
+
+        return status;
+    }
+
+    public static bool HasUsablePainkiller(BotOwner bot, out Meds painkiller)
+    {
+        painkiller = null;
+        var equipment = bot?.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        var hc = bot?.HealthController;
+        if (equipment == null || hc == null)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < StorageSlots.Length; i++)
+        {
+            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            if (container == null)
+            {
+                continue;
+            }
+
+            foreach (var item in container.GetAllItems())
+            {
+                if (item is Meds med && IsPainkillerItem(med) && hc.CanApplyItem(med, EBodyPart.Head))
+                {
+                    painkiller = med;
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public static bool HasUsableHealOrBleedMed(BotOwner bot)
+    {
+        if (bot == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var firstAid = bot.Medecine?.FirstAid;
+            if (firstAid != null && firstAid.Have2Do && firstAid.CanUseByTime())
+            {
+                return true;
+            }
+        }
+        catch
+        {
+            // Fall through to inventory scan.
+        }
+
+        var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment == null)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < StorageSlots.Length; i++)
+        {
+            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            if (container == null)
+            {
+                continue;
+            }
+
+            foreach (var item in container.GetAllItems())
+            {
+                if (item is Meds med && IsHealOrBleedItem(med))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public static bool TryUsePainkiller(BotOwner bot)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        try
+        {
+            var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+
+            // Try bot stimulator first if available.
+            var stims = bot.Medecine?.Stimulators;
+            if (stims != null && stims.CanUseNow())
+            {
+                stims.TryApply(true, null, null);
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' used stimulator for crippled leg / trauma.");
+                }
+
+                return true;
+            }
+
+            if (HasUsablePainkiller(bot, out var pk) && bot.HealthController != null)
+            {
+                if (bot.HealthController.ApplyItem(pk, EBodyPart.Head, null))
+                {
+                    if (RealisticBotsClientPlugin.DebugLogging.Value)
+                    {
+                        RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' took painkiller '{pk.ShortName.Localized()}' for blacked leg.");
+                    }
+
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogWarning($"TryUsePainkiller failed: {ex.Message}");
+            }
+        }
+
+        return false;
+    }
+
+    public static bool TryFindCorpseOrLooseMeds(
+        BotOwner bot,
+        Vector3 threatPos,
+        float maxRadius,
+        bool needPainkiller,
+        bool needHeal,
+        HashSet<string> failedIds,
+        out MedScavengeTarget bestTarget)
+    {
+        bestTarget = null;
+        if (bot == null || bot.IsDead || (!needPainkiller && !needHeal))
+        {
+            return false;
+        }
+
+        var lootItems = Singleton<GameWorld>.Instance?.LootItems;
+        if (lootItems == null || lootItems.Count == 0)
+        {
+            return false;
+        }
+
+        var botPos = bot.Position;
+        var maxDistSq = maxRadius * maxRadius;
+        var bestScore = float.NegativeInfinity;
+        var count = lootItems.Count;
+
+        for (var i = 0; i < count; i++)
+        {
+            LootItem loot;
+            try
+            {
+                loot = lootItems.GetByIndex(i);
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (loot == null || loot.gameObject == null || !loot.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
+            var itemId = loot.ItemId ?? loot.name;
+            if (failedIds != null && failedIds.Contains(itemId))
+            {
+                continue;
+            }
+
+            var pos = loot.transform.position;
+            var dSq = (pos - botPos).sqrMagnitude;
+            if (dSq > maxDistSq)
+            {
+                continue;
+            }
+
+            // Avoid running straight into the threat's feet.
+            var threatDistSq = (pos - threatPos).sqrMagnitude;
+            if (threatDistSq < 36f && dSq > threatDistSq)
+            {
+                continue;
+            }
+
+            Meds foundMed = null;
+            var isPk = false;
+
+            if (loot is Corpse corpse)
+            {
+                foundMed = FindMedOnCorpse(corpse, needPainkiller, needHeal, out isPk);
+            }
+            else if (loot.Item is Meds looseMed)
+            {
+                if (needPainkiller && IsPainkillerItem(looseMed))
+                {
+                    foundMed = looseMed;
+                    isPk = true;
+                }
+                else if (needHeal && IsHealOrBleedItem(looseMed))
+                {
+                    foundMed = looseMed;
+                    isPk = false;
+                }
+            }
+
+            if (foundMed == null)
+            {
+                continue;
+            }
+
+            if (!NavMesh.SamplePosition(pos, out var navHit, 4.5f, NavMesh.AllAreas))
+            {
+                continue;
+            }
+
+            var score = -Mathf.Sqrt(dSq) + (isPk && needPainkiller ? 12f : 0f);
+            if (threatDistSq > 100f)
+            {
+                score += 8f;
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestTarget = new MedScavengeTarget
+                {
+                    Id = itemId,
+                    NavPos = navHit.position,
+                    SourceLoot = loot,
+                    MedItem = foundMed,
+                    IsPainkiller = isPk
+                };
+            }
+        }
+
+        return bestTarget != null;
+    }
+
+    private static Meds FindMedOnCorpse(Corpse corpse, bool needPainkiller, bool needHeal, out bool isPainkiller)
+    {
+        isPainkiller = false;
+        var equipment = corpse?.ItemOwner?.RootItem as InventoryEquipment;
+        if (equipment == null)
+        {
+            return null;
+        }
+
+        Meds fallbackHeal = null;
+        for (var i = 0; i < StorageSlots.Length; i++)
+        {
+            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            if (container == null)
+            {
+                continue;
+            }
+
+            foreach (var item in container.GetAllItems())
+            {
+                if (item is not Meds med)
+                {
+                    continue;
+                }
+
+                if (needPainkiller && IsPainkillerItem(med))
+                {
+                    isPainkiller = true;
+                    return med;
+                }
+
+                if (needHeal && fallbackHeal == null && IsHealOrBleedItem(med))
+                {
+                    fallbackHeal = med;
+                }
+            }
+        }
+
+        return fallbackHeal;
+    }
+
+    public static bool IsTargetStillValid(MedScavengeTarget target)
+    {
+        return target != null
+            && target.SourceLoot != null
+            && target.SourceLoot.gameObject != null
+            && target.SourceLoot.gameObject.activeInHierarchy
+            && target.MedItem != null
+            && target.MedItem.CurrentAddress != null;
+    }
+
+    /// <summary>
+    /// Moves the medkit/painkiller into the bot's pockets/rig/backpack using simulate: true +
+    /// TryRunNetworkTransaction so corpses never blink, then refreshes BotMedecine.
+    /// </summary>
+    public static bool TryPickupMedsAsync(BotOwner bot, MedScavengeTarget target, Action<bool> onComplete)
+    {
+        if (bot == null || bot.IsDead || !IsTargetStillValid(target))
+        {
+            onComplete?.Invoke(false);
+            return false;
+        }
+
+        var invController = bot.GetPlayer?.InventoryController;
+        var equipment = invController?.Inventory?.Equipment;
+        if (invController == null || equipment == null)
+        {
+            onComplete?.Invoke(false);
+            return false;
+        }
+
+        var containers = new List<CompoundItem>(3);
+        for (var i = 0; i < StorageSlots.Length; i++)
+        {
+            if (equipment.GetSlot(StorageSlots[i])?.ContainedItem is CompoundItem c)
+            {
+                containers.Add(c);
+            }
+        }
+
+        if (containers.Count == 0)
+        {
+            onComplete?.Invoke(false);
+            return false;
+        }
+
+        try
+        {
+            // ALWAYS simulate: true before TryRunNetworkTransaction!
+            var op = ItemManipulator.QuickFindAppropriatePlace(
+                target.MedItem,
+                invController,
+                containers,
+                ItemManipulator.EMoveItemOrder.PickUp,
+                true);
+
+            if (op.Failed)
+            {
+                onComplete?.Invoke(false);
+                return false;
+            }
+
+            invController.TryRunNetworkTransaction(op, result =>
+            {
+                var ok = result != null && result.Succeed;
+                if (ok && bot != null && !bot.IsDead)
+                {
+                    try
+                    {
+                        bot.Medecine?.RefreshCurMeds();
+                        bot.Medecine?.FirstAid?.RefreshMeds();
+                        bot.Medecine?.Stimulators?.Refresh();
+
+                        if (RealisticBotsClientPlugin.DebugLogging.Value)
+                        {
+                            var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                            RealisticBotsClientPlugin.Log.LogInfo(
+                                $"Bot '{role}' scavenged med '{target.MedItem.ShortName.Localized()}' (painkiller={target.IsPainkiller}).");
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore refresh error.
+                    }
+                }
+
+                onComplete?.Invoke(ok);
+            });
+
+            return true;
+        }
+        catch
+        {
+            onComplete?.Invoke(false);
+            return false;
+        }
+    }
+
+    private static bool IsPainkillerItem(Meds med)
+    {
+        var effects = med?.HealthEffectsComponent?.DamageEffects;
+        if (effects == null)
+        {
+            return false;
+        }
+
+        return effects.ContainsKey(EDamageEffectType.Pain);
+    }
+
+    private static bool IsHealOrBleedItem(Meds med)
+    {
+        if (med == null)
+        {
+            return false;
+        }
+
+        if (med.MedKitComponent != null && med.MedKitComponent.HpResource > 15f)
+        {
+            return true;
+        }
+
+        var effects = med.HealthEffectsComponent?.DamageEffects;
+        if (effects != null
+            && (effects.ContainsKey(EDamageEffectType.HeavyBleeding) || effects.ContainsKey(EDamageEffectType.LightBleeding)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+}

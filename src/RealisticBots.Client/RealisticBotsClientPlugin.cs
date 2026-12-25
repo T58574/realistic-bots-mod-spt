@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.6.0";
+    public const string PluginVersion = "0.7.0";
     public const int MoraleLayerPriority = 76;
 
     // Exact BaseBrain.ShortName() list verified against EFT 4.1.7.
@@ -82,6 +82,12 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableSeekWeaponWhenDry { get; private set; }
     internal static ConfigEntry<bool> EnableExtractWhenDry { get; private set; }
 
+    internal static ConfigEntry<bool> EnableSmartWeaponRotation { get; private set; }
+    internal static ConfigEntry<bool> EnableCombatGearUpgrade { get; private set; }
+    internal static ConfigEntry<bool> EnableDynamicGearPerception { get; private set; }
+    internal static ConfigEntry<bool> EnableTacticalMagRepack { get; private set; }
+    internal static ConfigEntry<bool> EnableCrippledSurvival { get; private set; }
+
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
     internal static ConfigEntry<float> ScavPainChance { get; private set; }
@@ -113,13 +119,13 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         Log = Logger;
 
         EnablePlugin = Config.Bind("General", "EnablePlugin", true, "Master toggle for RealisticBots client patches.");
-        DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, extraction, voice lines, and blocked Kollontay aura calls.");
+        DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, med survival, repacking, extraction, and voice lines.");
 
         DisableKollontayAura = Config.Bind("Bosses", "DisableKollontayAura", true, "Disable Kollontay's forced weapon misfire / panic aura.");
         EnableSpawnEffects = Config.Bind("SpawnEffects", "EnableSpawnEffects", true, "Apply randomized realistic status effects to bots on activation.");
 
         ScavPainChance = Config.Bind("SpawnEffects - Scavs", "PainChance", 0.35f, new ConfigDescription("Chance (0..1) for scavs/marksmen to spawn with pain.", new AcceptableValueRange<float>(0f, 1f)));
-        ScavContusionChance = Config.Bind("SpawnEffects - Scavs", "ContusionChance", 0.0f, new ConfigDescription("Chance (0..1) for scavs/marksmen to spawn with contusion (default 0: contusion triggers dynamically from explosions and helmet hits).", new AcceptableValueRange<float>(0f, 1f)));
+        ScavContusionChance = Config.Bind("SpawnEffects - Scavs", "ContusionChance", 0.0f, new ConfigDescription("Chance (0..1) for scavs/marksmen to spawn with contusion (default 0: dynamic combat contusion instead).", new AcceptableValueRange<float>(0f, 1f)));
         ScavTremorChance = Config.Bind("SpawnEffects - Scavs", "TremorChance", 0.35f, new ConfigDescription("Chance (0..1) for scavs/marksmen/cursed scavs to spawn with hand tremor.", new AcceptableValueRange<float>(0f, 1f)));
         ScavArmFractureChance = Config.Bind("SpawnEffects - Scavs", "ArmFractureChance", 0.10f, new ConfigDescription("Chance (0..1) for scavs to spawn with a fractured arm (never legs).", new AcceptableValueRange<float>(0f, 1f)));
         ScavLightBleedChance = Config.Bind("SpawnEffects - Scavs", "LightBleedChance", 0.0f, new ConfigDescription("Chance (0..1) for scavs to spawn with light bleeding.", new AcceptableValueRange<float>(0f, 1f)));
@@ -140,20 +146,26 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         EnableOutOfAmmoPanic = Config.Bind("FiniteAmmo", "EnableOutOfAmmoPanic", true, "Preserve sidearm switching while compatible ammo remains; when all firearms are dry, scavenge a loaded weapon, extract, flee, surrender, or melee-rush.");
         EnableFleeBehavior = Config.Bind("Flee", "EnableFleeBehavior", true, "Allow BigBrain morale layer to move bots to cover away from threats.");
         FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 28f, new ConfigDescription("Target distance (meters) bots retreat away from threat.", new AcceptableValueRange<float>(12f, 60f)));
-        ScavengeSearchRadiusMeters = Config.Bind("FiniteAmmo", "ScavengeSearchRadiusMeters", 45f, new ConfigDescription("Max distance (meters) dry bots search for corpses or loose weapons with ammo.", new AcceptableValueRange<float>(10f, 100f)));
+        ScavengeSearchRadiusMeters = Config.Bind("FiniteAmmo", "ScavengeSearchRadiusMeters", 45f, new ConfigDescription("Max distance (meters) dry/wounded bots search for corpses or loose weapons/meds.", new AcceptableValueRange<float>(10f, 100f)));
         EnableExpandedVoices = Config.Bind("Voices", "EnableExpandedVoices", true, "Enable expanded contextual voice reactions (silences stealth cultists/Zryachiy and filters solo squad callouts).");
 
-        EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover via BigBrain, crouch, and stay in cover until FirstAid finishes.");
+        EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover via BigBrain, crouch, and heal safely (aborting if rushed).");
         EnableAllyDeathMorale = Config.Bind("Scenarios", "EnableAllyDeathMorale", true, "Squadmates react when a boss or ally is killed.");
         EnableCorneredSurrender = Config.Bind("Scenarios", "EnableCorneredSurrender", true, "Cornered unarmed coward bots crouch, drop aiming, and cower until threat leaves.");
         EnableGrenadeShock = Config.Bind("Scenarios", "EnableGrenadeShock", true, "Explosive damage applies contusion, tremor, shout, and retreat.");
         EnableHelmetContusion = Config.Bind("Scenarios", "EnableHelmetContusion", true, "Surviving a head/helmet armor hit applies brief contusion and tremor.");
         EnableSuppressionMorale = Config.Bind("Scenarios", "EnableSuppressionMorale", true, "Near-miss gunfire (SetUnderFire) triggers suppression tremor and cover shouts on scavs/Reshala/guards.");
         EnablePushDryEnemy = Config.Bind("Scenarios", "EnablePushDryEnemy", true, "Nearby aggressive enemies get Berserk and shout when an enemy runs completely dry.");
-        EnableSeekWeaponWhenDry = Config.Bind("Scenarios", "EnableSeekWeaponWhenDry", true, "Dry bots search nearby corpses and loose weapons with ammo and directly equip them.");
+        EnableSeekWeaponWhenDry = Config.Bind("Scenarios", "EnableSeekWeaponWhenDry", true, "Dry bots search nearby corpses and loose weapons with ammo and equip them cleanly.");
         EnableExtractWhenDry = Config.Bind("Scenarios", "EnableExtractWhenDry", true, "Dry bots that cannot find a loaded weapon disengage permanently and route to an open extract.");
 
-        EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion.");
+        EnableSmartWeaponRotation = Config.Bind("Survival", "EnableSmartWeaponRotation", true, "When scavenging a loaded weapon, PMCs stash dry primary guns in backpack if space permits (else drop them), equip the trophy into FirstPrimaryWeapon, and drop empty incompatible mags.");
+        EnableCombatGearUpgrade = Config.Bind("Survival", "EnableCombatGearUpgrade", true, "When calm after combat, bots with ruined armor (<25% durability) or weak scav guns swap for intact armor or better loaded weapons on nearby corpses.");
+        EnableDynamicGearPerception = Config.Bind("Survival", "EnableDynamicGearPerception", true, "Lowered face shields/narrow masks narrow vision FOV & range; deafening helmets muffle hearing; active headsets boost footstep hearing.");
+        EnableTacticalMagRepack = Config.Bind("Survival", "EnableTacticalMagRepack", true, "Calm bots (>10s out of combat) crouch in cover and gradually pack loose compatible rounds into partial magazines.");
+        EnableCrippledSurvival = Config.Bind("Survival", "EnableCrippledSurvival", true, "Bots with blacked legs, heavy bleeds, or <30% HP take painkillers/meds in cover, scavenge corpses for meds when empty, or extract when critically crippled without meds.");
+
+        EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.55f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
         SilencedGunHearingMultiplier = Config.Bind("FairHearing", "SilencedGunHearingMultiplier", 0.85f, new ConfigDescription("Multiplier applied to suppressed gunshots.", new AcceptableValueRange<float>(0.1f, 1.5f)));
         GunHearingMultiplier = Config.Bind("FairHearing", "GunHearingMultiplier", 0.95f, new ConfigDescription("Multiplier applied to unsuppressed gunshots.", new AcceptableValueRange<float>(0.1f, 1.5f)));

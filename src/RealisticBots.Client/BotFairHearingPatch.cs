@@ -30,13 +30,21 @@ public static class BotFairHearingPatch
 
         power *= typeMult;
 
-        if (!RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value || __instance == null)
+        if (__instance == null)
         {
             return;
         }
 
         var bot = __instance._botOwner;
         if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        // Dynamic headgear hearing modifier (active headset bonus vs deafening helmet penalty).
+        power *= BotGearPerception.GetHearingModifier(bot, type);
+
+        if (!RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value)
         {
             return;
         }
