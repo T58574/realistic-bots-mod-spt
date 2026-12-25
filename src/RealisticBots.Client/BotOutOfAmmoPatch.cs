@@ -7,9 +7,9 @@ using HarmonyLib;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Preserves sidearm switching when a bot still has ammo in another weapon slot.
-/// When ALL firearms are completely dry, stops endless weapon swapping and calls
-/// BotFleeController.HandleDryNonMeleeBot (seek corpse -> flee -> cornered surrender),
+/// Preserves sidearm switching when a bot still has compatible ammo in another weapon slot.
+/// When ALL firearms are completely dry, stops endless weapon swapping and hands off to
+/// BotFleeController.HandleDryNonMeleeBot (seek loaded weapon -> extract -> surrender -> cover flee),
 /// or switches to melee + Berserk for Tagilla/Killa/Kolontay.
 /// </summary>
 [HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo))]

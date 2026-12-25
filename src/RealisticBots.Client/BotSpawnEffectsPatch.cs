@@ -67,7 +67,7 @@ public static class BotSpawnEffectsPatch
             case "crazyassaultevent":
                 if (Roll(RealisticBotsClientPlugin.ScavPainChance.Value))
                 {
-                    ahc.DoPain(PickRandomTorso(), 0f, 180f, 20f, 0.5f);
+                    ahc.DoPain(PickRandomTorso(), 0f, 300f, 30f, 0.5f);
                     applied.Add("Pain");
                 }
 
@@ -79,7 +79,7 @@ public static class BotSpawnEffectsPatch
 
                 if (Roll(RealisticBotsClientPlugin.ScavTremorChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 300f, 30f, 1f, null);
                     applied.Add("Tremor");
                 }
 
@@ -106,13 +106,13 @@ public static class BotSpawnEffectsPatch
 
                 if (Roll(RealisticBotsClientPlugin.ScavTremorChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 300f, 30f, 1f, null);
                     applied.Add("Tremor");
                 }
 
                 if (Roll(RealisticBotsClientPlugin.ScavPainChance.Value * 0.7f))
                 {
-                    ahc.DoPain(PickRandomTorso(), 0f, 180f, 20f, 0.4f);
+                    ahc.DoPain(PickRandomTorso(), 0f, 300f, 30f, 0.4f);
                     applied.Add("Pain");
                 }
 
@@ -137,7 +137,7 @@ public static class BotSpawnEffectsPatch
 
                 if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value * 0.75f))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 240f, 25f, 1f, null);
                     applied.Add("Tremor");
                 }
 
@@ -165,7 +165,7 @@ public static class BotSpawnEffectsPatch
 
                 if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 240f, 25f, 1f, null);
                     applied.Add("Tremor");
                 }
 
@@ -176,7 +176,7 @@ public static class BotSpawnEffectsPatch
             case "followersanitar":
                 if (Roll(RealisticBotsClientPlugin.BossTremorChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 240f, 25f, 1f, null);
                     applied.Add("Tremor");
                 }
 
@@ -195,7 +195,7 @@ public static class BotSpawnEffectsPatch
 
                 if (Roll(RealisticBotsClientPlugin.CultistTremorChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 180f, 20f, 1f, null);
+                    ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 240f, 25f, 1f, null);
                     applied.Add("Tremor");
                 }
 

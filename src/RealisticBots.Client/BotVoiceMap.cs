@@ -15,6 +15,8 @@ public enum VoiceSituation
     DrySwitchSidearm,
     OutOfAmmoFlee,
     OutOfAmmoSeekCorpse,
+    Extracting,
+    Suppressed,
     MeleeRush,
     Berserk,
     PanicFlee,
@@ -90,13 +92,19 @@ public static class BotVoiceMap
         EPhraseTrigger.Bleeding
     ];
 
-    private static readonly EPhraseTrigger[] ReloadPhrases =
+    private static readonly EPhraseTrigger[] ReloadSquadPhrases =
     [
         EPhraseTrigger.OnWeaponReload,
         EPhraseTrigger.CoverMe,
         EPhraseTrigger.Covering,
         EPhraseTrigger.GetInCover,
         EPhraseTrigger.HoldPosition
+    ];
+
+    private static readonly EPhraseTrigger[] ReloadSoloPhrases =
+    [
+        EPhraseTrigger.OnWeaponReload,
+        EPhraseTrigger.GetInCover
     ];
 
     private static readonly EPhraseTrigger[] DrySwitchPhrases =
@@ -123,6 +131,22 @@ public static class BotVoiceMap
         EPhraseTrigger.LootWeapon,
         EPhraseTrigger.LootBody,
         EPhraseTrigger.NeedAmmo
+    ];
+
+    private static readonly EPhraseTrigger[] ExtractingPhrases =
+    [
+        EPhraseTrigger.GetBack,
+        EPhraseTrigger.OnOutOfAmmo,
+        EPhraseTrigger.OnBeingHurtDissapoinment,
+        EPhraseTrigger.GoForward
+    ];
+
+    private static readonly EPhraseTrigger[] SuppressedPhrases =
+    [
+        EPhraseTrigger.UnderFire,
+        EPhraseTrigger.GetInCover,
+        EPhraseTrigger.Suppress,
+        EPhraseTrigger.GetBack
     ];
 
     private static readonly EPhraseTrigger[] PanicFleePhrases =
@@ -161,11 +185,18 @@ public static class BotVoiceMap
         EPhraseTrigger.OnBeingHurtDissapoinment
     ];
 
-    private static readonly EPhraseTrigger[] HealPhrases =
+    private static readonly EPhraseTrigger[] HealSquadPhrases =
     [
         EPhraseTrigger.StartHeal,
         EPhraseTrigger.NeedMedkit,
         EPhraseTrigger.CoverMe,
+        EPhraseTrigger.GetInCover
+    ];
+
+    private static readonly EPhraseTrigger[] HealSoloPhrases =
+    [
+        EPhraseTrigger.StartHeal,
+        EPhraseTrigger.NeedMedkit,
         EPhraseTrigger.GetInCover
     ];
 
@@ -229,9 +260,19 @@ public static class BotVoiceMap
         EPhraseTrigger.OnBreath
     ];
 
+    public static bool IsSilentStealthRole(string lowerRole) =>
+        lowerRole is "sectantwarrior" or "sectantpriest" or "sectantoni" or "sectantpredvestnik" or "sectantprizrak"
+            or "bosszryachiy" or "followerzryachiy";
+
     public static bool TrySpeak(BotOwner bot, VoiceSituation situation, float minCooldownSec = 3.5f, bool force = false)
     {
         if (!RealisticBotsClientPlugin.EnableExpandedVoices.Value || bot == null || bot.IsDead || bot.BotTalk == null)
+        {
+            return false;
+        }
+
+        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (IsSilentStealthRole(role))
         {
             return false;
         }
@@ -243,7 +284,7 @@ public static class BotVoiceMap
             return false;
         }
 
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        var isSolo = bot.BotsGroup == null || bot.BotsGroup.MembersCount <= 1;
         var isScavLike = role is "assault" or "marksman" or "cursedassault" or "crazyassaultevent" or "bossbully";
 
         var pool = situation switch
@@ -252,15 +293,17 @@ public static class BotVoiceMap
             VoiceSituation.LostVisual => LostVisualPhrases,
             VoiceSituation.WoundedLight => WoundedLightPhrases,
             VoiceSituation.WoundedHeavy => WoundedHeavyPhrases,
-            VoiceSituation.Reloading => ReloadPhrases,
+            VoiceSituation.Reloading => isSolo ? ReloadSoloPhrases : ReloadSquadPhrases,
             VoiceSituation.DrySwitchSidearm => DrySwitchPhrases,
             VoiceSituation.OutOfAmmoFlee => OutOfAmmoFleePhrases,
             VoiceSituation.OutOfAmmoSeekCorpse => OutOfAmmoSeekCorpsePhrases,
+            VoiceSituation.Extracting => ExtractingPhrases,
+            VoiceSituation.Suppressed => SuppressedPhrases,
             VoiceSituation.PanicFlee => PanicFleePhrases,
             VoiceSituation.SurrenderCornered => SurrenderPhrases,
             VoiceSituation.AllyDown => AllyDownPhrases,
             VoiceSituation.BossDown => BossDownPhrases,
-            VoiceSituation.RetreatHeal => HealPhrases,
+            VoiceSituation.RetreatHeal => isSolo ? HealSoloPhrases : HealSquadPhrases,
             VoiceSituation.GrenadeShock => GrenadeShockPhrases,
             VoiceSituation.PushDryEnemy => PushDryPhrases,
             VoiceSituation.ScavengeCorpse => ScavengePhrases,
@@ -272,6 +315,11 @@ public static class BotVoiceMap
         };
 
         var phrase = pool[Rng.Next(pool.Length)];
+        if (isSolo && phrase is EPhraseTrigger.CoverMe or EPhraseTrigger.Covering or EPhraseTrigger.HoldPosition or EPhraseTrigger.NeedHelp)
+        {
+            phrase = EPhraseTrigger.GetInCover;
+        }
+
         state.NextAllowedTime = now + minCooldownSec;
 
         try

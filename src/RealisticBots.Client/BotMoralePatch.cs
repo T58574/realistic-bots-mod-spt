@@ -9,8 +9,9 @@ using UnityEngine;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Adds dynamic combat morale reactions (active flee/retreat, wounded retreat+heal,
-/// grenade/explosion shock, tremor, berserk, contextual wounded voices) when a bot takes damage.
+/// Adds dynamic combat morale reactions (active cover retreat, wounded retreat+heal,
+/// grenade/explosion shock, helmet-hit contusion, tremor, berserk, contextual wounded voices)
+/// when a bot takes damage.
 /// </summary>
 [HarmonyPatch(typeof(BotMemory), nameof(BotMemory.GetHit))]
 public static class BotMoralePatch
@@ -37,14 +38,14 @@ public static class BotMoralePatch
         }
 
         var ahc = bot.HealthController as ActiveHealthController;
-        var shooterPos = damageInfo.Player?.iPlayer?.Position ?? (damageInfo.HitPoint != Vector3.zero ? damageInfo.HitPoint : bot.Position);
+        var shooterPos = ResolveThreatOrigin(bot, damageInfo);
 
-        // Scenario 5: grenade / explosion contusion and shock (bypasses normal hit cooldown).
+        // Grenade / explosion contusion and shock (bypasses normal hit cooldown).
         if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
         {
             try
             {
-                ahc?.DoContusion(20f, 0.55f);
+                ahc?.DoContusion(18f, 0.55f);
                 ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.GrenadeShock, 3f, force: true);
                 BotFleeController.TriggerFlee(bot, shooterPos, 7f, "explosion shock");
@@ -55,6 +56,31 @@ public static class BotMoralePatch
             }
 
             return;
+        }
+
+        // Surviving a helmet/head armor hit or ricochet rings the bot's bell (like a real player).
+        if (RealisticBotsClientPlugin.EnableHelmetContusion.Value
+            && IsHeadCollider(damageInfo.BodyPartColliderType)
+            && (damageInfo.DidArmorDamage > 0f || damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue))
+        {
+            try
+            {
+                ahc?.DoContusion(8f, 0.45f);
+                ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 15f, 4f, 1f, null);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 2.5f, force: true);
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    var hitRole = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                    RealisticBotsClientPlugin.Log.LogInfo($"Helmet-hit contusion triggered on '{hitRole}'.");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    RealisticBotsClientPlugin.Log.LogWarning($"Helmet contusion failed: {ex.Message}");
+                }
+            }
         }
 
         var now = Time.time;
@@ -87,14 +113,25 @@ public static class BotMoralePatch
         {
             BotVoiceMap.TrySpeak(bot, hpRatio < 0.5f ? VoiceSituation.WoundedHeavy : VoiceSituation.WoundedLight, 2.5f);
 
-            // Scenario 1: wounded tactical bots retreat and heal when below 60% HP.
+            // If bot is already dry and extracting/scavenging, only trigger immediate flee if threat is close.
+            if (BotFleeController.IsDryDisengaged(bot))
+            {
+                if ((bot.Position - shooterPos).sqrMagnitude < 22f * 22f)
+                {
+                    BotFleeController.TriggerFlee(bot, shooterPos, 6f, "dry bot under fire");
+                }
+
+                return;
+            }
+
+            // Wounded tactical bots retreat to cover and heal when below 60% HP.
             if (RealisticBotsClientPlugin.EnableRetreatHeal.Value && hpRatio < 0.60f && BotFleeController.IsTacticalHealRole(lower))
             {
                 var firstAid = bot.Medecine?.FirstAid;
                 if (firstAid != null && firstAid.Damaged && firstAid.Have2Do && firstAid.CanUseByTime())
                 {
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
-                    BotFleeController.TriggerFlee(bot, shooterPos, 6f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
+                    BotFleeController.TriggerFlee(bot, shooterPos, 8f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
                     return;
                 }
             }
@@ -152,6 +189,36 @@ public static class BotMoralePatch
             RealisticBotsClientPlugin.Log.LogWarning($"Failed combat morale reaction for '{role}': {ex.Message}");
         }
     }
+
+    private static Vector3 ResolveThreatOrigin(BotOwner bot, DamageInfo damageInfo)
+    {
+        var shooter = damageInfo.Player?.iPlayer;
+        if (shooter != null && shooter.Position != Vector3.zero)
+        {
+            return shooter.Position;
+        }
+
+        if (damageInfo.MasterOrigin != Vector3.zero && (damageInfo.MasterOrigin - bot.Position).sqrMagnitude > 4f)
+        {
+            return damageInfo.MasterOrigin;
+        }
+
+        // Derive approximate incoming direction instead of using HitPoint (which is on the bot's own body).
+        if (damageInfo.Direction.sqrMagnitude > 0.01f)
+        {
+            return bot.Position - damageInfo.Direction.normalized * 18f;
+        }
+
+        return BotFleeController.GetThreatPosition(bot, bot.Position + bot.LookDirection * 12f);
+    }
+
+    private static bool IsHeadCollider(EBodyPartColliderType colliderType) =>
+        colliderType is EBodyPartColliderType.HeadCommon
+            or EBodyPartColliderType.ParietalHead
+            or EBodyPartColliderType.BackHead
+            or EBodyPartColliderType.Ears
+            or EBodyPartColliderType.Eyes
+            or EBodyPartColliderType.Jaw;
 
     private static bool IsExplosiveDamage(EDamageType type) =>
         type is EDamageType.Explosion

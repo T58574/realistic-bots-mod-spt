@@ -6,7 +6,8 @@ using HarmonyLib;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Scenario 2: Panic or Berserk reaction across squadmates when a boss or ally is killed.
+/// Panic or Berserk reaction across squadmates when a boss or ally is killed.
+/// Guards against non-death removals (extraction, despawn, cleanup).
 /// </summary>
 [HarmonyPatch(typeof(BotsGroup), nameof(BotsGroup.RemoveAlly))]
 public static class BotSquadMoralePatch
@@ -20,7 +21,7 @@ public static class BotSquadMoralePatch
             return;
         }
 
-        if (__instance == null || ally == null)
+        if (__instance == null || ally == null || !ally.IsDead)
         {
             return;
         }

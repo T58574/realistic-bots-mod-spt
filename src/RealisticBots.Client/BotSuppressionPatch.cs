@@ -1,0 +1,78 @@
+using System;
+using System.Runtime.CompilerServices;
+using EFT;
+using EFT.HealthSystem;
+using HarmonyLib;
+using UnityEngine;
+
+namespace RealisticBots.Client;
+
+/// <summary>
+/// Realistic suppression reaction when gunfire whizzes close to a bot (BotMemory.SetUnderFire).
+/// Applies brief tremor and contextual cover/suppression callouts to scavs, Reshala, and guards
+/// without spamming.
+/// </summary>
+[HarmonyPatch(typeof(BotMemory), nameof(BotMemory.SetUnderFire))]
+public static class BotSuppressionPatch
+{
+    private sealed class SuppressionState
+    {
+        public float NextAllowedTime;
+    }
+
+    private static readonly System.Random Rng = new();
+    private static readonly ConditionalWeakTable<BotOwner, SuppressionState> States = new();
+
+    private static void Postfix(BotMemory __instance, IPlayer source)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+            || !RealisticBotsClientPlugin.EnableCombatMorale.Value
+            || !RealisticBotsClientPlugin.EnableSuppressionMorale.Value)
+        {
+            return;
+        }
+
+        var bot = __instance?._owner;
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreateValue(bot);
+        if (now < state.NextAllowedTime)
+        {
+            return;
+        }
+
+        state.NextAllowedTime = now + 10f;
+
+        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (!BotFleeController.IsCowardRole(role) && role is not ("followerbully" or "followerkojaniy" or "followerboar"))
+        {
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.Suppressed, 9f);
+            return;
+        }
+
+        try
+        {
+            if (Rng.NextDouble() < 0.55 && bot.HealthController is ActiveHealthController ahc)
+            {
+                ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 15f, 4f, 1f, null);
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    RealisticBotsClientPlugin.Log.LogInfo($"Suppression [Tremor] triggered on '{role}'.");
+                }
+            }
+
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.Suppressed, 7f);
+        }
+        catch (Exception ex)
+        {
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogWarning($"Suppression reaction failed: {ex.Message}");
+            }
+        }
+    }
+}
