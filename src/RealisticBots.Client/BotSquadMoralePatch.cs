@@ -9,7 +9,7 @@ namespace RealisticBots.Client;
 
 /// <summary>
 /// Panic or Berserk reaction across squadmates when a boss or ally is killed.
-/// Guards against non-death removals (extraction, despawn, cleanup).
+/// Hooks Player.OnDead so it fires strictly on real deaths in EFT 1.3.5.1 (IL2CPP).
 /// </summary>
 public sealed class BotSquadMoralePatch : ModulePatch
 {
@@ -17,18 +17,20 @@ public sealed class BotSquadMoralePatch : ModulePatch
 
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotsGroup), nameof(BotsGroup.RemoveAlly));
+        return AccessTools.Method(typeof(Player), nameof(Player.OnDead));
     }
 
     [PatchPostfix]
-    private static void Postfix(BotsGroup __instance, BotOwner ally)
+    private static void Postfix(Player __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
         {
             return;
         }
 
-        if (__instance == null || ally == null || !ally.IsDead)
+        var ally = __instance?.AIData?.BotOwner;
+        var group = ally?.BotsGroup;
+        if (ally == null || group == null)
         {
             return;
         }
@@ -36,7 +38,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
         try
         {
             var wasBoss = ally.Boss?.IamBoss == true;
-            var count = __instance.MembersCount;
+            var count = group.MembersCount;
             if (count <= 0)
             {
                 return;
@@ -45,8 +47,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
             var deadPos = ally.Position;
             for (var i = 0; i < count; i++)
             {
-                var member = __instance.Member(i);
-                if (member == null || member.IsDead || ReferenceEquals(member, ally))
+                if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, ally))
                 {
                     continue;
                 }
@@ -56,7 +57,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
                     continue;
                 }
 
-                var role = member.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+                var role = BotFleeController.GetLowerRole(member);
                 var ahc = member.HealthController as ActiveHealthController;
 
                 if (wasBoss)

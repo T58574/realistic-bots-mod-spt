@@ -5,6 +5,7 @@ using EFT;
 using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -493,10 +494,11 @@ public static class BotMedSurvivalHelper
         try
         {
             // ALWAYS simulate: true before TryRunNetworkTransaction!
+            var il2CppContainers = containers.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<CompoundItem>>();
             var op = ItemManipulator.QuickFindAppropriatePlace(
                 target.MedItem,
                 invController,
-                containers,
+                il2CppContainers,
                 ItemManipulator.EMoveItemOrder.PickUp,
                 true);
 

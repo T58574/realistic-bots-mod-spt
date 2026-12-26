@@ -4,6 +4,7 @@ using Comfort.Common;
 using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -755,10 +756,13 @@ public static class BotWeaponScavenger
                 // PMCs try stashing their dry primary weapon into their backpack first if space permits.
                 if (isPmcLike && !IsWeaponLoaded(existingPrimary) && equipment.GetSlot(EquipmentSlot.Backpack)?.ContainedItem is CompoundItem backpack)
                 {
+                    var backpackTargets = new List<CompoundItem>(1) { backpack }
+                        .ToIl2CppList()
+                        .Cast<Il2CppSystem.Collections.Generic.IEnumerable<CompoundItem>>();
                     var stashOp = ItemManipulator.QuickFindAppropriatePlace(
                         existingPrimary,
                         invController,
-                        [backpack],
+                        backpackTargets,
                         ItemManipulator.EMoveItemOrder.PickUp,
                         true);
 
@@ -1057,7 +1061,8 @@ public static class BotWeaponScavenger
         }
 
         // STRICT simulate: true!
-        var op = ItemManipulator.QuickFindAppropriatePlace(item, invController, targets, ItemManipulator.EMoveItemOrder.PickUp, true);
+        var il2CppTargets = targets.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<CompoundItem>>();
+        var op = ItemManipulator.QuickFindAppropriatePlace(item, invController, il2CppTargets, ItemManipulator.EMoveItemOrder.PickUp, true);
         if (op.Failed)
         {
             onDone?.Invoke(false);
@@ -1084,7 +1089,7 @@ public static class BotWeaponScavenger
                 selector.IsWeaponReady = false;
                 if (!selector.TryChangeToSlot(slot, slot == EquipmentSlot.FirstPrimaryWeapon, null))
                 {
-                    selector.SetSlotItem(new Callback<IHandsController>(selector.OnWeaponTaken), true);
+                    selector.SetSlotItem((Action<Result<IHandsController>>)(res => selector.OnWeaponTaken(res)), true);
                 }
             }
         }

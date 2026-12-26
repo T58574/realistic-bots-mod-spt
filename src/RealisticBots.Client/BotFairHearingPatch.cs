@@ -173,7 +173,10 @@ public sealed class BotFairHearingPatch : ModulePatch
             }
 
             BotFleeController.RecordCombatMemory(bot, soundPos, sourcePlayer);
-            bot.BotsGroup?.SetEnemyPos(sourcePlayer, soundPos, soundPos + Vector3.up * 1.15f, EEnemyPartVisibleType.Sence);
+            if (bot.Memory != null)
+            {
+                bot.Memory.SetPanicPoint(new PlaceForCheck(soundPos, PlaceForCheckType.danger), false);
+            }
 
             if (enemies.EnemyInfos != null
                 && enemies.EnemyInfos.TryGetValue(sourcePlayer, out var newInfo)

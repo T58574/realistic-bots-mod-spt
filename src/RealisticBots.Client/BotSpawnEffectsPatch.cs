@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
-using HarmonyLib;
-using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
 
-public sealed class BotSpawnEffectsPatch : ModulePatch
+/// <summary>
+/// Applies randomized realistic spawn effects once per bot on its first UpdateManual tick.
+/// Invoked from BotFleeController.TickBot instead of patching BotOwner.PostActivate
+/// (which IL2CPP inlines/elides in EFT 1.3.5.1, SPT0001).
+/// </summary>
+public static class BotSpawnEffectsHelper
 {
     private sealed class AppliedMarker
     {
@@ -18,25 +20,19 @@ public sealed class BotSpawnEffectsPatch : ModulePatch
     private static readonly Random Rng = new();
     private static readonly BotIdStateStore<AppliedMarker> AppliedBots = new();
 
-    protected override MethodBase GetTargetMethod()
-    {
-        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.PostActivate));
-    }
-
-    [PatchPostfix]
-    private static void Postfix(BotOwner __instance)
+    public static void TryApplyOnce(BotOwner bot)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
         {
             return;
         }
 
-        if (__instance == null || __instance.IsDead)
+        if (bot == null || bot.IsDead)
         {
             return;
         }
 
-        var marker = AppliedBots.GetOrCreate(__instance);
+        var marker = AppliedBots.GetOrCreate(bot);
         if (marker.Applied)
         {
             return;
@@ -44,13 +40,13 @@ public sealed class BotSpawnEffectsPatch : ModulePatch
 
         marker.Applied = true;
 
-        var ahc = __instance.HealthController as ActiveHealthController;
+        var ahc = bot.HealthController as ActiveHealthController;
         if (ahc == null)
         {
             return;
         }
 
-        var role = __instance.Profile?.Info?.Settings?.Role.ToString();
+        var role = bot.Profile?.Info?.Settings?.Role.ToString();
         if (string.IsNullOrEmpty(role))
         {
             return;

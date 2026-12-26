@@ -493,8 +493,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, bot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
             {
                 continue;
             }
@@ -749,8 +748,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, retreatingBot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, retreatingBot))
             {
                 continue;
             }
@@ -1060,6 +1058,7 @@ public static class BotFleeController
 
         state.NextTickTime = now + 1.5f;
         RegisterBot(bot);
+        BotSpawnEffectsHelper.TryApplyOnce(bot);
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;

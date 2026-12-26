@@ -320,8 +320,7 @@ public static class BotRoamController
             return false;
         }
 
-        var leader = group.Member(0);
-        if (leader == null || leader.IsDead || ReferenceEquals(leader, bot))
+        if (group.Member(0) is not BotOwner leader || leader.IsDead || ReferenceEquals(leader, bot))
         {
             return false;
         }

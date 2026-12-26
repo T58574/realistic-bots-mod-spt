@@ -199,7 +199,6 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 
         EnablePatch(new BotRaidResetPatch());
         EnablePatch(new DisableKollontayMisfirePatch());
-        EnablePatch(new BotSpawnEffectsPatch());
         EnablePatch(new BotGearVisionPatch());
         EnablePatch(new BotFairHearingPatch());
         EnablePatch(new BotMoralePatch());
@@ -214,7 +213,6 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new PlayerQuickReloadPushPatch());
         EnablePatch(new PlayerReloadAmmoPushPatch());
         EnablePatch(new PlayerDryShotPushPatch());
-        EnablePatch(new PlayerMisfirePushPatch());
         EnablePatch(new PlayerMedsPushPatch());
 
         Log.LogInfo(
