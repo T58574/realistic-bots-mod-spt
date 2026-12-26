@@ -1,19 +1,29 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
 
-[HarmonyPatch(typeof(BotOwner), nameof(BotOwner.PostActivate))]
-public static class BotSpawnEffectsPatch
+public sealed class BotSpawnEffectsPatch : ModulePatch
 {
-    private static readonly Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, object> AppliedBots = new();
-    private static readonly object Marker = new();
+    private sealed class AppliedMarker
+    {
+        public bool Applied;
+    }
 
+    private static readonly Random Rng = new();
+    private static readonly BotIdStateStore<AppliedMarker> AppliedBots = new();
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.PostActivate));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotOwner __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
@@ -26,12 +36,13 @@ public static class BotSpawnEffectsPatch
             return;
         }
 
-        if (AppliedBots.TryGetValue(__instance, out _))
+        var marker = AppliedBots.GetOrCreate(__instance);
+        if (marker.Applied)
         {
             return;
         }
 
-        AppliedBots.Add(__instance, Marker);
+        marker.Applied = true;
 
         var ahc = __instance.HealthController as ActiveHealthController;
         if (ahc == null)

@@ -15,37 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RealisticBots.Server\RealisticBots.Server.csproj" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(SptRuntimeDir)' != '' and Exists('$(SptRuntimeDir)\SPTarkov.Server.Core.dll')">
-    <Reference Include="SPTarkov.Common">
-      <HintPath>$(SptRuntimeDir)\SPTarkov.Common.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="SPTarkov.DI">
-      <HintPath>$(SptRuntimeDir)\SPTarkov.DI.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="SPTarkov.Reflection">
-      <HintPath>$(SptRuntimeDir)\SPTarkov.Reflection.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="0Harmony">
-      <HintPath>$(SptRuntimeDir)\0Harmony.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="SPTarkov.Server.Core">
-      <HintPath>$(SptRuntimeDir)\SPTarkov.Server.Core.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="SemanticVersioning">
-      <HintPath>$(SptRuntimeDir)\SemanticVersioning.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(SptRuntimeDir)' == '' or !Exists('$(SptRuntimeDir)\SPTarkov.Server.Core.dll')">
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
   </ItemGroup>
 
 </Project>

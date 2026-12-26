@@ -1,60 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>RealisticBots.Client</RootNamespace>
     <AssemblyName>RealisticBots.Client</AssemblyName>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <OutputPath>bin\$(Configuration)\$(AssemblyName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
-
-  <!-- Pass -p:SptPath=<path-to-SPT-install> (or env var SptPath) to build against your SPT client assemblies -->
-  <PropertyGroup>
-    <ManagedDir>$(SptPath)\EscapeFromTarkov_Data\Managed</ManagedDir>
-    <BepInExCoreDir>$(SptPath)\BepInEx\core</BepInExCoreDir>
-    <BepInExPluginsDir>$(SptPath)\BepInEx\plugins</BepInExPluginsDir>
-  </PropertyGroup>
-
-  <ItemDefinitionGroup>
-    <Reference>
-      <Private>false</Private>
-    </Reference>
-  </ItemDefinitionGroup>
 
   <ItemGroup>
-    <Reference Include="0Harmony">
-      <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
-    </Reference>
-    <Reference Include="BepInEx">
-      <HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath>
-    </Reference>
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.103" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="EscapeFromTushonka.GameLibs" Version="1.3.5.1-48982.8" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.Modules" Version="5.0.0" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- DrakiaXYZ-BigBrain 2.0.0 (provide via -p:BigBrainDll=<path>, -p:SptPath=<path>, or .libs/DrakiaXYZ-BigBrain.dll) -->
+  <PropertyGroup>
+    <BigBrainDll Condition="'$(BigBrainDll)' == '' and '$(SptPath)' != '' and Exists('$(SptPath)\BepInEx\plugins\DrakiaXYZ-BigBrain.dll')">$(SptPath)\BepInEx\plugins\DrakiaXYZ-BigBrain.dll</BigBrainDll>
+    <BigBrainDll Condition="'$(BigBrainDll)' == '' and Exists('$(MSBuildProjectDirectory)\..\..\.libs\DrakiaXYZ-BigBrain.dll')">$(MSBuildProjectDirectory)\..\..\.libs\DrakiaXYZ-BigBrain.dll</BigBrainDll>
+  </PropertyGroup>
+
+  <ItemGroup>
     <Reference Include="DrakiaXYZ-BigBrain">
-      <HintPath>$(BepInExPluginsDir)\DrakiaXYZ-BigBrain.dll</HintPath>
-    </Reference>
-    <Reference Include="Assembly-CSharp">
-      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
-    </Reference>
-    <Reference Include="Comfort">
-      <HintPath>$(ManagedDir)\Comfort.dll</HintPath>
-    </Reference>
-    <Reference Include="ItemComponent.Types">
-      <HintPath>$(ManagedDir)\ItemComponent.Types.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.AIModule">
-      <HintPath>$(ManagedDir)\UnityEngine.AIModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(ManagedDir)\UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath>$(BigBrainDll)</HintPath>
+      <Private>false</Private>
     </Reference>
   </ItemGroup>
 

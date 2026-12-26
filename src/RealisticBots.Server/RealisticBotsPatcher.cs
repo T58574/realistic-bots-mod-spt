@@ -210,7 +210,7 @@ public class RealisticBotsPatcher(
         }
 
         var totalLinks = 0;
-        foreach (var role in new[] { "pmcbear", "pmcusec", "bear", "usec" })
+        foreach (var role in new[] { "pmcbear", "pmcusec" })
         {
             if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
             {
@@ -253,11 +253,6 @@ public class RealisticBotsPatcher(
             if (waves is null || waves.Count == 0) continue;
 
             var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(waves);
-
-            if (pmcConfig.CustomPmcWaves is not null)
-            {
-                pmcConfig.CustomPmcWaves[mapId] = spawns;
-            }
 
             var loc = locationTable.GetLocation(mapId);
             if (loc?.Base?.BossLocationSpawn is not null)

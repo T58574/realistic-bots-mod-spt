@@ -1,9 +1,10 @@
 using System;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.Ballistics;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace RealisticBots.Client;
@@ -13,8 +14,7 @@ namespace RealisticBots.Client;
 /// grenade/explosion shock, helmet-hit contusion, tremor, berserk, contextual wounded voices)
 /// when a bot takes damage.
 /// </summary>
-[HarmonyPatch(typeof(BotMemory), nameof(BotMemory.GetHit))]
-public static class BotMoralePatch
+public sealed class BotMoralePatch : ModulePatch
 {
     private sealed class MoraleState
     {
@@ -23,8 +23,14 @@ public static class BotMoralePatch
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, MoraleState> States = new();
+    private static readonly BotIdStateStore<MoraleState> States = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.GetHit));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotMemory __instance, DamageInfo damageInfo)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableCombatMorale.Value)
@@ -46,7 +52,7 @@ public static class BotMoralePatch
         // Grenade / explosion contusion and shock (bypasses normal hit cooldown, but deduplicated across limbs).
         if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
         {
-            var shockState = States.GetOrCreateValue(bot);
+            var shockState = States.GetOrCreate(bot);
             if (Time.time < shockState.NextGrenadeShockTime)
             {
                 return;
@@ -94,7 +100,7 @@ public static class BotMoralePatch
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextAllowedTime)
         {
             return;

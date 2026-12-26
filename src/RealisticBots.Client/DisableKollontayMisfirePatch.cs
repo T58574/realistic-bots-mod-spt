@@ -1,15 +1,21 @@
+using System.Reflection;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Blocks ActiveHealthController.AddMisfireEffect, which in EFT 4.1.x is invoked only by
-/// BossKolontay.OnEnemyHitted and BossKolontayBaseFightLayer.EndOneMeleeAttack.
+/// Blocks ActiveHealthController.AddMisfireEffect (Kollontay melee panic/jam aura).
 /// </summary>
-[HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.AddMisfireEffect))]
-public static class DisableKollontayMisfirePatch
+public sealed class DisableKollontayMisfirePatch : ModulePatch
 {
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.AddMisfireEffect));
+    }
+
+    [PatchPrefix]
     private static bool Prefix()
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.DisableKollontayAura.Value)

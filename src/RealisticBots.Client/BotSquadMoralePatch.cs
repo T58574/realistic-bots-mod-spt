@@ -1,7 +1,9 @@
 using System;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
 
@@ -9,11 +11,16 @@ namespace RealisticBots.Client;
 /// Panic or Berserk reaction across squadmates when a boss or ally is killed.
 /// Guards against non-death removals (extraction, despawn, cleanup).
 /// </summary>
-[HarmonyPatch(typeof(BotsGroup), nameof(BotsGroup.RemoveAlly))]
-public static class BotSquadMoralePatch
+public sealed class BotSquadMoralePatch : ModulePatch
 {
     private static readonly Random Rng = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotsGroup), nameof(BotsGroup.RemoveAlly));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotsGroup __instance, BotOwner ally)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)

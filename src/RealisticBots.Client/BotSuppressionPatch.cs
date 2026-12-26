@@ -1,8 +1,9 @@
 using System;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace RealisticBots.Client;
@@ -12,8 +13,7 @@ namespace RealisticBots.Client;
 /// Applies brief tremor and contextual cover/suppression callouts to scavs, Reshala, and guards
 /// without spamming.
 /// </summary>
-[HarmonyPatch(typeof(BotMemory), nameof(BotMemory.SetUnderFire))]
-public static class BotSuppressionPatch
+public sealed class BotSuppressionPatch : ModulePatch
 {
     private sealed class SuppressionState
     {
@@ -21,8 +21,14 @@ public static class BotSuppressionPatch
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, SuppressionState> States = new();
+    private static readonly BotIdStateStore<SuppressionState> States = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.SetUnderFire));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotMemory __instance, IPlayer source)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value
@@ -39,7 +45,7 @@ public static class BotSuppressionPatch
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextAllowedTime)
         {
             return;

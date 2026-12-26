@@ -1,19 +1,22 @@
+using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using DrakiaXYZ.BigBrain.Brains;
-using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+[BepInDependency("com.sptushonka.core")]
 [BepInDependency("xyz.drakia.bigbrain", BepInDependency.DependencyFlags.HardDependency)]
-public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
+public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "1.0.0";
+    public const string PluginVersion = "2.0.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -72,7 +75,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         "Obdolbs"
     ];
 
-    internal static ManualLogSource Log { get; private set; }
+    internal static new ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
     internal static ConfigEntry<bool> DebugLogging { get; private set; }
     internal static ConfigEntry<bool> DisableKollontayAura { get; private set; }
@@ -129,9 +132,9 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableWallOcclusionHearing { get; private set; }
     internal static ConfigEntry<float> WallOcclusionMultiplier { get; private set; }
 
-    private void Awake()
+    public override void Load()
     {
-        Log = Logger;
+        Log = base.Log;
 
         EnablePlugin = Config.Bind("General", "EnablePlugin", true, "Master toggle for RealisticBots client patches.");
         DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, med survival, repacking, extraction, and voice lines.");
@@ -194,12 +197,41 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         BrainManager.AddCustomLayer(typeof(RealisticBotsMoraleLayer), SupportedBrains, MoraleLayerPriority);
         BrainManager.AddCustomLayer(typeof(RealisticBotsTacticalRoamLayer), RoamBrains, TacticalRoamLayerPriority);
 
-        var harmony = new Harmony(PluginGuid);
-        harmony.PatchAll();
+        EnablePatch(new BotRaidResetPatch());
+        EnablePatch(new DisableKollontayMisfirePatch());
+        EnablePatch(new BotSpawnEffectsPatch());
+        EnablePatch(new BotGearVisionPatch());
+        EnablePatch(new BotFairHearingPatch());
+        EnablePatch(new BotMoralePatch());
+        EnablePatch(new BotSuppressionPatch());
+        EnablePatch(new BotSquadMoralePatch());
+        EnablePatch(new BotNoAmmoSelectorPatch());
+        EnablePatch(new BotPreventDrySlotSwitchPatch());
+        EnablePatch(new BotOutOfAmmoPatch());
+        EnablePatch(new BotReloadStressPatch());
+        EnablePatch(new BotTickPatch());
+        EnablePatch(new PlayerReloadMagPushPatch());
+        EnablePatch(new PlayerQuickReloadPushPatch());
+        EnablePatch(new PlayerReloadAmmoPushPatch());
+        EnablePatch(new PlayerDryShotPushPatch());
+        EnablePatch(new PlayerMisfirePushPatch());
+        EnablePatch(new PlayerMedsPushPatch());
 
         Log.LogInfo(
-            $"{PluginName} {PluginVersion} loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +
+            $"{PluginName} {PluginVersion} (SPT 5.0 / IL2CPP) loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +
             $"(priority {MoraleLayerPriority}, {SupportedBrains.Count} brains) and '{RealisticBotsTacticalRoamLayer.LayerName}' " +
             $"(priority {TacticalRoamLayerPriority}, {RoamBrains.Count} brains).");
+    }
+
+    private static void EnablePatch(ModulePatch patch)
+    {
+        try
+        {
+            patch.Enable();
+        }
+        catch (Exception ex)
+        {
+            Log.LogError($"Failed to enable patch {patch.GetType().Name}: {ex.Message}");
+        }
     }
 }

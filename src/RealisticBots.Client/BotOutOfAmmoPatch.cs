@@ -1,9 +1,10 @@
 using System;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace RealisticBots.Client;
@@ -15,16 +16,21 @@ namespace RealisticBots.Client;
 /// When ALL firearms are completely dry, hands off to BotFleeController.HandleDryNonMeleeBot
 /// or switches to melee + Berserk for Tagilla/Killa/Kolontay.
 /// </summary>
-[HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo))]
-public static class BotNoAmmoSelectorPatch
+public sealed class BotNoAmmoSelectorPatch : ModulePatch
 {
     private sealed class SwitchState
     {
         public float NextAllowedSwitchTime;
     }
 
-    private static readonly ConditionalWeakTable<BotOwner, SwitchState> SwitchStates = new();
+    private static readonly BotIdStateStore<SwitchState> SwitchStates = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo));
+    }
+
+    [PatchPrefix]
     private static bool Prefix(BotWeaponSelector __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
@@ -49,7 +55,7 @@ public static class BotNoAmmoSelectorPatch
             }
 
             var now = Time.time;
-            var swState = SwitchStates.GetOrCreateValue(bot);
+            var swState = SwitchStates.GetOrCreate(bot);
             if (now < swState.NextAllowedSwitchTime)
             {
                 return false;
@@ -105,9 +111,14 @@ public static class BotNoAmmoSelectorPatch
 /// Prevents vanilla EFT from switching BACK to a completely dry firearm (0 ammo in gun and 0 compatible ammo
 /// in inventory) while the bot has another loaded weapon slot (e.g. prevents switching from loaded M9A3 back to dry AKMS/MP7).
 /// </summary>
-[HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeToSlot))]
-public static class BotPreventDrySlotSwitchPatch
+public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
 {
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeToSlot));
+    }
+
+    [PatchPrefix]
     private static bool Prefix(BotWeaponSelector __instance, EquipmentSlot slot, ref bool __result)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
@@ -146,9 +157,14 @@ public static class BotPreventDrySlotSwitchPatch
     }
 }
 
-[HarmonyPatch(typeof(BotReload), nameof(BotReload.GetMagazineForReload))]
-public static class BotOutOfAmmoPatch
+public sealed class BotOutOfAmmoPatch : ModulePatch
 {
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotReload), nameof(BotReload.GetMagazineForReload));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotReload __instance, Magazine __result)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
@@ -183,8 +199,7 @@ public static class BotOutOfAmmoPatch
     }
 }
 
-[HarmonyPatch(typeof(BotReload), nameof(BotReload.Reload))]
-public static class BotReloadStressPatch
+public sealed class BotReloadStressPatch : ModulePatch
 {
     private sealed class ReloadStressState
     {
@@ -192,8 +207,14 @@ public static class BotReloadStressPatch
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, ReloadStressState> States = new();
+    private static readonly BotIdStateStore<ReloadStressState> States = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotReload), nameof(BotReload.Reload));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotReload __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value)
@@ -216,7 +237,7 @@ public static class BotReloadStressPatch
 
         // Prevent tube-fed shotguns / revolvers (which call Reload() per shell) from rolling tremor 5-6x per reload.
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextAllowedTime)
         {
             return;

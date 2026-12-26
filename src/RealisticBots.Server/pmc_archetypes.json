@@ -278,6 +278,48 @@
       "Recon": 20,
       "Stranded": 25,
       "LonePro": 20
+    },
+    "sandbox_start": {
+      "Assault": 25,
+      "Recon": 15,
+      "Stranded": 45,
+      "LonePro": 15
+    },
+    "icebreaker": {
+      "Assault": 40,
+      "Recon": 20,
+      "Stranded": 20,
+      "LonePro": 20
+    },
+    "lighthouse2": {
+      "Assault": 25,
+      "Recon": 35,
+      "Stranded": 20,
+      "LonePro": 20
+    },
+    "terminal": {
+      "Assault": 50,
+      "Recon": 0,
+      "Stranded": 15,
+      "LonePro": 35
+    },
+    "factory_event": {
+      "Assault": 45,
+      "Recon": 0,
+      "Stranded": 30,
+      "LonePro": 25
+    },
+    "laboratory_dark": {
+      "Assault": 55,
+      "Recon": 0,
+      "Stranded": 15,
+      "LonePro": 30
+    },
+    "laboratory_event": {
+      "Assault": 55,
+      "Recon": 0,
+      "Stranded": 15,
+      "LonePro": 30
     }
   },
   "Archetypes": {
@@ -869,13 +911,20 @@
         "rezervbase",
         "tarkovstreets",
         "sandbox",
-        "sandbox_high"
+        "sandbox_high",
+        "sandbox_start",
+        "icebreaker",
+        "lighthouse2"
       ],
       "ExcludedMaps": [
         "factory4_day",
         "factory4_night",
+        "factory_event",
         "laboratory",
-        "labyrinth"
+        "laboratory_dark",
+        "laboratory_event",
+        "labyrinth",
+        "terminal"
       ],
       "SquadSizeMin": 1,
       "SquadSizeMax": 2,

@@ -64,7 +64,7 @@ public static class PmcArchetypeEngine
     public static int ApplyPmcResponsiveness(IDictionary<string, BotType?> botTypes)
     {
         var touched = 0;
-        var tacticalRoles = new[] { "pmcbear", "pmcusec", "bear", "usec", "pmcbot", "exusec" };
+        var tacticalRoles = new[] { "pmcbear", "pmcusec", "pmcbot", "exusec" };
 
         foreach (var role in tacticalRoles)
         {
