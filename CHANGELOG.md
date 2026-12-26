@@ -2,6 +2,15 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.1.0] - 2026-12-26
+### Added
+- **Friendly-Fire Prevention & Firing-Lane Sidestep (`BotFriendlyFirePatch`, `EnableFriendlyFireGuard`):** guards both `ShootData.Shoot()` and mid-burst `ShootData.ManualUpdate()` (10 Hz) with a fast geometric safety cylinder over squadmates and nearby non-enemy bots (`0.62m` radius), cancelling/interrupting bursts when a teammate crosses the line of fire and issuing a short lateral NavMesh sidestep after `0.55s` to clear the lane.
+- **Smart Active-Threat Target Priority (`BotTargetPriorityPatch`, `EnableSmartTargetPriority`):** tracks live hits (`BotMemory.GetHit`) and nearby hostile gunfire (`BotMemory.SetUnderFire`, `BotFairHearingPatch`), immediately switching PMCs, bosses, and scavs off passive observers onto enemies actively shooting or damaging them, and re-scoring `BotCalcGoal.CalcGoalForBot` with `1.6s` hysteresis to prevent crossfire spin-thrash.
+- **Realistic Night, Indoor Darkness & Foliage Vision (`BotNightAndFoliageVisionPatch`, `EnableNightAndDarknessVision`, `EnableFoliageVisionPenalty`):**
+  - Combines outdoor sky light (`TOD_Sky` / `HourServer`), EFT dark-zone triggers (`BotLight.IsInDarkPlace`), indoor state (`AIData.IsInside`), and baked Unity `LightProbes.GetInterpolatedProbe` luminance so naked-eye bots have realistic reduced vision at night and inside unlit buildings (Interchange MEGA, dark warehouses, bunkers, unlit rooms) while preserving active NVGs, weapon/head thermal optics (`ThermalVisionComponent`), tactical flashlights, cultist/Zryachiy night specialists, CQB silhouettes, and target giveaways (flashlights, flares, unsuppressed gunfire).
+  - Applies cached `4 Hz` foliage occlusion (`AIData.FoliageIntersectionPercent` + `LayersMaskController.Foliage` linecast) to stop X-ray beaming through dense bushes beyond CQB unless the target fires or the bot has a thermal optic.
+- **Global Server `DisableLookThroughGrassGlobally` (`RealisticBots.Server`):** disables vanilla `Look.LookThroughGrass` across all managed bot roles (Scavs, PMCs, Raiders, Rogues, Bosses) by default unless explicitly overridden.
+
 ## [2.0.1] - 2026-12-26
 ### Fixed
 - **Finite Bot Ammo on SPT 5.0 (`RealisticBots.Server`):** SPT 5.0 introduced per-role/per-weapon `BotGeneration.Items.SecureAmmoStacks` (10–27 hidden stacks in `SecuredContainer` across 61/72 bot types) which bypassed `BotConfig.SecureContainerAmmoStackCount = 0`. `BotPatchEngine.ApplySecureAmmoStacks` now clamps `SecureAmmoStacks` across all non-excluded roles while respecting `CapOnly` and `DryRun`.

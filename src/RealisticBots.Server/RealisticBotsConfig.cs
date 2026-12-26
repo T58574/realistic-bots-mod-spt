@@ -34,6 +34,12 @@ public record RealisticBotsConfig
     /// </summary>
     public bool DisableRandomItemDrop { get; set; } = true;
 
+    /// <summary>
+    /// When true, sets Look.LookThroughGrass = false across all managed bot roles (Scavs, PMCs,
+    /// Raiders, Rogues, Bosses) unless explicitly overridden with DisableLookThroughGrass = false.
+    /// </summary>
+    public bool DisableLookThroughGrassGlobally { get; set; } = true;
+
     public List<string> ExcludedRoles { get; set; } = [];
     public Dictionary<string, GroupConfig> Groups { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, RoleOverrideConfig> RoleOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);

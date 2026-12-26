@@ -308,6 +308,26 @@ public static class BotFleeController
         }
     }
 
+    public static List<BotOwner> GetActiveBotsSnapshot()
+    {
+        lock (ActiveBotsLock)
+        {
+            var snapshot = new List<BotOwner>(ActiveBots.Count);
+            for (var i = ActiveBots.Count - 1; i >= 0; i--)
+            {
+                if (!ActiveBots[i].TryGetTarget(out var existing) || existing == null || existing.IsDead)
+                {
+                    ActiveBots.RemoveAt(i);
+                    continue;
+                }
+
+                snapshot.Add(existing);
+            }
+
+            return snapshot;
+        }
+    }
+
     /// <summary>
     /// Cached, pure, recursion-free compatible-ammo check over bot equipment slots.
     /// NEVER calls BotReload.CanReload or BotWeaponInfo.CheckHaveAmmoForReload.

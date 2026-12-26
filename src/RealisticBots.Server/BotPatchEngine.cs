@@ -161,10 +161,21 @@ public static class BotPatchEngine
             changes.Add("Energy/Hydration");
         }
 
-        if (config.EnableDifficultyTweaks && difficulty is not null && ApplyDifficulty(botType, difficulty, config.DryRun))
+        if (config.EnableDifficultyTweaks)
         {
-            report.DifficultyUpdated++;
-            changes.Add("Difficulty");
+            var effectiveLimits = difficulty;
+            if (config.DisableLookThroughGrassGlobally && effectiveLimits?.DisableLookThroughGrass != false)
+            {
+                effectiveLimits = effectiveLimits is null
+                    ? new DifficultyLimitsConfig { DisableLookThroughGrass = true }
+                    : effectiveLimits with { DisableLookThroughGrass = true };
+            }
+
+            if (effectiveLimits is not null && ApplyDifficulty(botType, effectiveLimits, config.DryRun))
+            {
+                report.DifficultyUpdated++;
+                changes.Add("Difficulty");
+            }
         }
 
         if (config.EnableReloadSkillNormalization && normalizeReload && NormalizeReloadSkill(botType, config.DryRun))

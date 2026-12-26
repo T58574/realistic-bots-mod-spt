@@ -9,6 +9,7 @@
   "EnableFiniteAmmo": true,
   "SecureContainerAmmoStackCount": 0,
   "DisableRandomItemDrop": true,
+  "DisableLookThroughGrassGlobally": true,
   "ExcludedRoles": [
     "shooterbtr",
     "ravangezryachiyevent",

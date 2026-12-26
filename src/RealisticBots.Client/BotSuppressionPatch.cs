@@ -44,6 +44,12 @@ public sealed class BotSuppressionPatch : ModulePatch
             return;
         }
 
+        if (source != null)
+        {
+            BotTargetPriorityTracker.RecordGlobalShot(source, isUnsuppressed: false);
+            BotTargetPriorityTracker.RecordEnemyShotNearBot(bot, source, 0f);
+        }
+
         var now = Time.time;
         var state = States.GetOrCreate(bot);
         if (now < state.NextAllowedTime)

@@ -402,4 +402,33 @@ public class BotPatchEngineTests
         Assert.Equal(0, capOnlyNoBuff);
         Assert.True(pmc.BotGeneration.Items.SecureAmmoStacks["FirstPrimaryWeapon"].Weights.ContainsKey(0));
     }
+
+    [Fact]
+    public void DisableLookThroughGrassGlobally_DisablesGrassVisionForRolesWithoutDifficultyBlock()
+    {
+        var bots = new Dictionary<string, BotType?>
+        {
+            ["pmcbear"] = MakeBot(lookThroughGrass: true),
+            ["assault"] = MakeBot(lookThroughGrass: true)
+        };
+        var cfg = new RealisticBotsConfig
+        {
+            EnableDifficultyTweaks = true,
+            DisableLookThroughGrassGlobally = true,
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["pmc"] = new GroupConfig { Roles = ["pmcbear"] },
+                ["scavs"] = new GroupConfig
+                {
+                    Roles = ["assault"],
+                    Difficulty = new DifficultyLimitsConfig { DisableLookThroughGrass = false }
+                }
+            }
+        };
+
+        var report = BotPatchEngine.Apply(bots, cfg);
+        Assert.Equal(1, report.DifficultyUpdated);
+        Assert.False(bots["pmcbear"]!.BotDifficulty["normal"].Look.LookThroughGrass);
+        Assert.True(bots["assault"]!.BotDifficulty["normal"].Look.LookThroughGrass);
+    }
 }

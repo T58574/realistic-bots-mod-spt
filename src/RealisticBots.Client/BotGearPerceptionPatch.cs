@@ -23,6 +23,7 @@ public static class BotGearPerception
         public float VisionAngleMult = 1f;
         public float StepHearingMult = 1f;
         public float GeneralHearingMult = 1f;
+        public bool HasThermalOptic;
     }
 
     private static readonly BotIdStateStore<PerceptionCache> Caches = new();
@@ -65,6 +66,16 @@ public static class BotGearPerception
         return type == AISoundType.step ? cache.StepHearingMult : cache.GeneralHearingMult;
     }
 
+    public static bool HasThermalOptic(BotOwner bot)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value || bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        return GetOrRefresh(bot).HasThermalOptic;
+    }
+
     private static PerceptionCache GetOrRefresh(BotOwner bot)
     {
         var cache = Caches.GetOrCreate(bot);
@@ -85,6 +96,7 @@ public static class BotGearPerception
         cache.VisionAngleMult = 1f;
         cache.StepHearingMult = 1f;
         cache.GeneralHearingMult = 1f;
+        cache.HasThermalOptic = false;
 
         try
         {
@@ -133,6 +145,27 @@ public static class BotGearPerception
                         {
                             worstDeaf = armor.Deaf;
                         }
+                    }
+
+                    if (!cache.HasThermalOptic
+                        && subItem.TryGetItemComponent<ThermalVisionComponent>(out var headThermal)
+                        && headThermal != null
+                        && (headThermal.Togglable == null || headThermal.Togglable.On))
+                    {
+                        cache.HasThermalOptic = true;
+                    }
+                }
+            }
+
+            // Also detect thermal optics mounted on the bot's currently held weapon (FLIR, REAP-IR, Echo1, Zeus, etc.).
+            if (!cache.HasThermalOptic && bot.WeaponManager?.CurrentWeapon is Weapon curWeapon)
+            {
+                foreach (var mod in curWeapon.GetAllItems())
+                {
+                    if (mod.TryGetItemComponent<ThermalVisionComponent>(out _))
+                    {
+                        cache.HasThermalOptic = true;
+                        break;
                     }
                 }
             }
@@ -212,7 +245,9 @@ public sealed class BotGearVisionPatch : ModulePatch
             state.Captured = true;
         }
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value)
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+            || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
+                && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
         {
             if (Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
             {
@@ -223,19 +258,35 @@ public sealed class BotGearVisionPatch : ModulePatch
             return;
         }
 
-        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var distMult, out var angleMult);
+        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var gearDistMult, out var gearAngleMult);
+        BotNightAndFoliageVision.GetDarknessVisionModifiers(
+            __instance,
+            __instance._botOwner,
+            out var darkDistMult,
+            out var darkAngleMult,
+            out var darkMaxCap);
 
-        if (distMult < 0.999f)
+        var combinedDistMult = gearDistMult * darkDistMult;
+        var combinedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
+
+        if (combinedDistMult < 0.999f)
         {
-            __instance.VisibleDist *= distMult;
-            __instance.ClearVisibleDist *= distMult;
+            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
+            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * combinedDistMult);
+            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * combinedDistMult);
+        }
+
+        if (!float.IsPositiveInfinity(darkMaxCap))
+        {
+            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, darkMaxCap);
+            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, darkMaxCap);
         }
 
         // Direct IL2CPP property write (all game fields are public properties in interop).
-        if (Mathf.Abs(angleMult - state.LastAppliedAngleMult) > 0.001f)
+        if (Mathf.Abs(combinedAngleMult - state.LastAppliedAngleMult) > 0.001f)
         {
-            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * angleMult;
-            state.LastAppliedAngleMult = angleMult;
+            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * combinedAngleMult;
+            state.LastAppliedAngleMult = combinedAngleMult;
         }
     }
 }

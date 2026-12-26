@@ -47,7 +47,9 @@ public sealed class BotMoralePatch : ModulePatch
         var ahc = bot.HealthController as ActiveHealthController;
         BotMedSurvivalHelper.InvalidateMedicalCache(bot);
         var shooterPos = ResolveThreatOrigin(bot, damageInfo);
-        BotFleeController.RecordCombatMemory(bot, shooterPos, damageInfo.Player?.iPlayer);
+        var attacker = damageInfo.Player?.iPlayer;
+        BotFleeController.RecordCombatMemory(bot, shooterPos, attacker);
+        BotTargetPriorityTracker.OnBotHitBy(bot, attacker, damageInfo.Damage);
 
         // Grenade / explosion contusion and shock (bypasses normal hit cooldown, but deduplicated across limbs).
         if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
