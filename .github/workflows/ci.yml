@@ -35,3 +35,20 @@ jobs:
         run: |
           dotnet restore src/RealisticBots.Client/RealisticBots.Client.csproj
           dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release --no-restore
+
+      - name: Package test archive artifact (SPT 5.0 layout)
+        run: |
+          mkdir -p dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server
+          mkdir -p dist-ci/stage/BepInEx/plugins/RealisticBots.Client
+          cp src/RealisticBots.Server/bin/Release/RealisticBots.Server/RealisticBots.Server.dll dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Server/config.json dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Server/pmc_archetypes.json dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Client/bin/Release/RealisticBots.Client/RealisticBots.Client.dll dist-ci/stage/BepInEx/plugins/RealisticBots.Client/
+          (cd dist-ci/stage && zip -r ../RealisticBots-spt5-build.zip .)
+
+      - name: Upload CI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RealisticBots-spt5-build
+          path: dist-ci/RealisticBots-spt5-build.zip
+          retention-days: 14
