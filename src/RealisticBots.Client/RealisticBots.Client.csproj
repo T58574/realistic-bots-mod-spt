@@ -41,6 +41,9 @@
     <Reference Include="Comfort">
       <HintPath>$(ManagedDir)\Comfort.dll</HintPath>
     </Reference>
+    <Reference Include="DissonanceVoip">
+      <HintPath>$(ManagedDir)\DissonanceVoip.dll</HintPath>
+    </Reference>
     <Reference Include="ItemComponent.Types">
       <HintPath>$(ManagedDir)\ItemComponent.Types.dll</HintPath>
     </Reference>
