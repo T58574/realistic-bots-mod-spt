@@ -17,7 +17,7 @@ import readline from "node:readline/promises";
 import { chromium } from "playwright-core";
 
 const DEFAULT_REPO = "T58574/realistic-bots-mod-spt";
-const DEFAULT_MOD_ID = process.env.FORGE_MOD_ID || "";
+const DEFAULT_MOD_ID = process.env.FORGE_MOD_ID || "3754";
 const DEFAULT_MOD_SLUG = process.env.FORGE_MOD_SLUG || "realistic-bots";
 const DEFAULT_SPT_CONSTRAINT = "~4.1.0";
 const DEFAULT_FIKA = "Compatibility Unknown";
@@ -68,10 +68,15 @@ function parseArgs(argv) {
 }
 
 function defaultProfileDir() {
-  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
-    return path.join(process.env.LOCALAPPDATA, "realistic-bots-forge-publisher", "profile");
+  const base =
+    process.platform === "win32" && process.env.LOCALAPPDATA
+      ? process.env.LOCALAPPDATA
+      : path.join(os.homedir(), ".local", "share");
+  const shared = path.join(base, "stash-forge-publisher", "profile");
+  if (fs.existsSync(shared)) {
+    return shared;
   }
-  return path.join(os.homedir(), ".local", "share", "realistic-bots-forge-publisher", "profile");
+  return path.join(base, "realistic-bots-forge-publisher", "profile");
 }
 
 function printHelp() {

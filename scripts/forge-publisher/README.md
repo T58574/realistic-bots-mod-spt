@@ -1,6 +1,6 @@
 # Forge Version Publisher (Realistic Bots)
 
-Standalone helper script for publishing a new **GitHub Release** of Realistic Bots to [The Forge](https://sp-mod.com/).
+Standalone helper script for publishing a new **GitHub Release** of Realistic Bots to [The Forge](https://sp-mod.com/mod/3754/realistic-bots#versions).
 
 ## Workflow Overview
 1. **Build & upload release archive locally** (includes both `RealisticBots.Server.dll` and `RealisticBots.Client.dll` compiled against local SPT assemblies):
@@ -12,16 +12,16 @@ Standalone helper script for publishing a new **GitHub Release** of Realistic Bo
 2. **Publish version to The Forge:**
    ```powershell
    # Interactive (fills everything, waits for Enter before clicking "Create Version")
-   .\scripts\publish-forge.cmd --mod-id <YOUR_MOD_ID> --wait
+   .\scripts\publish-forge.cmd --wait
 
    # Auto-submit once CI VirusTotal scan finishes
-   .\scripts\publish-forge.cmd --mod-id <YOUR_MOD_ID> --wait --submit
+   .\scripts\publish-forge.cmd --wait --submit
 
    # Preview filled form without submitting
-   .\scripts\publish-forge.cmd --mod-id <YOUR_MOD_ID> --dry-run
+   .\scripts\publish-forge.cmd --dry-run
    ```
 
-Once you create the mod page on Forge, you can set `DEFAULT_MOD_ID` in `scripts/forge-publisher/publish.mjs` (or set `FORGE_MOD_ID` env var) so `--mod-id` is no longer needed.
+Default Forge target is mod `#3754` (`realistic-bots`), overrideable via `--mod-id` / `--mod-slug` or `FORGE_MOD_ID`.
 
 ## Privacy & Security
 - Stores Forge login session cookies only in your OS local app data folder (outside git).
