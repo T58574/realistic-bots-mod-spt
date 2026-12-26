@@ -21,6 +21,9 @@ const DEFAULT_MOD_ID = process.env.FORGE_MOD_ID || "3754";
 const DEFAULT_MOD_SLUG = process.env.FORGE_MOD_SLUG || "realistic-bots";
 const DEFAULT_SPT_CONSTRAINT = "~4.1.0";
 const DEFAULT_FIKA = "Compatibility Unknown";
+const DEFAULT_DEPENDENCIES = [
+  { modId: "902", search: "BigBrain", constraint: "~1.5.0" },
+];
 
 function parseArgs(argv) {
   const opts = {
@@ -389,6 +392,37 @@ async function fillAndVerifyForm(page, rel, opts) {
     }
   } else {
     console.warn("Warning: Fika compatibility dropdown not found; check it manually.");
+  }
+
+  // Attach required Forge mod dependencies (e.g. BigBrain ~1.5.0 for SPT 4.1.x).
+  for (let i = 0; i < DEFAULT_DEPENDENCIES.length; i++) {
+    const dep = DEFAULT_DEPENDENCIES[i];
+    const addDepBtn = page.locator("main button", { hasText: /Add Dependency/i }).first();
+    if ((await addDepBtn.count()) > 0) {
+      await addDepBtn.click();
+      await page.waitForTimeout(700);
+      const searchInput = page.locator('main input[name="search"]').nth(i);
+      await searchInput.fill(dep.search);
+      await page.waitForTimeout(1200);
+      const opt = page
+        .locator(`main ui-option[value="${dep.modId}"]`)
+        .first();
+      if ((await opt.count()) > 0) {
+        await searchInput.click();
+        await page.waitForTimeout(250);
+        await opt.click();
+        await page.waitForTimeout(700);
+      } else {
+        console.warn(`Warning: could not auto-select dependency "${dep.search}" (#${dep.modId}).`);
+      }
+      const consInput = page.locator(`input[name="dependencies.${i}.constraint"]`);
+      if ((await consInput.count()) > 0) {
+        await consInput.fill(dep.constraint);
+        await consInput.dispatchEvent("input");
+        await consInput.blur();
+        await page.waitForTimeout(600);
+      }
+    }
   }
 
   const nowBtn = page.locator("main button", { hasText: /^\s*Now\s*$/ }).first();
