@@ -42,7 +42,8 @@
     Clothing: "Одежда (Верх и Низ)",
     Ammo: "Патроны по калибрам",
     Grenades: "Гранаты",
-    HealingItems: "Медицина, обезбол и стимы"
+    Medkits: "Аптечки и медицина",
+    Provisions: "Вода и еда (провизия)"
   };
 
   const state = {
@@ -183,6 +184,12 @@
     for (const item of state.extra.grenades) {
       state.itemsById.set(item.id, { ...item, source: "base", _kind: "grenades" });
     }
+    for (const item of (state.extra.food || [])) {
+      state.itemsById.set(item.id, { ...item, source: "base", _kind: "food" });
+    }
+    for (const item of (state.extra.drinks || [])) {
+      state.itemsById.set(item.id, { ...item, source: "base", _kind: "drinks" });
+    }
     for (const [cal, list] of Object.entries(state.extra.ammo)) {
       for (const item of list) {
         state.itemsById.set(item.id, { ...item, caliber: cal, source: "base", _kind: "ammo" });
@@ -207,7 +214,8 @@
       FaceCovers: state.extra.facecovers.map((x) => state.itemsById.get(x.id)),
       Backpacks: state.catalog.backpacks.map((x) => state.itemsById.get(x.id)),
       Grenades: state.extra.grenades.map((x) => state.itemsById.get(x.id)),
-      HealingItems: state.extra.meds.map((x) => state.itemsById.get(x.id))
+      Medkits: state.extra.meds.map((x) => state.itemsById.get(x.id)),
+      Provisions: [...(state.extra.drinks || []), ...(state.extra.food || [])].map((x) => state.itemsById.get(x.id))
     };
   }
 
@@ -354,24 +362,33 @@
       if (g) grenades.push(g);
     }
 
-    const healCount = randInt(gen.HealingItems.Min, gen.HealingItems.Max);
-    const drugCount = randInt(gen.Drugs.Min, gen.Drugs.Max);
-    const stimCount = randInt(gen.Stims.Min, gen.Stims.Max);
     const meds = [];
-    for (let i = 0; i < healCount; i += 1) {
-      const m = state.itemsById.get(pickRandom(block.HealingItems));
-      if (m) meds.push(m);
-    }
-    for (let i = 0; i < drugCount; i += 1) {
-      const m = state.itemsById.get(pickRandom(block.Drugs));
-      if (m) meds.push(m);
-    }
-    for (let i = 0; i < stimCount; i += 1) {
-      const m = state.itemsById.get(pickRandom(block.Stims));
-      if (m) meds.push(m);
-    }
+    const rollPool = (poolKey, genKey) => {
+      const mm = gen[genKey];
+      const pool = block[poolKey];
+      if (!mm || !pool || pool.length === 0) return [];
+      const n = randInt(mm.Min, mm.Max);
+      const out = [];
+      for (let i = 0; i < n; i += 1) {
+        const it = state.itemsById.get(pickRandom(pool));
+        if (it) out.push(it);
+      }
+      return out;
+    };
+    meds.push(
+      ...rollPool("Medkits", "Medkits"),
+      ...rollPool("Tourniquets", "Tourniquets"),
+      ...rollPool("Bandages", "Bandages"),
+      ...rollPool("Splints", "Splints"),
+      ...rollPool("Drugs", "Drugs"),
+      ...rollPool("Stims", "Stims")
+    );
+    const provisions = [
+      ...rollPool("Drinks", "Drinks"),
+      ...rollPool("Food", "Food")
+    ];
 
-    log.push(`<strong>БК и медицина:</strong> ${primaryMags} зап. магазинов, ${grenades.length} гранат, ${meds.length} медпредметов (уровень бота не влияет)`);
+    log.push(`<strong>БК и медицина:</strong> ${primaryMags} зап. маг., ${grenades.length} гран., ${meds.length} мед., ${provisions.length} еда/вода (лут в карманах отключён, уровень не влияет)`);
 
     return {
       archetypeKey,
@@ -401,6 +418,7 @@
       clothingFeet,
       grenades,
       meds,
+      provisions,
       log
     };
   }
@@ -740,14 +758,31 @@
 
     // Meds
     const cMed = $("#cardMeds");
-    cMed.classList.toggle("selected", state.selectedSlot === "HealingItems");
-    cMed.innerHTML = `<div class="consumable-head"><span>Медицина, обезбол и стимы</span><b>${f.meds.length} шт.</b></div>`;
+    cMed.classList.toggle("selected", state.selectedSlot === "Medkits");
+    cMed.innerHTML = `<div class="consumable-head"><span>Аптечка, жгут, бинт, шина, обезбол, стимы</span><b>${f.meds.length} шт.</b></div>`;
     const mRow = document.createElement("div");
     mRow.className = "mini-items";
     for (const { item, count } of groupById(f.meds)) {
       mRow.appendChild(makeMiniChip(item, count > 1 ? `×${count}` : ""));
     }
     cMed.appendChild(mRow);
+
+    // Provisions (Food & Drinks)
+    const cProv = $("#cardProvisions");
+    if (cProv) {
+      cProv.classList.toggle("selected", state.selectedSlot === "Provisions");
+      cProv.innerHTML = `<div class="consumable-head"><span>Вода и еда (без постороннего лута)</span><b>${(f.provisions || []).length} шт.</b></div>`;
+      const pRow = document.createElement("div");
+      pRow.className = "mini-items";
+      if (!f.provisions || f.provisions.length === 0) {
+        pRow.innerHTML = `<span class="hint" style="margin:0">Без провизии</span>`;
+      } else {
+        for (const { item, count } of groupById(f.provisions)) {
+          pRow.appendChild(makeMiniChip(item, count > 1 ? `×${count}` : ""));
+        }
+      }
+      cProv.appendChild(pRow);
+    }
   }
 
   function groupById(list) {
@@ -799,8 +834,11 @@
     if (slot === "Grenades") {
       return { baseKey: "Grenades", wttKey: null, catalogKey: "Grenades", block, arch };
     }
-    if (slot === "HealingItems") {
-      return { baseKey: "HealingItems", wttKey: null, catalogKey: "HealingItems", block, arch };
+    if (slot === "Medkits") {
+      return { baseKey: "Medkits", wttKey: null, catalogKey: "Medkits", block, arch };
+    }
+    if (slot === "Provisions") {
+      return { baseKey: "Food", wttKey: "Drinks", catalogKey: "Provisions", block, arch };
     }
     return { baseKey: null, wttKey: null, catalogKey: null, block, arch };
   }
@@ -1068,9 +1106,14 @@
       ["PrimaryMagazines", "Осн. магазины (мин/макс)"],
       ["SecondaryMagazines", "Зап. магазины (мин/макс)"],
       ["Grenades", "Гранаты (мин/макс)"],
-      ["HealingItems", "Аптечки/жгуты (мин/макс)"],
+      ["Medkits", "Аптечки (мин/макс)"],
+      ["Tourniquets", "Жгуты/гемостатики (мин/макс)"],
+      ["Bandages", "Бинты (мин/макс)"],
+      ["Splints", "Шины (мин/макс)"],
       ["Drugs", "Обезбол (мин/макс)"],
-      ["Stims", "Стимы (мин/макс)"]
+      ["Stims", "Стимы (мин/макс)"],
+      ["Drinks", "Вода/напитки (мин/макс)"],
+      ["Food", "Еда/пайки (мин/макс)"]
     ];
     for (const [key, label] of genFields) {
       const g = arch.Generation[key];

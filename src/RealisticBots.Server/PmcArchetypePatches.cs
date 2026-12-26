@@ -1,0 +1,231 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using HarmonyLib;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.Reflection.Patching;
+using SPTarkov.Server.Core.Generators.Bot;
+using SPTarkov.Server.Core.Generators.Loot;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Bots;
+using SPTarkov.Server.Core.Services.Bot;
+
+namespace RealisticBots.Server;
+
+public static class PmcArchetypeRuntime
+{
+    internal static PmcArchetypesConfig? Config { get; private set; }
+    internal static bool DebugLogging { get; private set; }
+    internal static ItemHelper? ItemHelper { get; private set; }
+    internal static BotInventoryContainerService? ContainerService { get; private set; }
+    internal static ISptLogger<RealisticBotsPatcher>? Logger { get; private set; }
+
+    /// <summary>
+    /// Thread-safe registry mapping generated PMC BotId -> Archetype key for future client behavior sync.
+    /// </summary>
+    public static ConcurrentDictionary<string, string> GeneratedBotArchetypes { get; } = new();
+
+    [ThreadStatic]
+    private static PmcRolledContext? _currentContext;
+
+    internal static PmcRolledContext? CurrentContext
+    {
+        get => _currentContext;
+        set => _currentContext = value;
+    }
+
+    private static bool _patchesEnabled;
+
+    public static void Initialize(
+        PmcArchetypesConfig config,
+        bool debugLogging,
+        ItemHelper itemHelper,
+        BotInventoryContainerService containerService,
+        ISptLogger<RealisticBotsPatcher> logger)
+    {
+        Config = config;
+        DebugLogging = debugLogging;
+        ItemHelper = itemHelper;
+        ContainerService = containerService;
+        Logger = logger;
+
+        if (!_patchesEnabled)
+        {
+            new PmcEquipmentFilterSkipPatch().Enable();
+            new PmcBotGeneratorPatch().Enable();
+            new PmcGuaranteedKitLootPatch().Enable();
+            _patchesEnabled = true;
+        }
+    }
+}
+
+internal sealed class PmcEquipmentFilterSkipPatch : AbstractPatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(
+            typeof(BotEquipmentFilterService),
+            nameof(BotEquipmentFilterService.FilterBotEquipment))!;
+    }
+
+    [PatchPrefix]
+    public static bool Prefix(BotGenerationDetails botGenerationDetails)
+    {
+        var cfg = PmcArchetypeRuntime.Config;
+        if (cfg is null || !cfg.Enabled || !cfg.DisableLevelBasedEquipmentScaling)
+        {
+            return true;
+        }
+
+        // Bypass SPT level-based PMC gear weighting/blacklists so archetypes are never level-gated.
+        return !botGenerationDetails.IsPmc;
+    }
+}
+
+internal sealed class PmcBotGeneratorPatch : AbstractPatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotGenerator), "GenerateBot")!;
+    }
+
+    [PatchPrefix]
+    public static void Prefix(
+        BotType botJsonTemplate,
+        BotGenerationDetails botGenerationDetails)
+    {
+        PmcArchetypeRuntime.CurrentContext = null;
+
+        var cfg = PmcArchetypeRuntime.Config;
+        if (cfg is null || !cfg.Enabled || !botGenerationDetails.IsPmc)
+        {
+            return;
+        }
+
+        try
+        {
+            var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+                botJsonTemplate,
+                cfg,
+                botGenerationDetails.Location,
+                botGenerationDetails.Side,
+                botGenerationDetails.Role,
+                Random.Shared);
+
+            PmcArchetypeRuntime.CurrentContext = ctx;
+        }
+        catch (Exception ex)
+        {
+            PmcArchetypeRuntime.Logger?.Error($"[RealisticBots] Failed to apply PMC archetype in GenerateBot Prefix: {ex.Message}");
+        }
+    }
+
+    [PatchPostfix]
+    public static void Postfix(BotBase bot, BotGenerationDetails botGenerationDetails)
+    {
+        var ctx = PmcArchetypeRuntime.CurrentContext;
+        PmcArchetypeRuntime.CurrentContext = null;
+
+        if (ctx is null || !botGenerationDetails.IsPmc)
+        {
+            return;
+        }
+
+        if (bot.Id.HasValue)
+        {
+            PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = ctx.ArchetypeKey;
+        }
+
+        if (PmcArchetypeRuntime.DebugLogging)
+        {
+            PmcArchetypeRuntime.Logger?.Info(
+                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
+        }
+    }
+}
+
+internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
+{
+    private static readonly EquipmentSlots[] MedicalContainerOrder =
+    [
+        EquipmentSlots.TacticalVest,
+        EquipmentSlots.Pockets,
+        EquipmentSlots.Backpack
+    ];
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotLootGenerator), nameof(BotLootGenerator.GenerateLoot))!;
+    }
+
+    [PatchPostfix]
+    public static void Postfix(
+        MongoId botId,
+        BotGenerationDetails botGenerationDetails,
+        BotBaseInventory botInventory)
+    {
+        var ctx = PmcArchetypeRuntime.CurrentContext;
+        var itemHelper = PmcArchetypeRuntime.ItemHelper;
+        var containerService = PmcArchetypeRuntime.ContainerService;
+
+        if (ctx is null || !botGenerationDetails.IsPmc || itemHelper is null || containerService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var tpls = PmcArchetypeEngine.RollGuaranteedKitTpls(ctx, Random.Shared);
+            foreach (var tpl in tpls)
+            {
+                if (!MongoId.IsValidMongoId(tpl))
+                {
+                    continue;
+                }
+
+                var mongoTpl = new MongoId(tpl);
+                var lookup = itemHelper.GetItem(mongoTpl);
+                if (!lookup.Key || lookup.Value is null)
+                {
+                    continue;
+                }
+
+                var item = new Item
+                {
+                    Id = new MongoId(),
+                    Template = mongoTpl,
+                    Upd = itemHelper.GenerateUpdForItem(lookup.Value)
+                };
+
+                var itemList = new List<Item> { item };
+                var size = itemHelper.GetItemSize(itemList, item.Id);
+                if (size is null)
+                {
+                    continue;
+                }
+
+                foreach (var containerSlot in MedicalContainerOrder)
+                {
+                    var added = containerService.TryAddItemToBotContainer(
+                        botId,
+                        containerSlot,
+                        itemList,
+                        botInventory,
+                        size.Width,
+                        size.Height);
+
+                    if (added == ItemAddedResult.SUCCESS)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            PmcArchetypeRuntime.Logger?.Warning($"[RealisticBots] Guaranteed kit injection warning: {ex.Message}");
+        }
+    }
+}

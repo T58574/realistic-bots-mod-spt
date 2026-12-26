@@ -2,9 +2,12 @@ using System.Reflection;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Server;
+using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.Bot;
 
 namespace RealisticBots.Server;
 
@@ -13,9 +16,14 @@ public class RealisticBotsPatcher(
     ISptLogger<RealisticBotsPatcher> logger,
     ModHelper modHelper,
     BotTable botTable,
-    BotConfig botConfig) : IOnLoad
+    BotConfig botConfig,
+    PmcConfig pmcConfig,
+    ItemHelper itemHelper,
+    BotInventoryContainerService containerService,
+    BotEquipmentModPoolService modPoolService) : IOnLoad
 {
     private const string ConfigFileName = "config.json";
+    private const string ArchetypesFileName = "pmc_archetypes.json";
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -58,6 +66,8 @@ public class RealisticBotsPatcher(
             finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks";
         }
 
+        var archetypeSummary = ApplyPmcArchetypes(modPath, config);
+
         if (config.DebugLogging)
         {
             foreach (var warning in report.Warnings)
@@ -75,14 +85,92 @@ public class RealisticBotsPatcher(
             logger.Warning($"[RealisticBots] {report.Warnings.Count} config warning(s) encountered. Set DebugLogging=true for details.");
         }
 
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.3.0";
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.4.0";
         var modeLabel = config.DryRun ? "DRY-RUN" : "APPLIED";
         logger.Success(
             $"[RealisticBots] v{version} {modeLabel}: {report.TouchedRoles.Count} bot roles " +
             $"(HP: {report.HealthUpdated}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
             $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, " +
-            $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, CapOnly: {config.CapOnly}).");
+            $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, " +
+            $"PmcArchetypes: {archetypeSummary}, CapOnly: {config.CapOnly}).");
 
         return Task.CompletedTask;
+    }
+
+    private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig)
+    {
+        var filePath = Path.Combine(modPath, ArchetypesFileName);
+        if (!File.Exists(filePath))
+        {
+            return "not-found";
+        }
+
+        PmcArchetypesConfig? archConfig;
+        try
+        {
+            archConfig = modHelper.GetJsonDataFromFile<PmcArchetypesConfig>(modPath, ArchetypesFileName);
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[RealisticBots] Failed to load {ArchetypesFileName}: {ex.Message}");
+            return "load-error";
+        }
+
+        if (archConfig is null || !archConfig.Enabled)
+        {
+            return "disabled";
+        }
+
+        bool IsItemValid(string id) =>
+            MongoId.IsValidMongoId(id) && itemHelper.IsItemInDb(new MongoId(id));
+
+        bool IsWeaponValid(string id)
+        {
+            if (!IsItemValid(id)) return false;
+            var tpl = new MongoId(id);
+            var lookup = itemHelper.GetItem(tpl);
+            if (!lookup.Key || lookup.Value is null) return false;
+
+            // Ensure the weapon has either required slots satisfied or mod pool entries so BotWeaponGenerator won't fail.
+            var slots = lookup.Value.Properties?.Slots;
+            if (slots is null || !slots.Any()) return true;
+
+            var modPool = modPoolService.GetModsForWeaponSlot(tpl);
+            return modPool is not null && modPool.Count > 0;
+        }
+
+        var validation = PmcArchetypeEngine.SanitizeAndValidatePools(archConfig, IsItemValid, IsWeaponValid);
+        foreach (var warn in validation.Warnings)
+        {
+            logger.Warning($"[RealisticBots] {warn}");
+        }
+
+        if (!mainConfig.DryRun)
+        {
+            if (archConfig.DisableLevelBasedEquipmentScaling
+                && botConfig.Equipment is not null
+                && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
+                && pmcEquip is not null)
+            {
+                pmcEquip.FilterPlatesByLevel = false;
+                pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+            }
+
+            if (archConfig.DisablePmcSpawnLoot)
+            {
+                pmcConfig.LooseWeaponInBackpackChancePercent = 0;
+                pmcConfig.AddSecureContainerLootFromBotConfig = false;
+                pmcConfig.ForceHealingItemsIntoSecure = false;
+            }
+
+            PmcArchetypeRuntime.Initialize(
+                archConfig,
+                mainConfig.DebugLogging,
+                itemHelper,
+                containerService,
+                logger);
+        }
+
+        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
     }
 }

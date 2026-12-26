@@ -26,6 +26,14 @@
       <HintPath>$(SptRuntimeDir)\SPTarkov.DI.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="SPTarkov.Reflection">
+      <HintPath>$(SptRuntimeDir)\SPTarkov.Reflection.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(SptRuntimeDir)\0Harmony.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="SPTarkov.Server.Core">
       <HintPath>$(SptRuntimeDir)\SPTarkov.Server.Core.dll</HintPath>
       <Private>true</Private>

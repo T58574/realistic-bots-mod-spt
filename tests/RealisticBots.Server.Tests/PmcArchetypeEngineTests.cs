@@ -1,0 +1,189 @@
+using System.Text.Json;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+using Xunit;
+
+namespace RealisticBots.Server.Tests;
+
+public sealed class PmcArchetypeEngineTests
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private static PmcArchetypesConfig LoadBundledConfig()
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "pmc_archetypes.json");
+        Assert.True(File.Exists(path), $"Expected pmc_archetypes.json at {path}");
+        var cfg = JsonSerializer.Deserialize<PmcArchetypesConfig>(File.ReadAllText(path), JsonOptions);
+        Assert.NotNull(cfg);
+        return cfg!;
+    }
+
+    private static BotType CreateEmptyBotType()
+    {
+        return new BotType
+        {
+            BotAppearance = new Appearance
+            {
+                Body = new Dictionary<MongoId, double>(),
+                Feet = new Dictionary<MongoId, double>(),
+                Hands = new Dictionary<MongoId, double>(),
+                Head = new Dictionary<MongoId, double>(),
+                Voice = new Dictionary<MongoId, double>()
+            },
+            BotChances = new Chances
+            {
+                EquipmentChances = new Dictionary<string, double>(),
+                WeaponModsChances = new Dictionary<string, double>(),
+                EquipmentModsChances = new Dictionary<string, double>()
+            },
+            BotGeneration = new Generation
+            {
+                Items = new GenerationWeightingItems
+                {
+                    Grenades = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Healing = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Drugs = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Food = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Drink = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Currency = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    Stims = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    BackpackLoot = new GenerationData { Weights = new Dictionary<double, double> { [5] = 1 }, Whitelist = new Dictionary<MongoId, double>() },
+                    PocketLoot = new GenerationData { Weights = new Dictionary<double, double> { [3] = 1 }, Whitelist = new Dictionary<MongoId, double>() },
+                    VestLoot = new GenerationData { Weights = new Dictionary<double, double> { [3] = 1 }, Whitelist = new Dictionary<MongoId, double>() },
+                    Magazines = new GenerationData { Weights = new Dictionary<double, double>(), Whitelist = new Dictionary<MongoId, double>() },
+                    SpecialItems = new GenerationData { Weights = new Dictionary<double, double> { [2] = 1 }, Whitelist = new Dictionary<MongoId, double>() },
+                    LooseLoot = new GenerationData { Weights = new Dictionary<double, double> { [2] = 1 }, Whitelist = new Dictionary<MongoId, double>() }
+                }
+            },
+            BotInventory = new BotTypeInventory
+            {
+                Equipment = new Dictionary<EquipmentSlots, Dictionary<MongoId, double>>(),
+                Ammo = new Dictionary<string, Dictionary<MongoId, double>>(),
+                Mods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>(),
+                Items = new ItemPools
+                {
+                    Backpack = new Dictionary<MongoId, double> { [new MongoId("59faff1d86f7746c51718c9c")] = 1 },
+                    Pockets = new Dictionary<MongoId, double> { [new MongoId("59faff1d86f7746c51718c9c")] = 1 },
+                    TacticalVest = new Dictionary<MongoId, double> { [new MongoId("59faff1d86f7746c51718c9c")] = 1 },
+                    SecuredContainer = new Dictionary<MongoId, double> { [new MongoId("59faff1d86f7746c51718c9c")] = 1 },
+                    SpecialLoot = new Dictionary<MongoId, double> { [new MongoId("59faff1d86f7746c51718c9c")] = 1 }
+                }
+            }
+        };
+    }
+
+    [Fact]
+    public void BundledArchetypesJson_DeserializesAndMeetsRealismInvariants()
+    {
+        var cfg = LoadBundledConfig();
+        Assert.True(cfg.Enabled);
+        Assert.True(cfg.DisableLevelBasedEquipmentScaling);
+        Assert.True(cfg.DisablePmcSpawnLoot);
+        Assert.Equal(4, cfg.Archetypes.Count);
+
+        var assaultBear = cfg.Archetypes["Assault"].Factions["BEAR"];
+        Assert.Single(assaultBear.Headsets);
+        Assert.Equal("5b432b965acfc47a8774094e", assaultBear.Headsets[0]); // GSSh-01 only
+        Assert.DoesNotContain("5c0e541586f7747fa54205c9", assaultBear.ArmorVests); // No Killa armor
+        Assert.DoesNotContain("67a9cc9cf05be177170bcd76", assaultBear.FaceCovers); // No neon green balaclava
+
+        var recon = cfg.Archetypes["Recon"].Factions["ANY"];
+        Assert.DoesNotContain("5a367e5dc4a282000e49738f", recon.PrimaryWeapons); // No RSASS
+
+        var loneGen = cfg.Archetypes["LonePro"].Generation;
+        Assert.True(loneGen.Medkits.Min >= 1);
+        Assert.True(loneGen.Tourniquets.Min >= 1);
+        Assert.True(loneGen.Bandages.Min >= 1);
+        Assert.True(loneGen.Splints.Min >= 1);
+        Assert.True(loneGen.Drinks.Min >= 1);
+        Assert.True(loneGen.Food.Min >= 1);
+    }
+
+    [Theory]
+    [InlineData("factory4_day")]
+    [InlineData("factory4_night")]
+    [InlineData("laboratory")]
+    [InlineData("labyrinth")]
+    public void Recon_NeverSelectedOnClosedMaps(string closedMap)
+    {
+        var cfg = LoadBundledConfig();
+        var rng = new Random(42);
+        for (var i = 0; i < 300; i++)
+        {
+            var picked = PmcArchetypeEngine.SelectArchetypeForMap(cfg, closedMap, rng);
+            Assert.NotNull(picked);
+            Assert.NotEqual("Recon", picked);
+        }
+    }
+
+    [Fact]
+    public void ApplyArchetype_ClearsSpawnJunkLoot_AndSetsStrictFactionEquipment()
+    {
+        var cfg = LoadBundledConfig();
+        // Force Assault only for deterministic check
+        cfg.ArchetypeSpawnWeightsByMap["factory4_day"] = new Dictionary<string, int> { ["Assault"] = 100 };
+
+        var template = CreateEmptyBotType();
+        var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+            template, cfg, "factory4_day", "Bear", "pmcBEAR", new Random(123));
+
+        Assert.NotNull(ctx);
+        Assert.Equal("Assault", ctx!.ArchetypeKey);
+        Assert.Equal("BEAR", ctx.Faction);
+
+        // Zero junk loot weights & cleared backpack/secure junk
+        Assert.Equal(new Dictionary<double, double> { [0] = 1 }, template.BotGeneration.Items.BackpackLoot.Weights);
+        Assert.Equal(new Dictionary<double, double> { [0] = 1 }, template.BotGeneration.Items.PocketLoot.Weights);
+        Assert.Equal(new Dictionary<double, double> { [0] = 1 }, template.BotGeneration.Items.VestLoot.Weights);
+        Assert.Empty(template.BotInventory.Items.Backpack);
+        Assert.Empty(template.BotInventory.Items.SecuredContainer);
+
+        // GSSh-01 only in Earpiece
+        Assert.Single(template.BotInventory.Equipment[EquipmentSlots.Earpiece]);
+        Assert.True(template.BotInventory.Equipment[EquipmentSlots.Earpiece].ContainsKey(new MongoId("5b432b965acfc47a8774094e")));
+
+        // Clothing applied
+        Assert.NotEmpty(template.BotAppearance.Body);
+        Assert.NotEmpty(template.BotAppearance.Feet);
+    }
+
+    [Fact]
+    public void RollGuaranteedKit_LoneProAlwaysGetsMedkitTourniquetBandageSplintDrinkAndFood()
+    {
+        var cfg = LoadBundledConfig();
+        cfg.ArchetypeSpawnWeightsByMap["woods"] = new Dictionary<string, int> { ["LonePro"] = 100 };
+
+        var rng = new Random(77);
+        for (var i = 0; i < 50; i++)
+        {
+            var template = CreateEmptyBotType();
+            var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(template, cfg, "woods", "Usec", "pmcUSEC", rng);
+            Assert.NotNull(ctx);
+
+            var kit = PmcArchetypeEngine.RollGuaranteedKitTpls(ctx!, rng);
+            var fac = ctx!.Loadout;
+            Assert.Contains(kit, id => fac.Medkits.Contains(id));
+            Assert.Contains(kit, id => fac.Tourniquets.Contains(id));
+            Assert.Contains(kit, id => fac.Bandages.Contains(id));
+            Assert.Contains(kit, id => fac.Splints.Contains(id));
+            Assert.Contains(kit, id => fac.Drinks.Contains(id));
+            Assert.Contains(kit, id => fac.Food.Contains(id));
+        }
+    }
+
+    [Fact]
+    public void SanitizePools_SkipsMissingOptionalWttWithoutWarnings()
+    {
+        var cfg = LoadBundledConfig();
+        var summary = PmcArchetypeEngine.SanitizeAndValidatePools(
+            cfg,
+            id => !id.StartsWith("69") && !id.StartsWith("6a") && !id.StartsWith("6894"));
+
+        Assert.True(summary.WttItemsSkipped > 0);
+        Assert.True(summary.BaseItemsValidated > 50);
+    }
+}
