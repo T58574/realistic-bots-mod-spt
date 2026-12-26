@@ -1,7 +1,11 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Bot.GlobalSettings;
+using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Config;
 using Xunit;
 
 namespace RealisticBots.Server.Tests;
@@ -226,5 +230,87 @@ public sealed class PmcArchetypeEngineTests
         Assert.Contains(gripTpl, botType.BotInventory.Mods[weaponId]["mod_pistol_grip"]);
         Assert.Contains(magTpl, botType.BotInventory.Mods[weaponId]["mod_magazine"]);
         Assert.False(botType.BotInventory.Mods.ContainsKey(magTpl));
+    }
+
+    [Fact]
+    public void ApplyPmcHostility_Forces100PercentAcrossFactions()
+    {
+        var pmcCfg = (PmcConfig)RuntimeHelpers.GetUninitializedObject(typeof(PmcConfig));
+        pmcCfg.HostilitySettings = new Dictionary<string, HostilitySettings>
+        {
+            ["pmcbear"] = new()
+            {
+                BearEnemyChance = 85,
+                UsecEnemyChance = 100,
+                SavageEnemyChance = 95,
+                ChancedEnemies =
+                [
+                    new ChancedEnemy { Role = "pmcBEAR", EnemyChance = 85 },
+                    new ChancedEnemy { Role = "pmcUSEC", EnemyChance = 100 }
+                ]
+            },
+            ["pmcusec"] = new()
+            {
+                BearEnemyChance = 100,
+                UsecEnemyChance = 85,
+                SavageEnemyChance = 95,
+                ChancedEnemies =
+                [
+                    new ChancedEnemy { Role = "pmcUSEC", EnemyChance = 85 }
+                ]
+            }
+        };
+
+        var patched = PmcArchetypeEngine.ApplyPmcHostility(pmcCfg);
+        Assert.Equal(2, patched);
+        Assert.Equal(100, pmcCfg.HostilitySettings["pmcbear"].BearEnemyChance);
+        Assert.Equal(100, pmcCfg.HostilitySettings["pmcbear"].SavageEnemyChance);
+        Assert.Equal(100, pmcCfg.HostilitySettings["pmcbear"].ChancedEnemies![0].EnemyChance);
+        Assert.Equal(100, pmcCfg.HostilitySettings["pmcusec"].UsecEnemyChance);
+        Assert.Equal(100, pmcCfg.HostilitySettings["pmcusec"].ChancedEnemies![0].EnemyChance);
+    }
+
+    [Fact]
+    public void ApplyPmcResponsiveness_FixesSpawnBlindnessAndCamping()
+    {
+        var bearNorm = (DifficultyCategories)RuntimeHelpers.GetUninitializedObject(typeof(DifficultyCategories));
+        bearNorm.Look = new BotGlobalLookData
+        {
+            WaitNewSensor = 2.1f,
+            WaitNewLookSensor = 7.8f,
+            VisibilityChangeSpeed = 1.2f,
+            GoalToFullDissapear = 0.2f
+        };
+        bearNorm.Hearing = new BotGlobalsHearingSettings { BotClosePanicDist = 1.0f };
+        bearNorm.Mind = new BotGlobalsMindSettings { AttackImmediatlyChance0100 = 40f };
+        bearNorm.Patrol = new BotGlobalPatrolSettings
+        {
+            ReserveTimeStay = 72f,
+            ChangeWayTime = 325.1f,
+            VisionDistanceCoefPeace = 0.75f,
+            TryChooseReserveWayOnStart = true
+        };
+
+        var bear = CreateEmptyBotType();
+        bear.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = bearNorm };
+
+        var scavNorm = (DifficultyCategories)RuntimeHelpers.GetUninitializedObject(typeof(DifficultyCategories));
+        scavNorm.Look = new BotGlobalLookData { WaitNewLookSensor = 7.8f };
+        scavNorm.Hearing = new BotGlobalsHearingSettings { BotClosePanicDist = 1.0f };
+
+        var scav = CreateEmptyBotType();
+        scav.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = scavNorm };
+
+        var dict = new Dictionary<string, BotType?> { ["pmcbear"] = bear, ["assault"] = scav };
+        var touched = PmcArchetypeEngine.ApplyPmcResponsiveness(dict);
+
+        Assert.Equal(2, touched);
+        Assert.True(bearNorm.Look.WaitNewLookSensor <= 1.0f);
+        Assert.True(bearNorm.Look.VisibilityChangeSpeed >= 2.2f);
+        Assert.True(bearNorm.Hearing.BotClosePanicDist >= 10.0f);
+        Assert.True(bearNorm.Patrol.ReserveTimeStay <= 10.0f);
+        Assert.True(bearNorm.Patrol.ChangeWayTime <= 40.0f);
+        Assert.False(bearNorm.Patrol.TryChooseReserveWayOnStart);
+        Assert.True(scavNorm.Hearing.BotClosePanicDist >= 7.0f);
     }
 }

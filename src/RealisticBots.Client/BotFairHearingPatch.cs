@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
@@ -6,16 +7,34 @@ namespace RealisticBots.Client;
 
 /// <summary>
 /// Scales incoming sound power in BotHearingSensor.OnSoundPlayed by sound type
-/// (footsteps/doors vs silenced vs loud gunshots) and applies solid-wall occlusion
-/// attenuation so bots don't hear footsteps through concrete walls while still
-/// reacting normally to nearby open-air gunfire.
+/// (footsteps/doors vs silenced vs loud gunshots), applies solid-wall occlusion
+/// attenuation (skipping point-blank CQB < 7.5m so railings/crates never deafen bots),
+/// tracks global gunfire hotspots for tactical roaming, and pivots tunnel-visioned bots
+/// when an enemy sprints or shoots right behind them.
 /// </summary>
 [HarmonyPatch(typeof(BotHearingSensor), nameof(BotHearingSensor.OnSoundPlayed))]
 public static class BotFairHearingPatch
 {
-    private static void Prefix(BotHearingSensor __instance, Vector3 position, ref float power, AISoundType type)
+    private sealed class SoundAlertState
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableFairHearing.Value)
+        public float NextAlertTime;
+    }
+
+    private static readonly ConditionalWeakTable<BotOwner, SoundAlertState> AlertStates = new();
+
+    private static void Prefix(BotHearingSensor __instance, IPlayer player, Vector3 position, ref float power, AISoundType type)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        {
+            return;
+        }
+
+        if (type is AISoundType.gun or AISoundType.silencedGun)
+        {
+            BotCombatSoundTracker.RecordGunshot(position, type == AISoundType.gun);
+        }
+
+        if (!RealisticBotsClientPlugin.EnableFairHearing.Value)
         {
             return;
         }
@@ -42,26 +61,129 @@ public static class BotFairHearingPatch
         }
 
         // Dynamic headgear hearing modifier (active headset bonus vs deafening helmet penalty).
-        power *= BotGearPerception.GetHearingModifier(bot, type);
-
-        if (!RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value)
-        {
-            return;
-        }
+        var gearMult = BotGearPerception.GetHearingModifier(bot, type);
+        power *= gearMult;
 
         var headPos = bot.Position + Vector3.up * 1.45f;
         var soundPos = position + Vector3.up * 0.6f;
         var sqrDist = (soundPos - headPos).sqrMagnitude;
 
-        // Skip point-blank (<2m) and very distant (>90m) sounds to avoid unnecessary raycasts.
-        if (sqrDist < 4f || sqrDist > 8100f)
+        var occluded = false;
+        // Skip CQB (<7.5m) and very distant (>90m) sounds so fences/railings/doorframes never deafen close bots.
+        if (RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value && sqrDist >= 56.25f && sqrDist <= 8100f)
+        {
+            occluded = Physics.Linecast(headPos, soundPos, LayersMaskController.HighPolyWithTerrainMask);
+            if (occluded)
+            {
+                power *= RealisticBotsClientPlugin.WallOcclusionMultiplier.Value;
+            }
+        }
+
+        // Active rear/flank awareness: break vanilla tunnel vision when a closer hostile shoots or steps right behind us!
+        if (RealisticBotsClientPlugin.EnableActiveTargetSwitching.Value
+            && player != null
+            && !ReferenceEquals(player, bot.GetPlayer)
+            && player.HealthController?.IsAlive == true)
+        {
+            TryReactToCloseHostileSound(bot, player, position, sqrDist, type, gearMult, occluded);
+        }
+    }
+
+    private static void TryReactToCloseHostileSound(
+        BotOwner bot,
+        IPlayer sourcePlayer,
+        Vector3 soundPos,
+        float sqrDist,
+        AISoundType type,
+        float gearMult,
+        bool occluded)
+    {
+        var baseRange = type switch
+        {
+            AISoundType.gun => 26f,
+            AISoundType.silencedGun => 18f,
+            _ => 11.5f
+        };
+
+        var effectiveRange = baseRange * Mathf.Clamp(gearMult, 0.55f, 1.25f);
+        if (occluded)
+        {
+            effectiveRange *= 0.65f;
+        }
+
+        if (sqrDist > effectiveRange * effectiveRange)
         {
             return;
         }
 
-        if (Physics.Linecast(headPos, soundPos, LayersMaskController.HighPolyWithTerrainMask))
+        var now = Time.time;
+        var state = AlertStates.GetOrCreateValue(bot);
+        if (now < state.NextAlertTime)
         {
-            power *= RealisticBotsClientPlugin.WallOcclusionMultiplier.Value;
+            return;
+        }
+
+        try
+        {
+            var enemies = bot.EnemiesController;
+            if (enemies == null || !enemies.IsEnemy(sourcePlayer))
+            {
+                return;
+            }
+
+            state.NextAlertTime = now + 0.85f;
+            var newDist = Mathf.Sqrt(sqrDist);
+            var goal = bot.Memory?.GoalEnemy;
+
+            // Already focused on this exact enemy.
+            if (goal != null && goal.Person != null && goal.Person.Id == sourcePlayer.Id)
+            {
+                BotFleeController.RecordCombatMemory(bot, soundPos, sourcePlayer);
+                return;
+            }
+
+            var shouldSwitch = goal == null;
+            if (!shouldSwitch && goal != null)
+            {
+                var goalPos = goal.CurrPosition != Vector3.zero
+                    ? goal.CurrPosition
+                    : (goal.Person != null ? goal.Person.Position : Vector3.zero);
+                var goalDist = goalPos != Vector3.zero ? Vector3.Distance(bot.Position, goalPos) : 999f;
+
+                // Switch if current target isn't visible and new sound is closer, OR if someone is right behind us (<9m) while current target is farther.
+                if (!goal.IsVisible && newDist + 3.0f < goalDist)
+                {
+                    shouldSwitch = true;
+                }
+                else if (newDist < 9.0f && goalDist > newDist + 3.5f)
+                {
+                    shouldSwitch = true;
+                }
+            }
+
+            if (!shouldSwitch)
+            {
+                return;
+            }
+
+            BotFleeController.RecordCombatMemory(bot, soundPos, sourcePlayer);
+            bot.BotsGroup?.SetEnemyPos(sourcePlayer, soundPos, soundPos + Vector3.up * 1.15f, EEnemyPartVisibleType.Sence);
+
+            if (enemies.EnemyInfos != null
+                && enemies.EnemyInfos.TryGetValue(sourcePlayer, out var newInfo)
+                && newInfo != null)
+            {
+                if (bot.Memory != null)
+                {
+                    bot.Memory.GoalEnemy = newInfo;
+                }
+            }
+
+            bot.Steering?.LookToPoint(soundPos + Vector3.up * 1.15f);
+        }
+        catch
+        {
+            // Keep raid stable on any audio edge case.
         }
     }
 }

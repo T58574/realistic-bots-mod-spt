@@ -19,6 +19,7 @@ public static class BotMoralePatch
     private sealed class MoraleState
     {
         public float NextAllowedTime;
+        public float NextGrenadeShockTime;
     }
 
     private static readonly System.Random Rng = new();
@@ -41,9 +42,16 @@ public static class BotMoralePatch
         var shooterPos = ResolveThreatOrigin(bot, damageInfo);
         BotFleeController.RecordCombatMemory(bot, shooterPos, damageInfo.Player?.iPlayer);
 
-        // Grenade / explosion contusion and shock (bypasses normal hit cooldown).
+        // Grenade / explosion contusion and shock (bypasses normal hit cooldown, but deduplicated across limbs).
         if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
         {
+            var shockState = States.GetOrCreateValue(bot);
+            if (Time.time < shockState.NextGrenadeShockTime)
+            {
+                return;
+            }
+
+            shockState.NextGrenadeShockTime = Time.time + 4.5f;
             try
             {
                 ahc?.DoContusion(18f, 0.55f);
@@ -145,6 +153,12 @@ public static class BotMoralePatch
 
             if (BotFleeController.IsCowardRole(lower))
             {
+                // Don't send scavs fleeing on a 1-HP graze/scratch at 99% HP.
+                if (hpRatio >= 0.88f && damageInfo.Damage < 12f)
+                {
+                    return;
+                }
+
                 var panicChance = RealisticBotsClientPlugin.ScavHitPanicChance.Value;
                 if (hpRatio < 0.5f)
                 {

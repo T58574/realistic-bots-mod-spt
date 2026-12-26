@@ -13,8 +13,19 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.9.0";
+    public const string PluginVersion = "0.10.0";
     public const int MoraleLayerPriority = 76;
+    public const int TacticalRoamLayerPriority = 12;
+
+    private static readonly List<string> RoamBrains =
+    [
+        "PMC",
+        "PmcBear",
+        "PmcUsec",
+        "Assault",
+        "ExUsec",
+        "ArenaFighter"
+    ];
 
     // Exact BaseBrain.ShortName() list verified against EFT 4.1.7.
     private static readonly List<string> SupportedBrains =
@@ -89,6 +100,8 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableCrippledSurvival { get; private set; }
     internal static ConfigEntry<bool> EnablePunishPlayerVulnerability { get; private set; }
     internal static ConfigEntry<bool> EnableSquadCoverFire { get; private set; }
+    internal static ConfigEntry<bool> EnableTacticalRoam { get; private set; }
+    internal static ConfigEntry<bool> EnableActiveTargetSwitching { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -168,21 +181,25 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         EnableCrippledSurvival = Config.Bind("Survival", "EnableCrippledSurvival", true, "Bots with blacked legs, heavy bleeds, or <30% HP take painkillers/meds in cover, scavenge corpses for meds when empty, or extract when critically crippled without meds.");
         EnablePunishPlayerVulnerability = Config.Bind("Scenarios", "EnablePunishPlayerVulnerability", true, "Nearby aggressive bots that already know about the player push with Berserk + shout when they hear the player reload, heal, dry-click, or jam within ~18m.");
         EnableSquadCoverFire = Config.Bind("Scenarios", "EnableSquadCoverFire", true, "When a tactical squadmate retreats to heal or scavenge a weapon, the closest healthy ally holds the line and provides cover fire instead of fleeing.");
+        EnableTacticalRoam = Config.Bind("Scenarios", "EnableTacticalRoam", true, "Idle PMCs and scavs leave spawn/bathrooms to patrol the map and investigate nearby gunfire instead of camping indefinitely.");
+        EnableActiveTargetSwitching = Config.Bind("Scenarios", "EnableActiveTargetSwitching", true, "Bots break vanilla tunnel vision and snap to closer visible or audible flank/rear threats.");
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
-        StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.55f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
+        StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
         SilencedGunHearingMultiplier = Config.Bind("FairHearing", "SilencedGunHearingMultiplier", 0.85f, new ConfigDescription("Multiplier applied to suppressed gunshots.", new AcceptableValueRange<float>(0.1f, 1.5f)));
         GunHearingMultiplier = Config.Bind("FairHearing", "GunHearingMultiplier", 0.95f, new ConfigDescription("Multiplier applied to unsuppressed gunshots.", new AcceptableValueRange<float>(0.1f, 1.5f)));
         EnableWallOcclusionHearing = Config.Bind("FairHearing", "EnableWallOcclusionHearing", true, "Attenuate bot hearing when solid terrain/walls block line of sight to the sound source.");
-        WallOcclusionMultiplier = Config.Bind("FairHearing", "WallOcclusionMultiplier", 0.65f, new ConfigDescription("Additional multiplier applied when a wall blocks direct line of sight to the sound.", new AcceptableValueRange<float>(0.2f, 1.0f)));
+        WallOcclusionMultiplier = Config.Bind("FairHearing", "WallOcclusionMultiplier", 0.72f, new ConfigDescription("Additional multiplier applied when a wall blocks direct line of sight to the sound.", new AcceptableValueRange<float>(0.2f, 1.0f)));
 
         BrainManager.AddCustomLayer(typeof(RealisticBotsMoraleLayer), SupportedBrains, MoraleLayerPriority);
+        BrainManager.AddCustomLayer(typeof(RealisticBotsTacticalRoamLayer), RoamBrains, TacticalRoamLayerPriority);
 
         var harmony = new Harmony(PluginGuid);
         harmony.PatchAll();
 
         Log.LogInfo(
-            $"{PluginName} {PluginVersion} loaded with BigBrain layer '{RealisticBotsMoraleLayer.LayerName}' " +
-            $"(priority {MoraleLayerPriority}, {SupportedBrains.Count} brains).");
+            $"{PluginName} {PluginVersion} loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +
+            $"(priority {MoraleLayerPriority}, {SupportedBrains.Count} brains) and '{RealisticBotsTacticalRoamLayer.LayerName}' " +
+            $"(priority {TacticalRoamLayerPriority}, {RoamBrains.Count} brains).");
     }
 }

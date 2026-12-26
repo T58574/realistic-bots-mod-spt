@@ -7,6 +7,8 @@ public sealed class PmcArchetypesConfig
     public bool Enabled { get; set; } = true;
     public bool DisableLevelBasedEquipmentScaling { get; set; } = true;
     public bool DisablePmcSpawnLoot { get; set; } = true;
+    public bool ForceAllPmcsHostile { get; set; } = true;
+    public bool TunePmcResponsiveness { get; set; } = true;
     public bool EnableOptionalWttPools { get; set; } = true;
     public bool ValidateOptionalItemsOnStartup { get; set; } = true;
 

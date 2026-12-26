@@ -81,6 +81,16 @@ public static class BotFleeController
             or "followergluharassault" or "followergluharscout" or "followergluharsecurity"
             or "followerbully" or "followerkojaniy" or "followerkolontayassault" or "followerkolontaysecurity";
 
+    public static float GetCalmDuration(BotOwner bot)
+    {
+        if (bot == null || !States.TryGetValue(bot, out var state))
+        {
+            return 999f;
+        }
+
+        return Mathf.Max(0f, Time.time - state.LastCombatTime);
+    }
+
     public static bool IsDryDisengaged(BotOwner bot)
     {
         return bot != null && States.TryGetValue(bot, out var state) && state.IsDryDisengaged;
@@ -1034,6 +1044,11 @@ public static class BotFleeController
             {
                 RecordCombatMemory(bot, goal.CurrPosition, goal.Person);
             }
+
+            if (RealisticBotsClientPlugin.EnableActiveTargetSwitching.Value)
+            {
+                TrySwitchToCloserVisibleThreat(bot, goal);
+            }
         }
 
         if (hasEnemy && !state.WasHasEnemy)
@@ -1136,6 +1151,86 @@ public static class BotFleeController
         }
     }
 
+    private static void TrySwitchToCloserVisibleThreat(BotOwner bot, EnemyInfo currentGoal)
+    {
+        if (bot == null || bot.IsDead || currentGoal == null)
+        {
+            return;
+        }
+
+        var infos = bot.EnemiesController?.EnemyInfos;
+        if (infos == null || infos.Count <= 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var botPos = bot.Position;
+            var headPos = botPos + Vector3.up * 1.35f;
+            var curPos = currentGoal.CurrPosition != Vector3.zero
+                ? currentGoal.CurrPosition
+                : (currentGoal.Person != null ? currentGoal.Person.Position : Vector3.zero);
+            var curDist = curPos != Vector3.zero ? Vector3.Distance(botPos, curPos) : 999f;
+
+            // Only override if current target isn't visible, OR is >11m away while someone else is right in our face.
+            if (currentGoal.IsVisible && curDist <= 11f)
+            {
+                return;
+            }
+
+            EnemyInfo bestInfo = null;
+            var bestDist = Mathf.Min(16f, curDist - 4.0f);
+            if (bestDist < 3f)
+            {
+                return;
+            }
+
+            var bestDistSq = bestDist * bestDist;
+            foreach (var kv in infos)
+            {
+                var person = kv.Key;
+                var info = kv.Value;
+                if (person == null || info == null || ReferenceEquals(info, currentGoal))
+                {
+                    continue;
+                }
+
+                if (person.HealthController?.IsAlive != true)
+                {
+                    continue;
+                }
+
+                var dSq = (person.Position - botPos).sqrMagnitude;
+                if (dSq >= bestDistSq)
+                {
+                    continue;
+                }
+
+                if (!Physics.Linecast(headPos, person.Position + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
+                {
+                    bestDistSq = dSq;
+                    bestInfo = info;
+                }
+            }
+
+            if (bestInfo != null && bot.Memory != null)
+            {
+                bot.Memory.GoalEnemy = bestInfo;
+                var targetPos = bestInfo.Person != null ? bestInfo.Person.Position : bestInfo.CurrPosition;
+                if (targetPos != Vector3.zero)
+                {
+                    RecordCombatMemory(bot, targetPos, bestInfo.Person);
+                    bot.Steering?.LookToPoint(targetPos + Vector3.up * 1.15f);
+                }
+            }
+        }
+        catch
+        {
+            // Keep raid stable.
+        }
+    }
+
     private static bool TryHandleMedicalNeed(BotOwner bot, BotRuntimeState state, BotMedicalStatus med, string role)
     {
         var now = Time.time;
@@ -1147,8 +1242,10 @@ public static class BotFleeController
             return false;
         }
 
+        var calmDuration = Mathf.Max(0f, now - state.LastCombatTime);
         var hasPainkiller = med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _);
-        var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || med.HasLightBleed)
+        var needsLightBleedNow = med.HasLightBleed && (med.HpRatio < 0.72f || calmDuration >= 6f);
+        var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || needsLightBleedNow)
             && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
 
         // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when safe enough and off cooldown!

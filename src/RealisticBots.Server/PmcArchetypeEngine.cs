@@ -2,11 +2,178 @@ using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Config;
 
 namespace RealisticBots.Server;
 
 public static class PmcArchetypeEngine
 {
+    /// <summary>
+    /// Forces 100% PMC hostility across same-faction and cross-faction encounters so AI BEAR/USEC
+    /// never spawn passive/friendly toward the player and ignore them until shot.
+    /// </summary>
+    public static int ApplyPmcHostility(PmcConfig pmcConfig)
+    {
+        if (pmcConfig.HostilitySettings is null || pmcConfig.HostilitySettings.Count == 0)
+        {
+            return 0;
+        }
+
+        var updated = 0;
+        foreach (var (key, settings) in pmcConfig.HostilitySettings)
+        {
+            if (settings is null)
+            {
+                continue;
+            }
+
+            if (!key.Equals("pmcbear", StringComparison.OrdinalIgnoreCase)
+                && !key.Equals("pmcusec", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            settings.BearEnemyChance = 100;
+            settings.UsecEnemyChance = 100;
+            settings.SavageEnemyChance = 100;
+            settings.SavagePlayerBehaviour = "AlwaysEnemies";
+
+            if (settings.ChancedEnemies is not null)
+            {
+                foreach (var ce in settings.ChancedEnemies)
+                {
+                    if (ce is null) continue;
+                    if (string.Equals(ce.Role, "pmcBEAR", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(ce.Role, "pmcUSEC", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ce.EnemyChance = 100;
+                    }
+                }
+            }
+
+            updated++;
+        }
+
+        return updated;
+    }
+
+    /// <summary>
+    /// Eliminates vanilla EFT spawn blindness (7.8s WaitNewLookSensor), 72-325s bathroom/spawn camping
+    /// (ReserveTimeStay/ChangeWayTime), and 1m rear-hearing deafness (BotClosePanicDist) on PMCs and scavs.
+    /// </summary>
+    public static int ApplyPmcResponsiveness(IDictionary<string, BotType?> botTypes)
+    {
+        var touched = 0;
+        var pmcRoles = new[] { "pmcbear", "pmcusec", "bear", "usec" };
+
+        foreach (var role in pmcRoles)
+        {
+            var botType = FindBotTypeIgnoreCase(botTypes, role);
+            if (botType?.BotDifficulty is null || botType.BotDifficulty.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var diff in botType.BotDifficulty.Values)
+            {
+                if (diff is null) continue;
+
+                var look = diff.Look;
+                if (look is not null)
+                {
+                    CapFloat(look.WaitNewSensor, 0.65f, v => look.WaitNewSensor = v);
+                    CapFloat(look.WaitNewLookSensor, 1.0f, v => look.WaitNewLookSensor = v);
+                    CapFloat(look.LookAroundDelta, 0.6f, v => look.LookAroundDelta = v);
+                    CapFloat(look.CloseDeltaTimeSec, 0.05f, v => look.CloseDeltaTimeSec = v);
+                    CapFloat(look.MiddleDeltaTimeSec, 0.4f, v => look.MiddleDeltaTimeSec = v);
+                    FloorFloat(look.VisibilityChangeSpeed, 2.2f, v => look.VisibilityChangeSpeed = v);
+                    FloorFloat(look.GoalToFullDissapear, 0.7f, v => look.GoalToFullDissapear = v);
+                }
+
+                var hearing = diff.Hearing;
+                if (hearing is not null)
+                {
+                    FloorFloat(hearing.BotClosePanicDist, 10.0f, v => hearing.BotClosePanicDist = v);
+                }
+
+                var mind = diff.Mind;
+                if (mind is not null)
+                {
+                    FloorFloat(mind.AttackImmediatlyChance0100, 85f, v => mind.AttackImmediatlyChance0100 = v);
+                }
+
+                var patrol = diff.Patrol;
+                if (patrol is not null)
+                {
+                    CapFloat(patrol.LookTimeBase, 5.0f, v => patrol.LookTimeBase = v);
+                    CapFloat(patrol.ReserveTimeStay, 10.0f, v => patrol.ReserveTimeStay = v);
+                    CapFloat(patrol.ChangeWayTime, 40.0f, v => patrol.ChangeWayTime = v);
+                    FloorFloat(patrol.VisionDistanceCoefPeace, 0.92f, v => patrol.VisionDistanceCoefPeace = v);
+                    patrol.TryChooseReserveWayOnStart = false;
+                }
+            }
+
+            touched++;
+        }
+
+        // Also ensure regular scavs aren't completely deaf to a PMC walking up 3m behind them.
+        var scav = FindBotTypeIgnoreCase(botTypes, "assault");
+        if (scav?.BotDifficulty is not null)
+        {
+            foreach (var diff in scav.BotDifficulty.Values)
+            {
+                if (diff is null) continue;
+                if (diff.Hearing is not null)
+                {
+                    FloorFloat(diff.Hearing.BotClosePanicDist, 7.0f, v => diff.Hearing.BotClosePanicDist = v);
+                }
+
+                if (diff.Look is not null)
+                {
+                    CapFloat(diff.Look.WaitNewLookSensor, 2.2f, v => diff.Look.WaitNewLookSensor = v);
+                }
+            }
+
+            touched++;
+        }
+
+        return touched;
+    }
+
+    private static BotType? FindBotTypeIgnoreCase(IDictionary<string, BotType?> botTypes, string role)
+    {
+        if (botTypes.TryGetValue(role, out var direct))
+        {
+            return direct;
+        }
+
+        foreach (var (k, v) in botTypes)
+        {
+            if (k.Equals(role, StringComparison.OrdinalIgnoreCase))
+            {
+                return v;
+            }
+        }
+
+        return null;
+    }
+
+    private static void CapFloat(float? current, float maxVal, Action<float> setter)
+    {
+        if (!current.HasValue || current.Value > maxVal)
+        {
+            setter(maxVal);
+        }
+    }
+
+    private static void FloorFloat(float? current, float minVal, Action<float> setter)
+    {
+        if (!current.HasValue || current.Value < minVal)
+        {
+            setter(minVal);
+        }
+    }
+
     public static List<BossLocationSpawn> BuildBossLocationSpawns(IEnumerable<CustomPmcWaveConfig> waves)
     {
         var result = new List<BossLocationSpawn>();

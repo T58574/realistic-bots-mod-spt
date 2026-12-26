@@ -2,6 +2,8 @@
   "Enabled": true,
   "DisableLevelBasedEquipmentScaling": true,
   "DisablePmcSpawnLoot": true,
+  "ForceAllPmcsHostile": true,
+  "TunePmcResponsiveness": true,
   "EnableOptionalWttPools": true,
   "ValidateOptionalItemsOnStartup": true,
   "MapBotCapOverrides": {

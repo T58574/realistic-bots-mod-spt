@@ -150,6 +150,8 @@ public class RealisticBotsPatcher(
 
         var seededModLinks = 0;
         var mapsPatched = 0;
+        var hostilePatched = 0;
+        var responsivePatched = 0;
 
         if (!mainConfig.DryRun)
         {
@@ -169,6 +171,16 @@ public class RealisticBotsPatcher(
                 pmcConfig.ForceHealingItemsIntoSecure = false;
             }
 
+            if (archConfig.ForceAllPmcsHostile)
+            {
+                hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(pmcConfig);
+            }
+
+            if (archConfig.TunePmcResponsiveness)
+            {
+                responsivePatched = PmcArchetypeEngine.ApplyPmcResponsiveness(botTable.Types);
+            }
+
             seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
             mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
 
@@ -180,7 +192,7 @@ public class RealisticBotsPatcher(
                 logger);
         }
 
-        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, waveMaps:{mapsPatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
     }
 
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
