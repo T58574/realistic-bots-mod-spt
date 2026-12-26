@@ -22,14 +22,44 @@
   ],
   "MapBotCapOverrides": {
     "factory4_day": {
-      "MaxBotCap": 20,
-      "MaxBotPerZone": 8,
-      "BotMaxPvE": 24
+      "MaxBotCap": 16,
+      "MaxBotPerZone": 6,
+      "BotMaxPvE": 19
     },
     "factory4_night": {
-      "MaxBotCap": 20,
-      "MaxBotPerZone": 8,
+      "MaxBotCap": 16,
+      "MaxBotPerZone": 6,
+      "BotMaxPvE": 19
+    },
+    "bigmap": {
+      "BotMaxPvE": 34
+    },
+    "woods": {
+      "BotMaxPvE": 38
+    },
+    "shoreline": {
+      "BotMaxPvE": 35
+    },
+    "interchange": {
+      "BotMaxPvE": 34
+    },
+    "rezervbase": {
+      "BotMaxPvE": 33
+    },
+    "lighthouse": {
+      "BotMaxPvE": 33
+    },
+    "laboratory": {
+      "BotMaxPvE": 28
+    },
+    "sandbox": {
       "BotMaxPvE": 24
+    },
+    "sandbox_start": {
+      "BotMaxPvE": 24
+    },
+    "sandbox_high": {
+      "BotMaxPvE": 28
     }
   },
   "CustomPmcWavesByMap": {
@@ -38,7 +68,7 @@
         "Faction": "pmcBEAR",
         "Chance": 100,
         "Difficulty": "normal",
-        "EscortAmount": "1,2,2,3",
+        "EscortAmount": "1,1,2",
         "Zone": "",
         "Time": -1,
         "Delay": 0,
@@ -49,7 +79,7 @@
         "Faction": "pmcUSEC",
         "Chance": 100,
         "Difficulty": "normal",
-        "EscortAmount": "1,2,2,3",
+        "EscortAmount": "1,1,2",
         "Zone": "",
         "Time": -1,
         "Delay": 0,
@@ -58,33 +88,11 @@
       },
       {
         "Faction": "pmcBEAR",
-        "Chance": 90,
-        "Difficulty": "normal",
-        "EscortAmount": "0,1,1,2",
-        "Zone": "",
-        "Time": 20,
-        "Delay": 0,
-        "IgnoreMaxBots": true,
-        "RandomTimeSpawn": false
-      },
-      {
-        "Faction": "pmcUSEC",
-        "Chance": 90,
-        "Difficulty": "normal",
-        "EscortAmount": "0,1,1,2",
-        "Zone": "",
-        "Time": 25,
-        "Delay": 0,
-        "IgnoreMaxBots": true,
-        "RandomTimeSpawn": false
-      },
-      {
-        "Faction": "pmcBEAR",
         "Chance": 85,
         "Difficulty": "normal",
-        "EscortAmount": "1,1,2",
+        "EscortAmount": "0,1,1,2",
         "Zone": "",
-        "Time": 140,
+        "Time": 90,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
@@ -93,31 +101,31 @@
         "Faction": "pmcUSEC",
         "Chance": 85,
         "Difficulty": "normal",
-        "EscortAmount": "1,1,2",
+        "EscortAmount": "0,1,1,2",
         "Zone": "",
-        "Time": 160,
+        "Time": 105,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
       },
       {
         "Faction": "pmcBEAR",
-        "Chance": 80,
+        "Chance": 75,
         "Difficulty": "normal",
-        "EscortAmount": "0,1,2",
+        "EscortAmount": "0,1,1",
         "Zone": "",
-        "Time": 300,
+        "Time": 240,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
       },
       {
         "Faction": "pmcUSEC",
-        "Chance": 80,
+        "Chance": 75,
         "Difficulty": "normal",
-        "EscortAmount": "0,1,2",
+        "EscortAmount": "0,1,1",
         "Zone": "",
-        "Time": 320,
+        "Time": 260,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
@@ -128,7 +136,7 @@
         "Faction": "pmcBEAR",
         "Chance": 100,
         "Difficulty": "normal",
-        "EscortAmount": "1,2,2,3",
+        "EscortAmount": "1,1,2",
         "Zone": "",
         "Time": -1,
         "Delay": 0,
@@ -139,7 +147,7 @@
         "Faction": "pmcUSEC",
         "Chance": 100,
         "Difficulty": "normal",
-        "EscortAmount": "1,2,2,3",
+        "EscortAmount": "1,1,2",
         "Zone": "",
         "Time": -1,
         "Delay": 0,
@@ -148,33 +156,11 @@
       },
       {
         "Faction": "pmcBEAR",
-        "Chance": 90,
-        "Difficulty": "normal",
-        "EscortAmount": "0,1,1,2",
-        "Zone": "",
-        "Time": 20,
-        "Delay": 0,
-        "IgnoreMaxBots": true,
-        "RandomTimeSpawn": false
-      },
-      {
-        "Faction": "pmcUSEC",
-        "Chance": 90,
-        "Difficulty": "normal",
-        "EscortAmount": "0,1,1,2",
-        "Zone": "",
-        "Time": 25,
-        "Delay": 0,
-        "IgnoreMaxBots": true,
-        "RandomTimeSpawn": false
-      },
-      {
-        "Faction": "pmcBEAR",
         "Chance": 85,
         "Difficulty": "normal",
-        "EscortAmount": "1,1,2",
+        "EscortAmount": "0,1,1,2",
         "Zone": "",
-        "Time": 140,
+        "Time": 90,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
@@ -183,35 +169,81 @@
         "Faction": "pmcUSEC",
         "Chance": 85,
         "Difficulty": "normal",
-        "EscortAmount": "1,1,2",
+        "EscortAmount": "0,1,1,2",
         "Zone": "",
-        "Time": 160,
+        "Time": 105,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
       },
       {
         "Faction": "pmcBEAR",
-        "Chance": 80,
+        "Chance": 75,
         "Difficulty": "normal",
-        "EscortAmount": "0,1,2",
+        "EscortAmount": "0,1,1",
         "Zone": "",
-        "Time": 300,
+        "Time": 240,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
       },
       {
         "Faction": "pmcUSEC",
-        "Chance": 80,
+        "Chance": 75,
         "Difficulty": "normal",
-        "EscortAmount": "0,1,2",
+        "EscortAmount": "0,1,1",
         "Zone": "",
-        "Time": 320,
+        "Time": 260,
         "Delay": 0,
         "IgnoreMaxBots": true,
         "RandomTimeSpawn": false
       }
+    ]
+  },
+  "AdditionalPmcWavesByMap": {
+    "bigmap": [
+      { "Faction": "pmcBEAR", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 180, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 320, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "woods": [
+      { "Faction": "pmcBEAR", "Chance": 90, "Difficulty": "normal", "EscortAmount": "0,1,2", "Zone": "", "Time": 200, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 90, "Difficulty": "normal", "EscortAmount": "0,1,2", "Zone": "", "Time": 360, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "shoreline": [
+      { "Faction": "pmcBEAR", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 180, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 340, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "interchange": [
+      { "Faction": "pmcBEAR", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 160, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 300, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "rezervbase": [
+      { "Faction": "pmcBEAR", "Chance": 90, "Difficulty": "normal", "EscortAmount": "1,1,2", "Zone": "", "Time": 160, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 90, "Difficulty": "normal", "EscortAmount": "1,1,2", "Zone": "", "Time": 300, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "lighthouse": [
+      { "Faction": "pmcBEAR", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,2", "Zone": "", "Time": 180, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,2", "Zone": "", "Time": 340, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "tarkovstreets": [
+      { "Faction": "pmcBEAR", "Chance": 90, "Difficulty": "normal", "EscortAmount": "1,1,2", "Zone": "", "Time": 220, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 90, "Difficulty": "normal", "EscortAmount": "1,1,2", "Zone": "", "Time": 400, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "laboratory": [
+      { "Faction": "pmcBEAR", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "sandbox": [
+      { "Faction": "pmcBEAR", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "sandbox_start": [
+      { "Faction": "pmcBEAR", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
+    ],
+    "sandbox_high": [
+      { "Faction": "pmcBEAR", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
+      { "Faction": "pmcUSEC", "Chance": 85, "Difficulty": "normal", "EscortAmount": "0,1,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
     ]
   },
   "ArchetypeSpawnWeightsByMap": {

@@ -238,14 +238,21 @@ public sealed class PmcArchetypeEngineTests
     {
         var cfg = LoadBundledConfig();
         Assert.True(cfg.MapBotCapOverrides.ContainsKey("factory4_day"));
-        Assert.True(cfg.MapBotCapOverrides["factory4_day"].MaxBotCap >= 18);
+        Assert.Equal(16, cfg.MapBotCapOverrides["factory4_day"].MaxBotCap);
         Assert.True(cfg.CustomPmcWavesByMap.ContainsKey("factory4_day"));
+        Assert.True(cfg.AdditionalPmcWavesByMap.ContainsKey("bigmap"));
+        Assert.True(cfg.AdditionalPmcWavesByMap.ContainsKey("woods"));
+        Assert.True(cfg.AdditionalPmcWavesByMap.ContainsKey("tarkovstreets"));
 
         var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(cfg.CustomPmcWavesByMap["factory4_day"]);
-        Assert.True(spawns.Count >= 6);
+        Assert.Equal(6, spawns.Count);
         Assert.Contains(spawns, s => s.BossName == "pmcBEAR" && s.Time == -1 && s.BossChance == 100);
         Assert.Contains(spawns, s => s.BossName == "pmcUSEC" && s.Time == -1 && s.BossChance == 100);
         Assert.All(spawns, s => Assert.True(s.IgnoreMaxBots));
+
+        var bigmapExtra = PmcArchetypeEngine.BuildBossLocationSpawns(cfg.AdditionalPmcWavesByMap["bigmap"]);
+        Assert.Equal(2, bigmapExtra.Count);
+        Assert.All(bigmapExtra, s => Assert.True(s.Time > 0 && s.IgnoreMaxBots == false));
     }
 
     [Fact]
@@ -432,6 +439,10 @@ public sealed class PmcArchetypeEngineTests
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_barrel"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_gas_block"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock_000"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock_001"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock_akms"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock_axis"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_reciever"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_muzzle"]);
     }

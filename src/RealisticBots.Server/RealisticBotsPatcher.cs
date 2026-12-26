@@ -329,6 +329,20 @@ public class RealisticBotsPatcher(
             touchedMaps.Add(mapId);
         }
 
+        foreach (var (mapId, extraWaves) in archConfig.AdditionalPmcWavesByMap)
+        {
+            if (extraWaves is null || extraWaves.Count == 0) continue;
+
+            var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(extraWaves);
+
+            var loc = locationTable.GetLocation(mapId);
+            if (loc?.Base?.BossLocationSpawn is not null)
+            {
+                loc.Base.BossLocationSpawn.AddRange(spawns);
+                touchedMaps.Add(mapId);
+            }
+        }
+
         return touchedMaps.Count;
     }
 }

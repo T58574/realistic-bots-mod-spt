@@ -39,6 +39,7 @@ public sealed class PmcArchetypesConfig
     public Dictionary<string, Dictionary<string, int>> ArchetypeSpawnWeightsByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, MapBotCapOverride> MapBotCapOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, List<CustomPmcWaveConfig>> CustomPmcWavesByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<CustomPmcWaveConfig>> AdditionalPmcWavesByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, PmcArchetypeProfile> Archetypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 

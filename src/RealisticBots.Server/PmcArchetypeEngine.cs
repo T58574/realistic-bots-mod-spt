@@ -1083,8 +1083,14 @@ public static class PmcArchetypeEngine
         modChances["mod_muzzle_001"] = wantSuppressor ? 100 : ClampChance(effectiveSuppressorChance);
         modChances["mod_pistol_grip"] = 100;
         modChances["mod_pistolgrip"] = 100;
+        modChances["mod_pistol_grip_akms"] = 100;
+        modChances["mod_pistolgrip_000"] = 100;
         modChances["mod_reciever"] = 100;
         modChances["mod_stock"] = 100;
+        modChances["mod_stock_000"] = 100;
+        modChances["mod_stock_001"] = 100;
+        modChances["mod_stock_akms"] = 100;
+        modChances["mod_stock_axis"] = 100;
         modChances["mod_charge"] = 100;
         modChances["mod_silencer"] = wantSuppressor ? 100 : 0;
         modChances["mod_scope"] = ClampChance(effectiveOpticChance);
