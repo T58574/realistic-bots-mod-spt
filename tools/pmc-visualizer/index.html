@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealisticBots — Визуализатор сетов и рандомизатор ЧВК</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">RB</div>
+      <div>
+        <h1>Конструктор сетов ЧВК</h1>
+        <p class="subtitle">SPT 4.1.7 · 4 архетипа · без привязки к уровню</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="dirtyBadge" class="badge badge-muted">Без изменений</span>
+      <button id="btnReset" class="btn btn-ghost" title="Перечитать pmc_archetypes.json с диска">Сбросить</button>
+      <button id="btnExport" class="btn btn-ghost">Скачать JSON</button>
+      <button id="btnSave" class="btn btn-accent">Сохранить в мод</button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- LEFT RAIL: Raid / Generator Controls -->
+    <aside class="panel rail-left">
+      <section class="control-block">
+        <h2>Параметры рейда</h2>
+
+        <label class="field">
+          <span>Карта</span>
+          <select id="selectMap"></select>
+        </label>
+
+        <div class="map-weights" id="mapWeights"></div>
+
+        <label class="field">
+          <span>Архетип</span>
+          <select id="selectArchetype">
+            <option value="AUTO">Случайно по весам карты</option>
+            <option value="Assault">Штурмовики (Assault)</option>
+            <option value="Recon">Разведка (Recon)</option>
+            <option value="Stranded">Брошенные контрактники (Stranded)</option>
+            <option value="LonePro">Вольные профи (LonePro)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Фракция</span>
+          <div class="segmented" id="factionGroup">
+            <button type="button" data-faction="AUTO" class="active">Авто</button>
+            <button type="button" data-faction="BEAR">BEAR</button>
+            <button type="button" data-faction="USEC">USEC</button>
+          </div>
+        </label>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="toggleWtt" checked />
+          <span>Включить опциональные пулы WTT</span>
+        </label>
+
+        <div class="gen-buttons">
+          <button id="btnRollSquad" class="btn btn-accent btn-lg">Сгенерировать отряд</button>
+          <button id="btnRollOne" class="btn btn-secondary">Ещё вариант бойца</button>
+        </div>
+      </section>
+
+      <section class="control-block">
+        <h2>Симуляция 100 спавнов</h2>
+        <p class="hint">Проверка реального распределения архетипов на выбранной карте.</p>
+        <button id="btnSimulate" class="btn btn-ghost btn-full">Прогнать 100 групп</button>
+        <div id="simResults" class="sim-results"></div>
+      </section>
+
+      <section class="control-block">
+        <h2>Как сработал рандом</h2>
+        <ol id="rollLog" class="roll-log"></ol>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE: EFT Character Gear Sheet -->
+    <section class="panel stage-center">
+      <div class="squad-bar">
+        <div class="squad-tabs" id="squadTabs"></div>
+        <div class="squad-meta" id="squadMeta"></div>
+      </div>
+
+      <div class="fighter-banner" id="fighterBanner"></div>
+
+      <div class="eft-sheet">
+        <!-- Left column: Head / Protection / Clothing -->
+        <div class="eft-col-gear">
+          <div class="slot-row-2">
+            <div class="eft-slot" data-slot="Headwear"></div>
+            <div class="eft-slot" data-slot="Headsets"></div>
+          </div>
+          <div class="slot-row-2">
+            <div class="eft-slot" data-slot="FaceCovers"></div>
+            <div class="eft-slot" data-slot="Clothing"></div>
+          </div>
+          <div class="slot-row-2">
+            <div class="eft-slot eft-slot-tall" data-slot="ArmorVests"></div>
+            <div class="eft-slot eft-slot-tall" data-slot="RigSlot"></div>
+          </div>
+          <div class="eft-slot eft-slot-wide" data-slot="Backpacks"></div>
+        </div>
+
+        <!-- Right column: Weapons + Rig/Pocket Consumables -->
+        <div class="eft-col-weapons">
+          <div class="eft-slot eft-slot-weapon" data-slot="PrimaryWeapons"></div>
+          <div class="eft-slot eft-slot-sidearm" data-slot="Sidearms"></div>
+
+          <div class="loadout-box">
+            <div class="loadout-box-head">
+              <h3>Боекомплект, гранаты и медицина</h3>
+              <span class="hint">Кликни на блок, чтобы редактировать пул</span>
+            </div>
+            <div class="consumables-grid">
+              <div class="consumable-card" data-slot="Ammo" id="cardAmmo"></div>
+              <div class="consumable-card" data-slot="Grenades" id="cardGrenades"></div>
+              <div class="consumable-card" data-slot="HealingItems" id="cardMeds"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Pool Inspector & Interactive Editor -->
+    <aside class="panel rail-right">
+      <div class="inspector-head">
+        <div>
+          <h2 id="inspectorTitle">Редактор пула</h2>
+          <p class="hint" id="inspectorSub">Кликни по любому слоту бойца слева</p>
+        </div>
+        <span class="badge" id="inspectorCount">0</span>
+      </div>
+
+      <div class="inspector-tabs">
+        <button type="button" id="tabActivePool" class="active">В пуле архетипа</button>
+        <button type="button" id="tabAllCatalog">Добавить из базы SPT</button>
+        <button type="button" id="tabChances">Шансы и лимиты</button>
+      </div>
+
+      <div id="inspectorSearchWrap" class="inspector-search">
+        <input type="search" id="inspectorSearch" placeholder="Поиск по названию, калибру, классу..." />
+        <select id="inspectorSourceFilter">
+          <option value="ALL">Все источники</option>
+          <option value="base">Только база SPT</option>
+          <option value="WTT">Только WTT-моды</option>
+        </select>
+      </div>
+
+      <div id="inspectorBody" class="inspector-body"></div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
