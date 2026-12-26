@@ -558,4 +558,85 @@ public sealed class PmcArchetypeEngineTests
         Assert.True(nightTemplate.BotInventory.Equipment[EquipmentSlots.Headwear].ContainsKey(nvgHelmet));
         Assert.False(nightTemplate.BotInventory.Equipment[EquipmentSlots.Headwear].ContainsKey(nonNvgHelmet));
     }
+
+    [Fact]
+    public void EnsureNightAndCqbGearOnBot_ReplacesBareNvgMount_AndAttachesFlashlightViaSideRail()
+    {
+        var helmetId = new MongoId("5a7c4850e899ef00150be885"); // 6B47
+        var ak12Id = new MongoId("6499849fc93611967b034949");
+        var ak12HgId = new MongoId("649ec127c93611967b034957");
+        var sideRailId = new MongoId("5beecbb80db834001d2c465e");
+
+        static Slot MakeSlot(string name, params MongoId[] allowed) => new()
+        {
+            Id = new MongoId(),
+            Name = name,
+            Parent = new MongoId(),
+            Properties = new SlotProperties
+            {
+                Filters = [new SlotFilter { Filter = allowed.ToHashSet() }]
+            }
+        };
+
+        var items = new Dictionary<MongoId, TemplateItem>
+        {
+            [helmetId] = new() { Id = helmetId, Parent = PmcModCatalog.HeadwearParent, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_nvg", PmcModCatalog.NvgMountTatm)] } },
+            [PmcModCatalog.NvgMountTatm] = new() { Id = PmcModCatalog.NvgMountTatm, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_nvg", PmcModCatalog.NvgAdapter10T)] } },
+            [PmcModCatalog.NvgAdapter10T] = new() { Id = PmcModCatalog.NvgAdapter10T, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_nvg", PmcModCatalog.NvgPnv10T)] } },
+            [PmcModCatalog.NvgPnv10T] = new() { Id = PmcModCatalog.NvgPnv10T, Parent = PmcModCatalog.NightVisionParent, Properties = new TemplateItemProperties() },
+            [ak12Id] = new() { Id = ak12Id, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_handguard", ak12HgId)] } },
+            [ak12HgId] = new() { Id = ak12HgId, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_mount_001", sideRailId)] } },
+            [sideRailId] = new() { Id = sideRailId, Properties = new TemplateItemProperties { Slots = [MakeSlot("mod_tactical", PmcModCatalog.Klesch2P)] } },
+            [PmcModCatalog.Klesch2P] = new() { Id = PmcModCatalog.Klesch2P, Parent = PmcModCatalog.TacticalComboParent, Properties = new TemplateItemProperties() }
+        };
+
+        var catalog = PmcModCatalog.BuildFromItems(items);
+
+        var eqRootId = new MongoId();
+        var helmetItemId = new MongoId();
+        var bareTatmId = new MongoId();
+        var ak12ItemId = new MongoId();
+        var hgItemId = new MongoId();
+
+        var bot = (BotBase)RuntimeHelpers.GetUninitializedObject(typeof(BotBase));
+        bot.Inventory = new BotBaseInventory
+        {
+            Equipment = eqRootId,
+            Items =
+            [
+                new Item { Id = eqRootId, Template = new MongoId("55d7217a4bdc2d86028b456d") },
+                new Item { Id = helmetItemId, Template = helmetId, ParentId = eqRootId.ToString(), SlotId = "Headwear" },
+                new Item { Id = bareTatmId, Template = PmcModCatalog.NvgMountTatm, ParentId = helmetItemId.ToString(), SlotId = "mod_nvg" },
+                new Item { Id = ak12ItemId, Template = ak12Id, ParentId = eqRootId.ToString(), SlotId = "FirstPrimaryWeapon" },
+                new Item { Id = hgItemId, Template = ak12HgId, ParentId = ak12ItemId.ToString(), SlotId = "mod_handguard" }
+            ]
+        };
+
+        var ctx = new PmcRolledContext
+        {
+            ArchetypeKey = "Assault",
+            Faction = "BEAR",
+            Profile = new PmcArchetypeProfile(),
+            Loadout = new PmcFactionLoadout(),
+            IsCqbMap = true,
+            IsNightRaid = true,
+            WantNvg = true,
+            WantThermal = false,
+            WantSuppressor = true,
+            WantFlashlight = true
+        };
+
+        PmcModCatalog.EnsureNightAndCqbGearOnBot(bot, ctx, items, catalog, new Random(1));
+
+        // Bare TATM mount replaced with full chain ending in PNV-10T with Togglable.On = true
+        var goggles = bot.Inventory.Items.Single(i => i.Template == PmcModCatalog.NvgPnv10T);
+        Assert.True(goggles.Upd?.Togglable?.On);
+
+        // AK-12 got side rail + Klesch-2P flashlight with Light.IsActive = true
+        var rail = bot.Inventory.Items.Single(i => i.Template == sideRailId);
+        Assert.Equal(hgItemId.ToString(), rail.ParentId);
+        var light = bot.Inventory.Items.Single(i => i.Template == PmcModCatalog.Klesch2P);
+        Assert.Equal(rail.Id.ToString(), light.ParentId);
+        Assert.True(light.Upd?.Light?.IsActive);
+    }
 }

@@ -196,4 +196,8 @@ public sealed class PmcRolledContext
     public required PmcFactionLoadout Loadout { get; init; }
     public bool IsCqbMap { get; init; }
     public bool IsNightRaid { get; init; }
+    public bool WantNvg { get; init; }
+    public bool WantThermal { get; init; }
+    public bool WantSuppressor { get; init; }
+    public bool WantFlashlight { get; init; }
 }

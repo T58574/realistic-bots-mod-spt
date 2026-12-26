@@ -25,6 +25,7 @@ public static class PmcArchetypeRuntime
     internal static ProfileActivityService? ProfileActivityService { get; private set; }
     internal static WeatherHelper? WeatherHelper { get; private set; }
     internal static PmcModCatalog? ModCatalog { get; private set; }
+    internal static IDictionary<MongoId, TemplateItem>? TemplateItems { get; private set; }
     internal static ISptLogger<RealisticBotsPatcher>? Logger { get; private set; }
 
     /// <summary>
@@ -51,6 +52,7 @@ public static class PmcArchetypeRuntime
         ProfileActivityService profileActivityService,
         WeatherHelper weatherHelper,
         PmcModCatalog modCatalog,
+        IDictionary<MongoId, TemplateItem> templateItems,
         ISptLogger<RealisticBotsPatcher> logger)
     {
         Config = config;
@@ -60,6 +62,7 @@ public static class PmcArchetypeRuntime
         ProfileActivityService = profileActivityService;
         WeatherHelper = weatherHelper;
         ModCatalog = modCatalog;
+        TemplateItems = templateItems;
         Logger = logger;
 
         if (!_patchesEnabled)
@@ -188,12 +191,29 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
             PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = ctx.ArchetypeKey;
         }
 
+        if (PmcArchetypeRuntime.TemplateItems is not null && PmcArchetypeRuntime.ModCatalog is not null)
+        {
+            try
+            {
+                PmcModCatalog.EnsureNightAndCqbGearOnBot(
+                    bot,
+                    ctx,
+                    PmcArchetypeRuntime.TemplateItems,
+                    PmcArchetypeRuntime.ModCatalog,
+                    Random.Shared);
+            }
+            catch (Exception ex)
+            {
+                PmcArchetypeRuntime.Logger?.Warning($"[RealisticBots] Night/CQB gear guarantor warning: {ex.Message}");
+            }
+        }
+
         if (PmcArchetypeRuntime.DebugLogging)
         {
             var envTag = ctx.IsCqbMap ? "CQB" : "OPEN";
             var timeTag = ctx.IsNightRaid ? "NIGHT" : "DAY";
             PmcArchetypeRuntime.Logger?.Info(
-                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey} / {envTag}-{timeTag}] on {botGenerationDetails.Location ?? "unknown"}.");
+                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey} / {envTag}-{timeTag} nvg={ctx.WantNvg} therm={ctx.WantThermal} sup={ctx.WantSuppressor}] on {botGenerationDetails.Location ?? "unknown"}.");
         }
     }
 }

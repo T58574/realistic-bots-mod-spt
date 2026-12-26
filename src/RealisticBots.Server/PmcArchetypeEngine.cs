@@ -1071,6 +1071,7 @@ public static class PmcArchetypeEngine
 
         var wantSuppressor = RollPercent(effectiveSuppressorChance, rng);
         var enforceOneXOnly = isCqbMap && arch.CqbOnlyOneXOptics && !wantThermal;
+        var wantFlashlight = (isCqbMap || effectiveNight) && !wantThermal && RollPercent(effectiveTacticalChance, rng);
         var preferFlashlightLaser = (isCqbMap || effectiveNight) && !wantThermal && effectiveTacticalChance >= 70;
 
         var modChances = botTemplate.BotChances.WeaponModsChances;
@@ -1100,9 +1101,16 @@ public static class PmcArchetypeEngine
         modChances["mod_tactical_003"] = tacChanceClamped;
         modChances["mod_flashlight"] = wantThermal ? 0 : tacChanceClamped;
 
-        if (isCqbMap)
+        if (isCqbMap || effectiveNight)
         {
             modChances["mod_foregrip"] = 95;
+            if (!wantThermal)
+            {
+                modChances["mod_mount"] = 90;
+                modChances["mod_mount_000"] = 90;
+                modChances["mod_mount_001"] = 95;
+                modChances["mod_mount_002"] = 90;
+            }
         }
 
         if (modCatalog is not null && botTemplate.BotInventory.Mods.Count > 0)
@@ -1115,6 +1123,40 @@ public static class PmcArchetypeEngine
                 enforceOneXOnly,
                 preferFlashlightLaser,
                 isCqbMap);
+        }
+
+        // 8b. Copy-on-write filter SPT 5.0 pre-baked EquipmentBuilds (helmets) & WeaponBuilds so
+        //     pre-recorded daytime snapshots don't override night NVGs, thermals, CQB 1x optics, or suppressors.
+        if (modCatalog is not null)
+        {
+            if (botTemplate.BotInventory.EquipmentBuilds is { Count: > 0 } eqBuilds
+                && eq.TryGetValue(EquipmentSlots.Headwear, out var headwearPool)
+                && headwearPool.Count > 0)
+            {
+                var filteredEqBuilds = new Dictionary<MongoId, List<BotItemBuild>>(eqBuilds.Count);
+                foreach (var (tplId, builds) in eqBuilds)
+                {
+                    // Bypass pre-baked helmet snapshots (which often have bare NVG mounts with no goggles!)
+                    if (headwearPool.ContainsKey(tplId) || modCatalog.NvgCapableHelmets.Contains(tplId))
+                    {
+                        continue;
+                    }
+
+                    filteredEqBuilds[tplId] = builds;
+                }
+
+                botTemplate.BotInventory.EquipmentBuilds = filteredEqBuilds;
+            }
+
+            if (botTemplate.BotInventory.WeaponBuilds is { Count: > 0 } wpnBuilds)
+            {
+                botTemplate.BotInventory.WeaponBuilds = FilterWeaponBuilds(
+                    wpnBuilds,
+                    modCatalog,
+                    wantSuppressor,
+                    wantThermal,
+                    enforceOneXOnly);
+            }
         }
 
         // 9. Generation counts & strict zero-junk spawn loot
@@ -1164,8 +1206,60 @@ public static class PmcArchetypeEngine
             Profile = arch,
             Loadout = fac,
             IsCqbMap = isCqbMap,
-            IsNightRaid = effectiveNight
+            IsNightRaid = effectiveNight,
+            WantNvg = wantNvg,
+            WantThermal = wantThermal,
+            WantSuppressor = wantSuppressor,
+            WantFlashlight = wantFlashlight
         };
+    }
+
+    private static Dictionary<MongoId, List<BotItemBuild>> FilterWeaponBuilds(
+        Dictionary<MongoId, List<BotItemBuild>> sourceBuilds,
+        PmcModCatalog catalog,
+        bool wantSuppressor,
+        bool wantThermal,
+        bool enforceOneXOnly)
+    {
+        if (wantThermal)
+        {
+            // Force dynamic generation so thermal scopes are mounted cleanly.
+            return new Dictionary<MongoId, List<BotItemBuild>>();
+        }
+
+        if (!wantSuppressor && !enforceOneXOnly)
+        {
+            return sourceBuilds;
+        }
+
+        var result = new Dictionary<MongoId, List<BotItemBuild>>(sourceBuilds.Count);
+        foreach (var (weaponId, builds) in sourceBuilds)
+        {
+            if (builds is null || builds.Count == 0) continue;
+
+            var matching = new List<BotItemBuild>(builds.Count);
+            foreach (var build in builds)
+            {
+                if (build?.Items is null) continue;
+                if (enforceOneXOnly && build.Items.Any(i => catalog.MagnifiedOptics.Contains(i.Template)))
+                {
+                    continue;
+                }
+                if (wantSuppressor && !build.Items.Any(i => catalog.Silencers.Contains(i.Template)))
+                {
+                    continue;
+                }
+
+                matching.Add(build);
+            }
+
+            if (matching.Count > 0)
+            {
+                result[weaponId] = matching;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -1200,7 +1294,9 @@ public static class PmcArchetypeEngine
                 {
                     if (wantThermal)
                     {
-                        var thermals = allowed.Where(id => thermalSet.Contains(id)).ToHashSet();
+                        var thermals = allowed
+                            .Where(id => thermalSet.Contains(id) || id == PmcModCatalog.ReapIrMount)
+                            .ToHashSet();
                         if (thermals.Count > 0)
                         {
                             replacement = thermals;

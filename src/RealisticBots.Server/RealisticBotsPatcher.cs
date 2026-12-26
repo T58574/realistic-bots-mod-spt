@@ -181,6 +181,20 @@ public class RealisticBotsPatcher(
                 // Ensure PMCs actually activate flashlights and lower NVGs during night raids (vanilla SPT defaults light night chance to 0!)
                 pmcEquip.LightIsActiveNightChancePercent = 85;
                 pmcEquip.NvgIsActiveChanceNightPercent = 100;
+
+                // Allow thermal scopes (REAP-IR + mount, FLIR) to spawn on night raids (keep T-7 adapter blacklisted!)
+                if (pmcEquip.Blacklist is not null)
+                {
+                    foreach (var bl in pmcEquip.Blacklist)
+                    {
+                        if (bl?.Equipment is not null && bl.Equipment.TryGetValue("mod_scope", out var scopeBl) && scopeBl is not null)
+                        {
+                            scopeBl.Remove(PmcModCatalog.ReapIrScope);
+                            scopeBl.Remove(PmcModCatalog.ReapIrMount);
+                            scopeBl.Remove(PmcModCatalog.FlirScope);
+                        }
+                    }
+                }
             }
 
             if (archConfig.DisablePmcSpawnLoot)
@@ -216,6 +230,7 @@ public class RealisticBotsPatcher(
                 profileActivityService,
                 weatherHelper,
                 modCatalog,
+                templateTable.Items,
                 logger);
         }
 
