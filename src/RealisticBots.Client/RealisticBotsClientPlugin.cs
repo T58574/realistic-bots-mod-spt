@@ -107,6 +107,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<bool> EnableActiveTargetSwitching { get; private set; }
     internal static ConfigEntry<bool> EnableFriendlyFireGuard { get; private set; }
     internal static ConfigEntry<bool> EnableSmartTargetPriority { get; private set; }
+    internal static ConfigEntry<bool> EnablePmcFactionHostility { get; private set; }
     internal static ConfigEntry<bool> EnableNightAndDarknessVision { get; private set; }
     internal static ConfigEntry<float> DarknessMinVisionMultiplier { get; private set; }
     internal static ConfigEntry<bool> EnableFoliageVisionPenalty { get; private set; }
@@ -194,6 +195,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnableActiveTargetSwitching = Config.Bind("Scenarios", "EnableActiveTargetSwitching", true, "Bots break vanilla tunnel vision and snap to closer visible or audible flank/rear threats.");
         EnableFriendlyFireGuard = Config.Bind("Combat", "EnableFriendlyFireGuard", true, "Prevent squadmates and nearby friendly bots from shooting through each other (stops mid-burst and sidesteps to clear the firing lane).");
         EnableSmartTargetPriority = Config.Bind("Combat", "EnableSmartTargetPriority", true, "Bots immediately switch off passive observers to engage enemies actively shooting or hitting them.");
+        EnablePmcFactionHostility = Config.Bind("Combat", "EnablePmcFactionHostility", true, "Guarantee opposing PMC factions (BEAR vs USEC) and PMCs vs Scavs always treat each other as hostile enemies.");
 
         EnableNightAndDarknessVision = Config.Bind("Perception", "EnableNightAndDarknessVision", true, "Reduce naked-eye bot vision in outdoor darkness and unlit indoor buildings (Interchange MEGA, dark rooms, bunkers) while preserving NVG, thermal optics, flashlights, and muzzle-flash/light giveaways.");
         DarknessMinVisionMultiplier = Config.Bind("Perception", "DarknessMinVisionMultiplier", 0.26f, new ConfigDescription("Minimum vision distance multiplier in pitch darkness without NVG/flashlight/thermal.", new AcceptableValueRange<float>(0.15f, 0.80f)));
@@ -219,6 +221,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new BotFriendlyFireShootPatch());
         EnablePatch(new BotFriendlyFireBurstGuardPatch());
         EnablePatch(new BotCalcGoalPriorityPatch());
+        EnablePatch(new BotPmcFactionHostilityPatch());
         EnablePatch(new BotMoralePatch());
         EnablePatch(new BotSuppressionPatch());
         EnablePatch(new BotSquadMoralePatch());

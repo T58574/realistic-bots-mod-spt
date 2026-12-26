@@ -95,8 +95,50 @@ public sealed class PmcArchetypeEngineTests
         Assert.DoesNotContain("5c0e541586f7747fa54205c9", assaultBear.ArmorVests); // No Killa armor
         Assert.DoesNotContain("67a9cc9cf05be177170bcd76", assaultBear.FaceCovers); // No neon green balaclava
 
-        var recon = cfg.Archetypes["Recon"].Factions["ANY"];
-        Assert.DoesNotContain("5a367e5dc4a282000e49738f", recon.PrimaryWeapons); // No RSASS
+        var reconBear = cfg.Archetypes["Recon"].Factions["BEAR"];
+        var reconUsec = cfg.Archetypes["Recon"].Factions["USEC"];
+        Assert.DoesNotContain("5a367e5dc4a282000e49738f", reconBear.PrimaryWeapons); // No RSASS
+        Assert.DoesNotContain("5a367e5dc4a282000e49738f", reconUsec.PrimaryWeapons); // No RSASS
+
+        // BEAR faction purity across ALL archetypes: no NL545, Mk47 Mutant, UZI, or NATO rifles; includes Russian LMGs
+        var forbiddenBearWeapons = new HashSet<string>
+        {
+            "68c2940aecc41cc5490bd40e", // NL545 GP
+            "68c16b9ab6b75a8a480520a6", // NL545 DI
+            "606587252535c57a13424cfd", // Mk47 Mutant
+            "628a60ae6b1d481ff772e9c8", // RD-704
+            "66992b349950f5f4cd06029f", // UZI
+            "5447a9cd4bdc2dbd208b4567", // M4A1
+            "5bb2475ed4351e00853264e3"  // HK 416A5
+        };
+        foreach (var (archName, arch) in cfg.Archetypes)
+        {
+            Assert.True(arch.Factions.ContainsKey("BEAR"), $"{archName} missing BEAR faction");
+            Assert.True(arch.Factions.ContainsKey("USEC"), $"{archName} missing USEC faction");
+            var bear = arch.Factions["BEAR"];
+            var allBearWpns = bear.PrimaryWeapons.Concat(bear.CqbPrimaryWeapons).Concat(bear.OpenPrimaryWeapons).Concat(bear.OptionalWttPrimaryWeapons);
+            foreach (var w in allBearWpns)
+            {
+                Assert.DoesNotContain(w, forbiddenBearWeapons);
+            }
+        }
+
+        // BEAR Assault Open includes Russian LMGs (PKM, PKP, RPK-16, RPD)
+        Assert.Contains("64637076203536ad5600c990", assaultBear.OpenPrimaryWeapons); // PKM
+        Assert.Contains("64ca3d3954fc657e230529cc", assaultBear.OpenPrimaryWeapons); // PKP
+        Assert.Contains("5beed0f50db834001c062b12", assaultBear.OpenPrimaryWeapons); // RPK-16
+        Assert.Contains("6513ef33e06849f06c0957ca", assaultBear.OpenPrimaryWeapons); // RPD
+
+        // Assault rebalance: leaner mags & zero ultra-rare AP (M995, SSA AP, MAI AP, Igolnik, BS, PBP)
+        var assaultGen = cfg.Archetypes["Assault"].Generation;
+        Assert.True(assaultGen.PrimaryMagazines.Max <= 4);
+        Assert.True(assaultGen.Grenades.Max <= 3);
+        var assaultUsec = cfg.Archetypes["Assault"].Factions["USEC"];
+        Assert.DoesNotContain("59e690b686f7746c9f75e848", assaultUsec.AmmoWeights["Caliber556x45NATO"].Keys); // No M995
+        Assert.DoesNotContain("601949593ae8f707c4608daa", assaultUsec.AmmoWeights["Caliber556x45NATO"].Keys); // No SSA AP
+        Assert.DoesNotContain("601aa3d2b2bcb34913271e6d", assaultBear.AmmoWeights["Caliber762x39"].Keys);     // No MAI AP
+        Assert.DoesNotContain("5c0d5e4486f77478390952fe", assaultBear.AmmoWeights["Caliber545x39"].Keys);     // No Igolnik
+        Assert.DoesNotContain("5efb0da7a29a85116f6ea05f", assaultBear.AmmoWeights["Caliber9x19PARA"].Keys);   // No PBP
 
         var loneGen = cfg.Archetypes["LonePro"].Generation;
         Assert.True(loneGen.Medkits.Min >= 1);
@@ -392,5 +434,128 @@ public sealed class PmcArchetypeEngineTests
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_reciever"]);
         Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_muzzle"]);
+    }
+
+    [Fact]
+    public void ApplyPmcHostility_PatchesConfigMindAndLocationsForOpposingFactions()
+    {
+        var pmcCfg = (PmcConfig)RuntimeHelpers.GetUninitializedObject(typeof(PmcConfig));
+        pmcCfg.HostilitySettings = new Dictionary<string, HostilitySettings>
+        {
+            ["pmcbear"] = new() { AdditionalEnemyTypes = [], ChancedEnemies = [] },
+            ["pmcusec"] = new() { AdditionalEnemyTypes = [], ChancedEnemies = [] }
+        };
+
+        var bearNorm = (DifficultyCategories)RuntimeHelpers.GetUninitializedObject(typeof(DifficultyCategories));
+        bearNorm.Mind = new BotGlobalsMindSettings { EnemyBotTypes = [], WarnBotTypes = [WildSpawnType.assault] };
+        var bear = CreateEmptyBotType();
+        bear.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = bearNorm };
+
+        var usecNorm = (DifficultyCategories)RuntimeHelpers.GetUninitializedObject(typeof(DifficultyCategories));
+        usecNorm.Mind = new BotGlobalsMindSettings { EnemyBotTypes = [], WarnBotTypes = [WildSpawnType.assault] };
+        var usec = CreateEmptyBotType();
+        usec.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = usecNorm };
+
+        var factoryLoc = (Location)RuntimeHelpers.GetUninitializedObject(typeof(Location));
+        var factoryBase = (LocationBase)RuntimeHelpers.GetUninitializedObject(typeof(LocationBase));
+        var modifier = (BotLocationModifier)RuntimeHelpers.GetUninitializedObject(typeof(BotLocationModifier));
+        modifier.AdditionalHostilitySettings =
+        [
+            new AdditionalHostilitySettings
+            {
+                BotRole = "pmcBEAR",
+                AlwaysEnemies = [],
+                Neutral = [],
+                ChancedEnemies = [new ChancedEnemy { Role = "pmcUSEC", EnemyChance = 25 }]
+            },
+            new AdditionalHostilitySettings
+            {
+                BotRole = "assault",
+                AlwaysEnemies = [],
+                Neutral = ["pmcBEAR", "pmcUSEC"]
+            }
+        ];
+        factoryBase.BotLocationModifier = modifier;
+        factoryLoc.Base = factoryBase;
+
+        var patched = PmcArchetypeEngine.ApplyPmcHostility(
+            pmcCfg,
+            new Dictionary<string, BotType?> { ["pmcbear"] = bear, ["pmcusec"] = usec },
+            new Dictionary<string, Location> { ["factory4_day"] = factoryLoc });
+
+        Assert.Equal(2, patched);
+        Assert.Contains("pmcUSEC", pmcCfg.HostilitySettings["pmcbear"].AdditionalEnemyTypes!);
+        Assert.Contains("pmcBEAR", pmcCfg.HostilitySettings["pmcusec"].AdditionalEnemyTypes!);
+        Assert.Contains(WildSpawnType.pmcUSEC, bearNorm.Mind.EnemyBotTypes!);
+        Assert.Contains(WildSpawnType.pmcBEAR, usecNorm.Mind.EnemyBotTypes!);
+        Assert.DoesNotContain(WildSpawnType.assault, bearNorm.Mind.WarnBotTypes!);
+
+        var locEntries = factoryBase.BotLocationModifier.AdditionalHostilitySettings!.ToList();
+        var bearEntry = locEntries.Single(e => e.BotRole == "pmcBEAR");
+        var usecEntry = locEntries.Single(e => e.BotRole == "pmcUSEC");
+        var scavEntry = locEntries.Single(e => e.BotRole == "assault");
+        Assert.Contains("pmcUSEC", bearEntry.AlwaysEnemies!);
+        Assert.Contains("pmcBEAR", usecEntry.AlwaysEnemies!);
+        Assert.Contains("pmcBEAR", scavEntry.AlwaysEnemies!);
+        Assert.Contains("pmcUSEC", scavEntry.AlwaysEnemies!);
+        Assert.DoesNotContain("pmcBEAR", scavEntry.Neutral!);
+    }
+
+    [Fact]
+    public void CqbAndNightLoadouts_EnforceOneXOptics_NvgHelmets_AndWeightedAmmo()
+    {
+        var cfg = LoadBundledConfig();
+        cfg.ArchetypeSpawnWeightsByMap["factory4_day"] = new Dictionary<string, int> { ["Assault"] = 100 };
+        cfg.ArchetypeSpawnWeightsByMap["factory4_night"] = new Dictionary<string, int> { ["Assault"] = 100 };
+
+        var catalog = new PmcModCatalog();
+        var oneX = new MongoId("558022b54bdc2dac148b458d");
+        var scope4x = new MongoId("544a3a774bdc2d3a388b4567");
+        var silencer = new MongoId("5a0c59791526d8dba737bba7");
+        var comp = new MongoId("5ac72e945acfc43f3b691116");
+        var nvgHelmet = new MongoId("5b432d215acfc4771e1c6624"); // LShZ
+        var nonNvgHelmet = new MongoId("5aa7e276e5b5b000171d0647"); // Altyn
+
+        catalog.OneXOptics.Add(oneX);
+        catalog.MagnifiedOptics.Add(scope4x);
+        catalog.Silencers.Add(silencer);
+        catalog.NvgCapableHelmets.Add(nvgHelmet);
+
+        // 1. CQB Daytime Factory: strips 4x optics, disables NVG, applies weighted ammo
+        var dayTemplate = CreateEmptyBotType();
+        var railId = new MongoId("5ac66d9b5acfc4001633997a");
+        dayTemplate.BotInventory.Mods[railId] = new Dictionary<string, HashSet<MongoId>>
+        {
+            ["mod_scope"] = [oneX, scope4x],
+            ["mod_muzzle"] = [silencer, comp]
+        };
+
+        var dayCtx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+            dayTemplate, cfg, "factory4_day", "Bear", "pmcBEAR", new Random(7), isNightRaid: false, modCatalog: catalog);
+
+        Assert.NotNull(dayCtx);
+        Assert.True(dayCtx!.IsCqbMap);
+        Assert.False(dayCtx.IsNightRaid);
+        Assert.Contains(oneX, dayTemplate.BotInventory.Mods[railId]["mod_scope"]);
+        Assert.DoesNotContain(scope4x, dayTemplate.BotInventory.Mods[railId]["mod_scope"]);
+        Assert.Equal(0, dayTemplate.BotChances.EquipmentModsChances["mod_nvg"]);
+
+        // Weighted ammo applied (5.45 PP has higher weight than BP)
+        var ammo545 = dayTemplate.BotInventory.Ammo["Caliber545x39"];
+        Assert.True(ammo545[new MongoId("56dff2ced2720bb4668b4567")] > ammo545[new MongoId("56dfef82d2720bbd668b4567")]);
+
+        // 2. Night Factory: enforces NVG-capable helmet & mod_nvg = 100
+        cfg.Archetypes["Assault"].NightNvgChancePercent = 100;
+        cfg.Archetypes["Assault"].NightThermalChancePercent = 0;
+
+        var nightTemplate = CreateEmptyBotType();
+        var nightCtx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+            nightTemplate, cfg, "factory4_night", "Bear", "pmcBEAR", new Random(7), isNightRaid: true, modCatalog: catalog);
+
+        Assert.NotNull(nightCtx);
+        Assert.True(nightCtx!.IsNightRaid);
+        Assert.Equal(100, nightTemplate.BotChances.EquipmentModsChances["mod_nvg"]);
+        Assert.True(nightTemplate.BotInventory.Equipment[EquipmentSlots.Headwear].ContainsKey(nvgHelmet));
+        Assert.False(nightTemplate.BotInventory.Equipment[EquipmentSlots.Headwear].ContainsKey(nonNvgHelmet));
     }
 }

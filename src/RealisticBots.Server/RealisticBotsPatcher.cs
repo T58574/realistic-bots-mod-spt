@@ -2,6 +2,7 @@ using System.Reflection;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.InRaid;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
@@ -9,6 +10,7 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Bot;
+using SPTarkov.Server.Core.Services.Profile;
 
 namespace RealisticBots.Server;
 
@@ -20,10 +22,13 @@ public class RealisticBotsPatcher(
     BotConfig botConfig,
     PmcConfig pmcConfig,
     LocationTable locationTable,
+    TemplateTable templateTable,
     ItemHelper itemHelper,
     PresetHelper presetHelper,
     BotInventoryContainerService containerService,
-    BotEquipmentModPoolService modPoolService) : IOnLoad
+    BotEquipmentModPoolService modPoolService,
+    ProfileActivityService profileActivityService,
+    WeatherHelper weatherHelper) : IOnLoad
 {
     private const string ConfigFileName = "config.json";
     private const string ArchetypesFileName = "pmc_archetypes.json";
@@ -156,19 +161,26 @@ public class RealisticBotsPatcher(
         }
 
         var seededModLinks = 0;
+        var nightModLinks = 0;
         var mapsPatched = 0;
         var hostilePatched = 0;
         var responsivePatched = 0;
 
         if (!mainConfig.DryRun)
         {
-            if (archConfig.DisableLevelBasedEquipmentScaling
-                && botConfig.Equipment is not null
+            if (botConfig.Equipment is not null
                 && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
                 && pmcEquip is not null)
             {
-                pmcEquip.FilterPlatesByLevel = false;
-                pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+                if (archConfig.DisableLevelBasedEquipmentScaling)
+                {
+                    pmcEquip.FilterPlatesByLevel = false;
+                    pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+                }
+
+                // Ensure PMCs actually activate flashlights and lower NVGs during night raids (vanilla SPT defaults light night chance to 0!)
+                pmcEquip.LightIsActiveNightChancePercent = 85;
+                pmcEquip.NvgIsActiveChanceNightPercent = 100;
             }
 
             if (archConfig.DisablePmcSpawnLoot)
@@ -180,7 +192,10 @@ public class RealisticBotsPatcher(
 
             if (archConfig.ForceAllPmcsHostile)
             {
-                hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(pmcConfig);
+                hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(
+                    pmcConfig,
+                    botTable.Types,
+                    locationTable.GetDictionary());
             }
 
             if (archConfig.TunePmcResponsiveness)
@@ -188,7 +203,9 @@ public class RealisticBotsPatcher(
                 responsivePatched = PmcArchetypeEngine.ApplyPmcResponsiveness(botTable.Types);
             }
 
+            var modCatalog = PmcModCatalog.BuildFromItems(templateTable.Items);
             seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
+            nightModLinks = SeedNightAndTacticalModsForPmcs(modCatalog);
             mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
 
             PmcArchetypeRuntime.Initialize(
@@ -196,10 +213,13 @@ public class RealisticBotsPatcher(
                 mainConfig.DebugLogging,
                 itemHelper,
                 containerService,
+                profileActivityService,
+                weatherHelper,
+                modCatalog,
                 logger);
         }
 
-        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
     }
 
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
@@ -229,6 +249,20 @@ public class RealisticBotsPatcher(
                     botType,
                     validWeaponIds,
                     tpl => modPoolService.GetRequiredModsForWeaponSlot(tpl));
+            }
+        }
+
+        return totalLinks;
+    }
+
+    private int SeedNightAndTacticalModsForPmcs(PmcModCatalog modCatalog)
+    {
+        var totalLinks = 0;
+        foreach (var (role, isBear) in new[] { ("pmcbear", true), ("pmcusec", false) })
+        {
+            if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
+            {
+                totalLinks += modCatalog.SeedNightAndTacticalModsIntoBotType(botType, templateTable.Items, isBear);
             }
         }
 
