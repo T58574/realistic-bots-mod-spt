@@ -1,0 +1,4062 @@
+{
+  "facecovers": [
+    {
+      "id": "572b7f1624597762ae139822",
+      "short_en": "Balaclava",
+      "name_en": "Balaclava",
+      "name_ru": "Балаклава",
+      "armor_class": 0
+    },
+    {
+      "id": "572b7fa524597762b747ce82",
+      "short_en": "Half-mask",
+      "name_en": "Lower half-mask",
+      "name_ru": "Нижняя полумаска",
+      "armor_class": 0
+    },
+    {
+      "id": "58ac60eb86f77401897560ff",
+      "short_en": "Balaclava_dev",
+      "name_en": "Balaclava_dev",
+      "name_ru": "Балаклава_разр",
+      "armor_class": 10
+    },
+    {
+      "id": "59e7715586f7742ee5789605",
+      "short_en": "Respirator",
+      "name_en": "Respirator",
+      "name_ru": "Респираторная маска",
+      "armor_class": 0
+    },
+    {
+      "id": "59e8936686f77467ce798647",
+      "short_en": "Balaclava_test",
+      "name_en": "Balaclava_test",
+      "name_ru": "Балаклава_тест",
+      "armor_class": 10
+    },
+    {
+      "id": "5ab8f39486f7745cd93a1cca",
+      "short_en": "CF",
+      "name_en": "Cold Fear infrared balaclava",
+      "name_ru": "Инфракрасная балаклава Cold Fear",
+      "armor_class": 0
+    },
+    {
+      "id": "5ab8f4ff86f77431c60d91ba",
+      "short_en": "Ghost",
+      "name_en": "Ghost balaclava",
+      "name_ru": "Балаклава Призрак",
+      "armor_class": 0
+    },
+    {
+      "id": "5ab8f85d86f7745cd93a1cf5",
+      "short_en": "Shemagh",
+      "name_en": "Shemagh (Green)",
+      "name_ru": "Арафатка (Зеленая)",
+      "armor_class": 0
+    },
+    {
+      "id": "5b4325355acfc40019478126",
+      "short_en": "Shemagh",
+      "name_en": "Shemagh (Tan)",
+      "name_ru": "Арафатка (Песочная)",
+      "armor_class": 0
+    },
+    {
+      "id": "5b4326435acfc433000ed01d",
+      "short_en": "Mask",
+      "name_en": "Neoprene mask",
+      "name_ru": "Неопреновая маска",
+      "armor_class": 0
+    },
+    {
+      "id": "5b432b2f5acfc4771e1c6622",
+      "short_en": "Shattered",
+      "name_en": "Shattered lightweight armored mask",
+      "name_ru": "Легкая армированная маска Shattered",
+      "armor_class": 1
+    },
+    {
+      "id": "5b432b6c5acfc4001a599bf0",
+      "short_en": "Deadly Skull",
+      "name_en": "Deadly Skull mask",
+      "name_ru": "Маска Deadly Skull",
+      "armor_class": 0
+    },
+    {
+      "id": "5b432c305acfc40019478128",
+      "short_en": "GP-5",
+      "name_en": "GP-5 gas mask",
+      "name_ru": "Противогаз ГП-5",
+      "armor_class": 0
+    },
+    {
+      "id": "5b432f3d5acfc4704b4a1dfb",
+      "short_en": "Momex",
+      "name_en": "Momex balaclava",
+      "name_ru": "Балаклава Momex",
+      "armor_class": 0
+    },
+    {
+      "id": "5bd06f5d86f77427101ad47c",
+      "short_en": "Mask",
+      "name_en": "Slender mask",
+      "name_ru": "Маска Слендера",
+      "armor_class": 0
+    },
+    {
+      "id": "5bd0716d86f774171822ef4b",
+      "short_en": "Mask",
+      "name_en": "Misha Mayorov mask",
+      "name_ru": "Маска Миши Майорова",
+      "armor_class": 0
+    },
+    {
+      "id": "5bd071d786f7747e707b93a3",
+      "short_en": "Mask",
+      "name_en": "Jason mask",
+      "name_ru": "Маска Джейсона",
+      "armor_class": 0
+    },
+    {
+      "id": "5bd073a586f7747e6f135799",
+      "short_en": "Mustache",
+      "name_en": "Fake mustache",
+      "name_ru": "Накладные усы",
+      "armor_class": 0
+    },
+    {
+      "id": "5c1a1e3f2e221602b66cc4c2",
+      "short_en": "Beard",
+      "name_en": "Fake white beard",
+      "name_ru": "Накладная борода",
+      "armor_class": 0
+    },
+    {
+      "id": "5e54f76986f7740366043752",
+      "short_en": "Shroud",
+      "name_en": "Shroud half-mask",
+      "name_ru": "Полумаска Shroud",
+      "armor_class": 0
+    },
+    {
+      "id": "5e54f79686f7744022011103",
+      "short_en": "Plague mask",
+      "name_en": "Pestily plague mask",
+      "name_ru": "Маска Pestily",
+      "armor_class": 0
+    },
+    {
+      "id": "5e71f6be86f77429f2683c44",
+      "short_en": "Rivals",
+      "name_en": "Twitch Rivals 2020 mask",
+      "name_ru": "Маска Twitch Rivals 2020",
+      "armor_class": 0
+    },
+    {
+      "id": "5e71fad086f77422443d4604",
+      "short_en": "Rivals",
+      "name_en": "Twitch Rivals 2020 half-mask",
+      "name_ru": "Полумаска Twitch Rivals 2020",
+      "armor_class": 0
+    },
+    {
+      "id": "5fd8d28367cb5e077335170f",
+      "short_en": "Smoke",
+      "name_en": "Smoke balaclava",
+      "name_ru": "Балаклава Smoke",
+      "armor_class": 0
+    },
+    {
+      "id": "60363c0c92ec1c31037959f5",
+      "short_en": "GP-7",
+      "name_en": "GP-7 gas mask",
+      "name_ru": "Противогаз ГП-7",
+      "armor_class": 0
+    },
+    {
+      "id": "607f201b3c672b3b3a24a800",
+      "short_en": "TR2021",
+      "name_en": "Twitch Rivals 2021 balaclava",
+      "name_ru": "Балаклава Twitch Rivals 2021",
+      "armor_class": 0
+    },
+    {
+      "id": "60a7ad2a2198820d95707a2e",
+      "short_en": "\"UBEY\"",
+      "name_en": "Tagilla's welding mask \"UBEY\"",
+      "name_ru": "Сварочная маска Тагиллы \"УБЕЙ\"",
+      "armor_class": 5
+    },
+    {
+      "id": "60a7ad3a0c5cb24b0134664a",
+      "short_en": "\"Gorilla\"",
+      "name_en": "Tagilla's welding mask \"Gorilla\"",
+      "name_ru": "Сварочная маска Тагиллы \"Горилла\"",
+      "armor_class": 5
+    },
+    {
+      "id": "6176a40f0b8c0312ac75a3d3",
+      "short_en": "Ghoul",
+      "name_en": "Ghoul mask",
+      "name_ru": "Маска \"Упырь\"",
+      "armor_class": 0
+    },
+    {
+      "id": "6176a48d732a664031271438",
+      "short_en": "Faceless",
+      "name_en": "Faceless mask",
+      "name_ru": "Маска Безликого",
+      "armor_class": 0
+    },
+    {
+      "id": "62963c18dbc8ab5f0d382d0b",
+      "short_en": "Death Knight",
+      "name_en": "Death Knight mask",
+      "name_ru": "Маска Death Knight",
+      "armor_class": 1
+    },
+    {
+      "id": "62a09dd4621468534a797ac7",
+      "short_en": "Baddie",
+      "name_en": "Baddie's red beard",
+      "name_ru": "Рыжая накладная борода Baddie",
+      "armor_class": 0
+    },
+    {
+      "id": "62a09e08de7ac81993580532",
+      "short_en": "Glorious",
+      "name_en": "Glorious E lightweight armored mask",
+      "name_ru": "Легкая армированная маска Glorious E",
+      "armor_class": 1
+    },
+    {
+      "id": "62a5c2c98ec41a51b34739c0",
+      "short_en": "Ghoul",
+      "name_en": "Ghoul mask",
+      "name_ru": "Маска \"Упырь\"",
+      "armor_class": 0
+    },
+    {
+      "id": "62a5c333ec21e50cad3b5dc6",
+      "short_en": "Skull",
+      "name_en": "Spooky skull mask",
+      "name_ru": "Маска \"Череп\"",
+      "armor_class": 0
+    },
+    {
+      "id": "62a5c41e8ec41a51b34739c3",
+      "short_en": "Mask",
+      "name_en": "Slender mask",
+      "name_ru": "Маска Слендера",
+      "armor_class": 0
+    },
+    {
+      "id": "62a61bbf8ec41a51b34758d2",
+      "short_en": "Pipe",
+      "name_en": "Big Pipe's smoking pipe",
+      "name_ru": "Трубка Big Pipe",
+      "armor_class": 0
+    },
+    {
+      "id": "635267ab3c89e2112001f826",
+      "short_en": "Skull",
+      "name_en": "Spooky skull mask",
+      "name_ru": "Маска \"Череп\"",
+      "armor_class": 0
+    },
+    {
+      "id": "63626d904aa74b8fe30ab426",
+      "short_en": "Zryachiy",
+      "name_en": "Zryachiy's balaclava",
+      "name_ru": "Балаклава Зрячего",
+      "armor_class": 0
+    },
+    {
+      "id": "6530e8587cbfc1e309011e37",
+      "short_en": "Vengeful",
+      "name_en": "Vengeful Zryachiy's balaclava",
+      "name_ru": "Балаклава мстящего Зрячего",
+      "armor_class": 0
+    },
+    {
+      "id": "657089638db3adca1009f4ca",
+      "short_en": "CQCM",
+      "name_en": "Atomic Defense CQCM up armored ballistic mask (Black)",
+      "name_ru": "Усиленная баллистическая маска Atomic Defense \"CQCM\" (Черная)",
+      "armor_class": 4
+    },
+    {
+      "id": "6570aead4d84f81fd002a033",
+      "short_en": "Death Shadow",
+      "name_en": "Death Shadow lightweight armored mask",
+      "name_ru": "Легкая армированная маска \"Тень Смерти\"",
+      "armor_class": 2
+    },
+    {
+      "id": "6571bde39837cc51b800c212",
+      "short_en": "Ghost",
+      "name_en": "Ghost half-mask",
+      "name_ru": "Полумаска Призрак",
+      "armor_class": 0
+    },
+    {
+      "id": "675ac888803644528007b3f6",
+      "short_en": "Balaclava",
+      "name_en": "Balaclava (White)",
+      "name_ru": "Балаклава (Белая)",
+      "armor_class": 0
+    },
+    {
+      "id": "676029a6bdead929d40bc368",
+      "short_en": "Rooster",
+      "name_en": "Rooster mask",
+      "name_ru": "Маска петушка",
+      "armor_class": 0
+    },
+    {
+      "id": "676029ca2749de558a0b7e67",
+      "short_en": "Cipollino",
+      "name_en": "Cipollino mask",
+      "name_ru": "Маска Чиполино",
+      "armor_class": 0
+    },
+    {
+      "id": "676029e22749de558a0b7e69",
+      "short_en": "Aybolit",
+      "name_en": "Aybolit mask",
+      "name_ru": "Маска Айболита",
+      "armor_class": 0
+    },
+    {
+      "id": "676029f997f19b78f00a0197",
+      "short_en": "Fox",
+      "name_en": "Fox mask",
+      "name_ru": "Лисья маска",
+      "armor_class": 0
+    },
+    {
+      "id": "67602a0f97f19b78f00a0199",
+      "short_en": "Grinch",
+      "name_en": "Grinch mask",
+      "name_ru": "Маска Гринча",
+      "armor_class": 0
+    },
+    {
+      "id": "67602a23c8e72a73250de737",
+      "short_en": "Hare",
+      "name_en": "Hare mask",
+      "name_ru": "Заячья маска",
+      "armor_class": 0
+    },
+    {
+      "id": "67602a39c8e72a73250de739",
+      "short_en": "Astronomer",
+      "name_en": "Astronomer mask",
+      "name_ru": "Маска астронома",
+      "armor_class": 0
+    },
+    {
+      "id": "678f84bb9e85556ca60f0362",
+      "short_en": "\"ZABEY\"",
+      "name_en": "Tagilla's welding mask \"ZABEY\"",
+      "name_ru": "Сварочная маска Тагиллы \"ЗАБЕЙ\"",
+      "armor_class": 6
+    },
+    {
+      "id": "67a4b71ad3228756b6088ee2",
+      "short_en": "Smile",
+      "name_en": "Atomic Defense CQCM ballistic mask (Smile)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Smile)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c5b6dfdf568c9009af66",
+      "short_en": "Stop Me",
+      "name_en": "Atomic Defense CQCM ballistic mask (Stop Me)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Stop Me)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c5df782ce4655104db14",
+      "short_en": "Scars",
+      "name_en": "Atomic Defense CQCM ballistic mask (Scars)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Шрамы)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c5f37f52620c5b05b4d6",
+      "short_en": "Target",
+      "name_en": "Atomic Defense CQCM ballistic mask (Target)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Мишень)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c6068fcd9fb73f0752cf",
+      "short_en": "Skull",
+      "name_en": "Atomic Defense CQCM ballistic mask (Skull)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Череп)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c61c7f52620c5b05b4d8",
+      "short_en": "Demon",
+      "name_en": "Atomic Defense CQCM ballistic mask (Demon)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Демон)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5c657782ce4655104db16",
+      "short_en": "Muertos",
+      "name_en": "Atomic Defense CQCM ballistic mask (El Día de Muertos)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (El Día de Muertos)",
+      "armor_class": 3
+    },
+    {
+      "id": "67a5f917dfdf568c9009af6b",
+      "short_en": "Half-mask",
+      "name_en": "Lower half-mask (MultiCam)",
+      "name_ru": "Нижняя полумаска (MultiCam)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f94e802d287c670bb966",
+      "short_en": "Zombie",
+      "name_en": "Lower half-mask (Zombie)",
+      "name_ru": "Нижняя полумаска \"Зомби\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f968fafb8efd440694b6",
+      "short_en": "Moss",
+      "name_en": "Lower half-mask (Moss)",
+      "name_ru": "Нижняя полумаска (Мох)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f989f7041a25760dda36",
+      "short_en": "Muertos",
+      "name_en": "Lower half-mask (El Día de Muertos)",
+      "name_ru": "Нижняя полумаска \"El Día de Muertos\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f9a193f7b62b6b0f6576",
+      "short_en": "Wraith",
+      "name_en": "Lower half-mask (Wraith)",
+      "name_ru": "Нижняя полумаска \"Призрак\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f9c8fafb8efd440694b8",
+      "short_en": "Half-mask",
+      "name_en": "Lower half-mask (Balaclavas Green)",
+      "name_ru": "Нижняя полумаска \"Балаклавы\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5f9e7f7041a25760dda38",
+      "short_en": "Half-mask",
+      "name_en": "Lower half-mask (Balaclavas Red)",
+      "name_ru": "Нижняя полумаска \"Балаклавы\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a5fa01fafb8efd440694ba",
+      "short_en": "Half-mask",
+      "name_en": "Lower half-mask (Balaclavas White)",
+      "name_ru": "Нижняя полумаска \"Балаклавы\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cc9cf05be177170bcd76",
+      "short_en": "Green",
+      "name_en": "Balaclava (Green)",
+      "name_ru": "Балаклава (Зелёная)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ccfff05be177170bcd78",
+      "short_en": "Scars",
+      "name_en": "Balaclava (Scars)",
+      "name_ru": "Балаклава \"Шрамы\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cd18f05be177170bcd7a",
+      "short_en": "Scratches",
+      "name_en": "Balaclava (Scratches)",
+      "name_ru": "Балаклава \"Царапины\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cd28cade15e0f00123b6",
+      "short_en": "BTD",
+      "name_en": "Balaclava (Born to Die)",
+      "name_ru": "Балаклава \"Born to Die\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cd381fb22063280728a6",
+      "short_en": "Not Nice",
+      "name_en": "Balaclava (Not Nice)",
+      "name_ru": "Балаклава \"Не сегодня\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cd55c2a2d940930aec86",
+      "short_en": "Yellow",
+      "name_en": "Balaclava (Yellow)",
+      "name_ru": "Балаклава (Жёлтая)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9cd6ecade15e0f00123b8",
+      "short_en": "Luxury",
+      "name_en": "Balaclava (Luxury)",
+      "name_ru": "Балаклава \"Роскошь\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dc769de6826a650ee066",
+      "short_en": "CF",
+      "name_en": "Cold Fear infrared balaclava (Green)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Зелёная)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dc997faa4210bb0807c6",
+      "short_en": "SBEU",
+      "name_en": "Cold Fear infrared balaclava (SBEU)",
+      "name_ru": "Инфракрасная балаклава Cold Fear \"СБЭУ\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dca99de6826a650ee068",
+      "short_en": "Oak",
+      "name_en": "Cold Fear infrared balaclava (Oak)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Камыш)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dcbac185de5a4d0c2a06",
+      "short_en": "Surpat",
+      "name_en": "Cold Fear infrared balaclava (Surpat)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Surpat)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dccf9de6826a650ee06a",
+      "short_en": "DPM D",
+      "name_en": "Cold Fear infrared balaclava (DPM Desert)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (DPM Desert)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dce47faa4210bb0807c8",
+      "short_en": "MCTP",
+      "name_en": "Cold Fear infrared balaclava (MultiCam Tropic)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (MultiCam Tropic)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9dd619de6826a650ee06c",
+      "short_en": "Tiger",
+      "name_en": "Cold Fear infrared balaclava (Tiger Stripe)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Tiger Stripe)",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9e9d04fb4a4a8a00d2826",
+      "short_en": "Red Nose",
+      "name_en": "Balaclava (Red Nose)",
+      "name_ru": "Балаклава \"Красный нос\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9e9e0c185de5a4d0c2a13",
+      "short_en": "Demon",
+      "name_en": "Balaclava (Demon)",
+      "name_ru": "Балаклава \"Демон\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9e9f09de6826a650ee074",
+      "short_en": "Skull",
+      "name_en": "Balaclava (Skull)",
+      "name_ru": "Балаклава \"Череп\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ea004fb4a4a8a00d2828",
+      "short_en": "Fear",
+      "name_en": "Balaclava (Fear)",
+      "name_ru": "Балаклава \"Страх\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ea10c185de5a4d0c2a15",
+      "short_en": "Yellow Oni",
+      "name_en": "Balaclava (Yellow Oni)",
+      "name_ru": "Балаклава \"Желтый Oni\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ea39de7fb0f19e077da6",
+      "short_en": "Red Oni",
+      "name_en": "Balaclava (Red Oni)",
+      "name_ru": "Балаклава \"Красный Oni\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ea7e4fb4a4a8a00d282a",
+      "short_en": "White Oni",
+      "name_en": "Balaclava (White Oni)",
+      "name_ru": "Балаклава \"Белый Oni\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67a9ea98de7fb0f19e077da8",
+      "short_en": "Smile",
+      "name_en": "Balaclava (Smile)",
+      "name_ru": "Балаклава \"Улыбка\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf808bf7609058606a926",
+      "short_en": "M90 D",
+      "name_en": "Neoprene mask (M90 Desert)",
+      "name_ru": "Неопреновая маска (M90 Desert)",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf82d508ee9b6440e9c46",
+      "short_en": "Pitton",
+      "name_en": "Neoprene mask (Loui Peeton)",
+      "name_ru": "Неопреновая маска \"Loui Peeton\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf84104dca1c82c071cf6",
+      "short_en": "Lucha",
+      "name_en": "Neoprene mask (Lucha Libre)",
+      "name_ru": "Неопреновая маска \"Lucha Libre\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf851bf7609058606a928",
+      "short_en": "Zombie",
+      "name_en": "Neoprene mask (Zombie)",
+      "name_ru": "Неопреновая маска \"Зомби\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf863de7fb0f19e077db9",
+      "short_en": "Nothing",
+      "name_en": "Neoprene mask (Say Nothing)",
+      "name_ru": "Неопреновая маска \"Ничего не говори\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67aaf879508ee9b6440e9c48",
+      "short_en": "ONI",
+      "name_en": "Neoprene mask (ONI)",
+      "name_ru": "Неопреновая маска \"ONI\"",
+      "armor_class": 0
+    },
+    {
+      "id": "67f90180f07898267b0a4ed7",
+      "short_en": "ACS",
+      "name_en": "Arena Cup Series balaclava",
+      "name_ru": "Балаклава Arena Cup Series",
+      "armor_class": 0
+    },
+    {
+      "id": "688b3bfa1ed594eccd0c45ee",
+      "short_en": "Ping",
+      "name_en": "Atomic Defense CQCM ballistic mask (Ping)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Ping)",
+      "armor_class": 3
+    },
+    {
+      "id": "68a9a04373d52d47830759c7",
+      "short_en": "Loui Peeton",
+      "name_en": "Atomic Defense CQCM ballistic mask (Loui Peeton)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Loui Peeton)",
+      "armor_class": 4
+    },
+    {
+      "id": "68a9a0b01696fb8c1e0ee9cc",
+      "short_en": "Toxic",
+      "name_en": "Atomic Defense CQCM ballistic mask (Toxic)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Токсик)",
+      "armor_class": 4
+    },
+    {
+      "id": "68a9a1223e1ee5a70504c126",
+      "short_en": "Crash Tested",
+      "name_en": "Atomic Defense CQCM ballistic mask (Crash Tested)",
+      "name_ru": "Баллистическая маска Atmoic Defence \"CQCM\" (Crash Tested)",
+      "armor_class": 4
+    },
+    {
+      "id": "68a9a15d73d52d47830759c9",
+      "short_en": "Demonic",
+      "name_en": "Atomic Defense CQCM ballistic mask (Demonic Face)",
+      "name_ru": "Баллистическая маска Atomic Defense \"CQCM\" (Demonic Face)",
+      "armor_class": 4
+    },
+    {
+      "id": "68a9acd9389d6cb1f90af562",
+      "short_en": "Unicorn",
+      "name_en": "Balaclava (Unicorn)",
+      "name_ru": "Балаклава \"Unicorn\"",
+      "armor_class": 0
+    },
+    {
+      "id": "68a9adc2bc09b91c4f07dbe6",
+      "short_en": "Zaebtsa",
+      "name_en": "Balaclava (Zaebtsa)",
+      "name_ru": "Балаклава \"Заебца\"",
+      "armor_class": 0
+    },
+    {
+      "id": "68a9b821cdf661cc5a0626c6",
+      "short_en": "Death Shadow",
+      "name_en": "Death Shadow lightweight armored mask (Gold)",
+      "name_ru": "Легкая армированная маска \"Тень Смерти\" (Золотая)",
+      "armor_class": 2
+    },
+    {
+      "id": "68a9b852cdf661cc5a0626c9",
+      "short_en": "Death Shadow",
+      "name_en": "Death Shadow lightweight armored mask (Gray)",
+      "name_ru": "Легкая армированная маска \"Тень Смерти\" (Серая)",
+      "armor_class": 2
+    },
+    {
+      "id": "68a9b873a4b28d56c80a1818",
+      "short_en": "Death Shadow",
+      "name_en": "Death Shadow lightweight armored mask (White)",
+      "name_ru": "Легкая армированная маска \"Тень Смерти\" (Белая)",
+      "armor_class": 2
+    },
+    {
+      "id": "68bedfa56b0736bebc012ad9",
+      "short_en": "Legend",
+      "name_en": "Wrestling Legend mustache",
+      "name_ru": "Накладные усы \"Легенда ринга\"",
+      "armor_class": 0
+    },
+    {
+      "id": "68bedfdd233f2c935b0eda06",
+      "short_en": "Hussar",
+      "name_en": "Hussar mustache",
+      "name_ru": "Накладные усы \"Гусар\"",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee0ee79c8186398098e6b",
+      "short_en": "Peak",
+      "name_en": "Work Peak training mask",
+      "name_ru": "Тренировочная маска Work Peak",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee0fac89ccaee060c81d4",
+      "short_en": "Peak",
+      "name_en": "Work Peak training mask (Gym Duty)",
+      "name_ru": "Тренировочная маска Work Peak (Gym Duty)",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee1066b0736bebc012adb",
+      "short_en": "Peak",
+      "name_en": "Work Peak training mask (Gray)",
+      "name_ru": "Тренировочная маска Work Peak (Серая)",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee20bede5c8489f08e1b1",
+      "short_en": "Sharky",
+      "name_en": "Work Peak training mask (Sharky)",
+      "name_ru": "Тренировочная маска Work Peak (Sharky)",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee21213febe37b20e7e11",
+      "short_en": "Peak",
+      "name_en": "Work Peak training mask (Yellow)",
+      "name_ru": "Тренировочная маска Work Peak (Желтая)",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee22e79c8186398098e6d",
+      "short_en": "Menpo",
+      "name_en": "DevTaс Samurai Menpo Mask",
+      "name_ru": "DevTaс Samurai MENPO MASK",
+      "armor_class": 2
+    },
+    {
+      "id": "68bee238a48c3c320808abc4",
+      "short_en": "Menpo",
+      "name_en": "DevTaс Samurai Menpo Mask (Gold)",
+      "name_ru": "DevTaс Samurai MENPO MASK (Золотая)",
+      "armor_class": 2
+    },
+    {
+      "id": "68bee23f6b0736bebc012add",
+      "short_en": "Menpo",
+      "name_en": "DevTaс Samurai Menpo Mask (Purple)",
+      "name_ru": "DevTaс Samurai MENPO MASK (Фиолетовая)",
+      "armor_class": 0
+    },
+    {
+      "id": "68bee246ede5c8489f08e1b3",
+      "short_en": "Menpo",
+      "name_en": "DevTaс Samurai Menpo Mask (White)",
+      "name_ru": "DevTaс Samurai MENPO MASK (Белая)",
+      "armor_class": 2
+    },
+    {
+      "id": "68beef31a3433485d30d5ae1",
+      "short_en": "Alien",
+      "name_en": "Cold Fear infrared balaclava (Alien)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Чужак)",
+      "armor_class": 0
+    },
+    {
+      "id": "68beef6ca3433485d30d5ae3",
+      "short_en": "Typhon",
+      "name_en": "Cold Fear infrared balaclava (Typhon)",
+      "name_ru": "Инфракрасная балаклава Cold Fear (Typhon)",
+      "armor_class": 0
+    }
+  ],
+  "headwear_non_armor": [
+    {
+      "id": "572b7d8524597762b472f9d1",
+      "short_en": "Cap",
+      "name_en": "Baseball cap",
+      "name_ru": "Кепка-бейсболка"
+    },
+    {
+      "id": "572b7fa124597762b472f9d2",
+      "short_en": "Beanie",
+      "name_en": "Beanie",
+      "name_ru": "Вязаная шапка"
+    },
+    {
+      "id": "59e7708286f7742cbd762753",
+      "short_en": "Ushanka",
+      "name_en": "Ushanka ear flap hat",
+      "name_ru": "Шапка-ушанка"
+    },
+    {
+      "id": "59e770f986f7742cbe3164ef",
+      "short_en": "Army",
+      "name_en": "Army cap",
+      "name_ru": "Кепка армейская"
+    },
+    {
+      "id": "5a16bb52fcdbcb001a3b00dc",
+      "short_en": "Skull Lock",
+      "name_en": "Wilcox Skull Lock head mount",
+      "name_ru": "Головная система крепления Willcox \"Skull Lock\""
+    },
+    {
+      "id": "5a43943586f77416ad2f06e2",
+      "short_en": "Hat",
+      "name_en": "Ded Moroz hat",
+      "name_ru": "Шапка Деда Мороза"
+    },
+    {
+      "id": "5a43957686f7742a2c2f11b0",
+      "short_en": "Hat",
+      "name_en": "Santa hat",
+      "name_ru": "Шапка Санта Клауса"
+    },
+    {
+      "id": "5aa2a7e8e5b5b00016327c16",
+      "short_en": "USEC",
+      "name_en": "USEC baseball cap (Coyote)",
+      "name_ru": "Кепка USEC (Coyote)"
+    },
+    {
+      "id": "5aa2b87de5b5b00016327c25",
+      "short_en": "BEAR",
+      "name_en": "BEAR baseball cap (Olive Drab)",
+      "name_ru": "Кепка BEAR (Олива)"
+    },
+    {
+      "id": "5aa2b89be5b5b0001569311f",
+      "short_en": "EMERCOM",
+      "name_en": "EMERCOM cap",
+      "name_ru": "Кепка МЧС"
+    },
+    {
+      "id": "5aa2b8d7e5b5b00014028f4a",
+      "short_en": "Police",
+      "name_en": "Police cap",
+      "name_ru": "Кепка полицейская"
+    },
+    {
+      "id": "5aa2b9ede5b5b000137b758b",
+      "short_en": "Cowboy",
+      "name_en": "Kinda cowboy hat",
+      "name_ru": "Ковбойская шляпа"
+    },
+    {
+      "id": "5aa2ba19e5b5b00014028f4e",
+      "short_en": "Fleece",
+      "name_en": "Tactical fleece beanie (Tan)",
+      "name_ru": "Тактическая шапка из флиса (Песочная)"
+    },
+    {
+      "id": "5aa2ba46e5b5b000137b758d",
+      "short_en": "UXPRO",
+      "name_en": "UX PRO beanie",
+      "name_ru": "Шапка UX PRO"
+    },
+    {
+      "id": "5ab8f20c86f7745cdb629fb2",
+      "short_en": "Shmaska",
+      "name_en": "Ski hat with holes for eyes",
+      "name_ru": "Лыжная шапка с прорезями для глаз"
+    },
+    {
+      "id": "5b40e5e25acfc4001a599bea",
+      "short_en": "BEAR",
+      "name_en": "BEAR baseball cap (Black)",
+      "name_ru": "Кепка BEAR (Черная)"
+    },
+    {
+      "id": "5b40e61f5acfc4001a599bec",
+      "short_en": "USEC",
+      "name_en": "USEC baseball cap (Black)",
+      "name_ru": "Кепка USEC (Черная)"
+    },
+    {
+      "id": "5b43271c5acfc432ff4dce65",
+      "short_en": "Bandana",
+      "name_en": "Bandana",
+      "name_ru": "Бандана"
+    },
+    {
+      "id": "5b4327aa5acfc400175496e0",
+      "short_en": "Boonie",
+      "name_en": "MIL-TEC boonie hat",
+      "name_ru": "Панама MIL-TEC"
+    },
+    {
+      "id": "5b4329075acfc400153b78ff",
+      "short_en": "Pompon",
+      "name_en": "Pompon hat",
+      "name_ru": "Шапка с помпоном"
+    },
+    {
+      "id": "5bd073c986f7747f627e796c",
+      "short_en": "Kotton",
+      "name_en": "Kotton beanie",
+      "name_ru": "Шапка Kotton"
+    },
+    {
+      "id": "5c066ef40db834001966a595",
+      "short_en": "NVG strap",
+      "name_en": "Armasight NVG head strap",
+      "name_ru": "Головная система крепления Armasight \"NVG\""
+    },
+    {
+      "id": "5d96141523f0ea1b7f2aacab",
+      "short_en": "Door Kicker",
+      "name_en": "Door Kicker boonie hat",
+      "name_ru": "Панама Door Kicker"
+    },
+    {
+      "id": "5f60e6403b85f6263c14558c",
+      "short_en": "Beret",
+      "name_en": "Beret (Black)",
+      "name_ru": "Берет (Черный)"
+    },
+    {
+      "id": "5f60e7788adaa7100c3adb49",
+      "short_en": "Beret",
+      "name_en": "Beret (Blue)",
+      "name_ru": "Берет (Голубой)"
+    },
+    {
+      "id": "5f60e784f2bcbb675b00dac7",
+      "short_en": "Beret",
+      "name_en": "Beret (Olive Drab)",
+      "name_ru": "Берет (Зеленый)"
+    },
+    {
+      "id": "5f99418230835532b445e954",
+      "short_en": "Rivals",
+      "name_en": "Rivals 2020 cap",
+      "name_ru": "Кепка Rivals 2020"
+    },
+    {
+      "id": "5f994730c91ed922dd355de3",
+      "short_en": "Rivals",
+      "name_en": "Rivals 2020 beanie",
+      "name_ru": "Шапка Rivals 2020"
+    },
+    {
+      "id": "603618feffd42c541047f771",
+      "short_en": "Cap",
+      "name_en": "Army cap (Black)",
+      "name_ru": "Кепка армейская (Черная)"
+    },
+    {
+      "id": "603619720ca681766b6a0fc4",
+      "short_en": "Cap",
+      "name_en": "Army cap (Coyote Tan)",
+      "name_ru": "Кепка армейская (Coyote Tan)"
+    },
+    {
+      "id": "60361a7497633951dc245eb4",
+      "short_en": "Cap",
+      "name_en": "Army cap (Flora)",
+      "name_ru": "Кепка армейская (Флора)"
+    },
+    {
+      "id": "60361b0b5a45383c122086a1",
+      "short_en": "Cap",
+      "name_en": "Army cap (Desert)",
+      "name_ru": "Кепка армейская (Песочная)"
+    },
+    {
+      "id": "60361b5a9a15b10d96792291",
+      "short_en": "Cap",
+      "name_en": "Army cap (UCP)",
+      "name_ru": "Кепка армейская (UCP)"
+    },
+    {
+      "id": "6040de02647ad86262233012",
+      "short_en": "Cap",
+      "name_en": "Army cap (CADPAT)",
+      "name_ru": "Кепка армейская (CADPAT)"
+    },
+    {
+      "id": "60a7acf20c5cb24b01346648",
+      "short_en": "Cap",
+      "name_en": "BOSS cap",
+      "name_ru": "Кепка BOSS"
+    },
+    {
+      "id": "60b52e5bc7d8103275739d67",
+      "short_en": "Chimera",
+      "name_en": "Stich Profi Chimera boonie hat",
+      "name_ru": "Панама Stich Profi \"Химера\""
+    },
+    {
+      "id": "618aef6d0a5a59657e5f55ee",
+      "short_en": "LLCS",
+      "name_en": "Jack Pyke Hunting LLCS boonie hat",
+      "name_ru": "Панама Jack Pyke \"Hunting LLCS\""
+    },
+    {
+      "id": "61c18db6dfd64163ea78fbb4",
+      "short_en": "Cap",
+      "name_en": "Leather cap",
+      "name_ru": "Кожаная кепка четкого пацана"
+    },
+    {
+      "id": "628e4dd1f477aa12234918aa",
+      "short_en": "Bandana",
+      "name_en": "Big Pipe's bandana",
+      "name_ru": "Бандана Big Pipe"
+    },
+    {
+      "id": "636270263f2495c26f00b007",
+      "short_en": "Zryachiy",
+      "name_en": "Zryachiy's balaclava (folded)",
+      "name_ru": "Балаклава Зрячего (завернутая)"
+    },
+    {
+      "id": "6531119b9afebff7ff0a1769",
+      "short_en": "Vengeful",
+      "name_en": "Vengeful Zryachiy's balaclava (folded)",
+      "name_ru": "Балаклава мстящего Зрячего (завернутая)"
+    },
+    {
+      "id": "65749cb8e0423b9ebe0c79c9",
+      "short_en": "Gus",
+      "name_en": "Gus baseball cap",
+      "name_ru": "Кепка Гуся"
+    },
+    {
+      "id": "65749ccf33fdc9c0cf06d3ca",
+      "short_en": "Basmach",
+      "name_en": "Basmach leather cap",
+      "name_ru": "Кепка Басмача"
+    },
+    {
+      "id": "675aadf3003bb2e826030996",
+      "short_en": "Elf",
+      "name_en": "Elf hat",
+      "name_ru": "Шапка эльфа"
+    },
+    {
+      "id": "675aae1c26dc64e17800fee6",
+      "short_en": "Horns",
+      "name_en": "Hat with horns",
+      "name_ru": "Кепка с рогами"
+    },
+    {
+      "id": "68daab6d1e0a6a3f2f0db279",
+      "short_en": "ARENA",
+      "name_en": "EFT: ARENA baseball cap",
+      "name_ru": "Кепка с патчем EFT: ARENA"
+    },
+    {
+      "id": "68deaddfd149b3493e049c13",
+      "short_en": "ARENA",
+      "name_en": "EFT: ARENA baseball cap",
+      "name_ru": "Кепка с патчем EFT: ARENA [Не используется]"
+    }
+  ],
+  "ammo": {
+    "Caliber556x45NATO": [
+      {
+        "id": "601949593ae8f707c4608daa",
+        "short_en": "SSA AP",
+        "name_en": "5.56x45mm SSA AP",
+        "name_ru": "5.56x45мм SSA AP",
+        "pen": 57,
+        "dmg": 38,
+        "tracer": false
+      },
+      {
+        "id": "59e690b686f7746c9f75e848",
+        "short_en": "M995",
+        "name_en": "5.56x45mm M995",
+        "name_ru": "5.56x45мм M995",
+        "pen": 53,
+        "dmg": 42,
+        "tracer": false
+      },
+      {
+        "id": "54527ac44bdc2d36668b4567",
+        "short_en": "M855A1",
+        "name_en": "5.56x45mm M855A1",
+        "name_ru": "5.56x45мм M855A1",
+        "pen": 44,
+        "dmg": 49,
+        "tracer": false
+      },
+      {
+        "id": "59e6906286f7746c9f75e847",
+        "short_en": "M856A1",
+        "name_en": "5.56x45mm M856A1",
+        "name_ru": "5.56x45мм M856A1",
+        "pen": 38,
+        "dmg": 52,
+        "tracer": true
+      },
+      {
+        "id": "60194943740c5d77f6705eea",
+        "short_en": "SOST",
+        "name_en": "5.56x45mm MK 318 Mod 0 (SOST)",
+        "name_ru": "5.56x45мм MK 318 Mod 0 (SOST)",
+        "pen": 33,
+        "dmg": 53,
+        "tracer": false
+      },
+      {
+        "id": "54527a984bdc2d4e668b4567",
+        "short_en": "M855",
+        "name_en": "5.56x45mm M855",
+        "name_ru": "5.56x45мм M855",
+        "pen": 31,
+        "dmg": 54,
+        "tracer": false
+      },
+      {
+        "id": "59e6920f86f77411d82aa167",
+        "short_en": "FMJ",
+        "name_en": "5.56x45mm FMJ",
+        "name_ru": "5.56x45мм FMJ",
+        "pen": 23,
+        "dmg": 57,
+        "tracer": false
+      },
+      {
+        "id": "59e68f6f86f7746c9f75e846",
+        "short_en": "M856",
+        "name_en": "5.56x45mm M856",
+        "name_ru": "5.56x45мм M856",
+        "pen": 18,
+        "dmg": 60,
+        "tracer": true
+      },
+      {
+        "id": "59e6918f86f7746c9f75e849",
+        "short_en": "RRLP",
+        "name_en": "5.56x45mm MK 255 Mod 0 (RRLP)",
+        "name_ru": "5.56x45мм MK 255 Mod 0 (RRLP)",
+        "pen": 11,
+        "dmg": 72,
+        "tracer": false
+      },
+      {
+        "id": "59e6927d86f77411da468256",
+        "short_en": "HP",
+        "name_en": "5.56x45mm HP",
+        "name_ru": "5.56x45мм HP",
+        "pen": 7,
+        "dmg": 79,
+        "tracer": false
+      },
+      {
+        "id": "5c0d5ae286f7741e46554302",
+        "short_en": "Warmage",
+        "name_en": "5.56x45mm Warmageddon",
+        "name_ru": "5.56x45мм Warmageddon",
+        "pen": 3,
+        "dmg": 88,
+        "tracer": false
+      },
+      {
+        "id": "6241c316234b593b5676b637",
+        "short_en": "6mm BB",
+        "name_en": "Airsoft 6mm BB",
+        "name_ru": "Пластиковые шары 6мм",
+        "pen": 1,
+        "dmg": 1,
+        "tracer": false
+      }
+    ],
+    "Caliber12g": [
+      {
+        "id": "5d6e68a8a4b9360b6c0d54e2",
+        "short_en": "AP-20",
+        "name_en": "12/70 AP-20 armor-piercing slug",
+        "name_ru": "12/70 бронебойная пуля AP-20",
+        "pen": 37,
+        "dmg": 164,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6911a4b9361bd5780d52",
+        "short_en": "Flechette",
+        "name_en": "12/70 flechette",
+        "name_ru": "12/70 флешетта",
+        "pen": 31,
+        "dmg": 25,
+        "tracer": false
+      },
+      {
+        "id": "5d6e68c4a4b9361b93413f79",
+        "short_en": ".50 BMG",
+        "name_en": "12/70 makeshift .50 BMG slug",
+        "name_ru": "12/70 пуля кустарная .50 BMG",
+        "pen": 26,
+        "dmg": 197,
+        "tracer": false
+      },
+      {
+        "id": "64b8ee384b75259c590fa89b",
+        "short_en": "Piranha",
+        "name_en": "12/70 Piranha",
+        "name_ru": "12/70 Пиранья",
+        "pen": 24,
+        "dmg": 25,
+        "tracer": false
+      },
+      {
+        "id": "5d6e68e6a4b9361c140bcfe0",
+        "short_en": "FTX",
+        "name_en": "12/70 FTX Custom Lite slug",
+        "name_ru": "12/70 пуля FTX Custom Lite",
+        "pen": 20,
+        "dmg": 183,
+        "tracer": false
+      },
+      {
+        "id": "5d6e689ca4b9361bc8618956",
+        "short_en": "Poleva-6u",
+        "name_en": "12/70 Poleva-6u slug",
+        "name_ru": "12/70 пуля \"Полева-6у\"",
+        "pen": 20,
+        "dmg": 150,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6891a4b9361bd473feea",
+        "short_en": "Poleva-3",
+        "name_en": "12/70 Poleva-3 slug",
+        "name_ru": "12/70 пуля \"Полева-3\"",
+        "pen": 17,
+        "dmg": 140,
+        "tracer": false
+      },
+      {
+        "id": "5d6e68dea4b9361bcc29e659",
+        "short_en": "DualSabot",
+        "name_en": "12/70 Dual Sabot slug",
+        "name_ru": "12/70 патрон с двойной пулей Dual Sabot",
+        "pen": 17,
+        "dmg": 85,
+        "tracer": false
+      },
+      {
+        "id": "58820d1224597753c90aeb13",
+        "short_en": "Slug",
+        "name_en": "12/70 lead slug",
+        "name_ru": "12/70 свинцовая калиберная пуля",
+        "pen": 15,
+        "dmg": 167,
+        "tracer": false
+      },
+      {
+        "id": "5d6e68b3a4b9361bca7e50b5",
+        "short_en": "CSP",
+        "name_en": "12/70 Copper Sabot Premier HP slug",
+        "name_ru": "12/70 экспансивная пуля Copper Sabot Premier",
+        "pen": 14,
+        "dmg": 206,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6869a4b9361c140bcfde",
+        "short_en": "Grizzly 40",
+        "name_en": "12/70 Grizzly 40 slug",
+        "name_ru": "12/70 пуля \"Гризли 40\"",
+        "pen": 12,
+        "dmg": 190,
+        "tracer": false
+      },
+      {
+        "id": "5d6e68d1a4b93622fe60e845",
+        "short_en": "SFormance",
+        "name_en": "12/70 SuperFormance HP slug",
+        "name_ru": "12/70 экспансивная пуля SuperFormance",
+        "pen": 5,
+        "dmg": 220,
+        "tracer": false
+      },
+      {
+        "id": "560d5e524bdc2d25448b4571",
+        "short_en": "7mm",
+        "name_en": "12/70 7mm buckshot",
+        "name_ru": "12/70 7мм картечь",
+        "pen": 3,
+        "dmg": 39,
+        "tracer": false
+      },
+      {
+        "id": "5d6e67fba4b9361bc73bc779",
+        "short_en": "Express",
+        "name_en": "12/70 6.5mm Express buckshot",
+        "name_ru": "12/70 6.5мм картечь \"Экспресс\"",
+        "pen": 3,
+        "dmg": 35,
+        "tracer": false
+      },
+      {
+        "id": "5c0d591486f7744c505b416f",
+        "short_en": "RIP",
+        "name_en": "12/70 RIP",
+        "name_ru": "12/70 RIP",
+        "pen": 2,
+        "dmg": 265,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6806a4b936088465b17e",
+        "short_en": "Magnum",
+        "name_en": "12/70 8.5mm Magnum buckshot",
+        "name_ru": "12/70 8.5мм картечь \"Магнум\"",
+        "pen": 2,
+        "dmg": 50,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6772a4b936088465b17c",
+        "short_en": "5.25mm",
+        "name_en": "12/70 5.25mm buckshot",
+        "name_ru": "12/70 5.25мм картечь",
+        "pen": 1,
+        "dmg": 37,
+        "tracer": false
+      }
+    ],
+    "Caliber762x54R": [
+      {
+        "id": "5e023d48186a883be655e551",
+        "short_en": "BS",
+        "name_en": "7.62x54mm R BS gs",
+        "name_ru": "7.62x54мм R БС гс",
+        "pen": 70,
+        "dmg": 72,
+        "tracer": false
+      },
+      {
+        "id": "560d61e84bdc2da74d8b4571",
+        "short_en": "SNB",
+        "name_en": "7.62x54mm R SNB gzh",
+        "name_ru": "7.62x54мм R СНБ гж",
+        "pen": 62,
+        "dmg": 75,
+        "tracer": false
+      },
+      {
+        "id": "5e023d34e8a400319a28ed44",
+        "short_en": "BT",
+        "name_en": "7.62x54mm R BT gzh",
+        "name_ru": "7.62x54мм R БТ гж",
+        "pen": 55,
+        "dmg": 78,
+        "tracer": true
+      },
+      {
+        "id": "59e77a2386f7742ee578960a",
+        "short_en": "PS",
+        "name_en": "7.62x54mm R PS gzh",
+        "name_ru": "7.62x54мм R ПС гж",
+        "pen": 45,
+        "dmg": 84,
+        "tracer": false
+      },
+      {
+        "id": "5887431f2459777e1612938f",
+        "short_en": "LPS",
+        "name_en": "7.62x54mm R LPS gzh",
+        "name_ru": "7.62x54мм R ЛПС гж",
+        "pen": 42,
+        "dmg": 81,
+        "tracer": false
+      },
+      {
+        "id": "5e023cf8186a883be655e54f",
+        "short_en": "T-46M",
+        "name_en": "7.62x54mm R T-46M gzh",
+        "name_ru": "7.62x54мм R Т-46М гж",
+        "pen": 41,
+        "dmg": 82,
+        "tracer": true
+      },
+      {
+        "id": "64b8f7968532cf95ee0a0dbf",
+        "short_en": "FMJ",
+        "name_en": "7.62x54mm R FMJ",
+        "name_ru": "7.62x54мм R FMJ",
+        "pen": 36,
+        "dmg": 84,
+        "tracer": false
+      },
+      {
+        "id": "64b8f7b5389d7ffd620ccba2",
+        "short_en": "SP BT",
+        "name_en": "7.62x54mm R SP BT",
+        "name_ru": "7.62x54мм R SP BT",
+        "pen": 31,
+        "dmg": 92,
+        "tracer": false
+      },
+      {
+        "id": "64b8f7c241772715af0f9c3d",
+        "short_en": "HP BT",
+        "name_en": "7.62x54mm R HP BT",
+        "name_ru": "7.62x54мм R HP BT",
+        "pen": 26,
+        "dmg": 102,
+        "tracer": false
+      }
+    ],
+    "Caliber762x39": [
+      {
+        "id": "601aa3d2b2bcb34913271e6d",
+        "short_en": "MAI AP",
+        "name_en": "7.62x39mm MAI AP",
+        "name_ru": "7.62x39мм MAI AP",
+        "pen": 58,
+        "dmg": 53,
+        "tracer": false
+      },
+      {
+        "id": "59e0d99486f7744a32234762",
+        "short_en": "BP",
+        "name_en": "7.62x39mm BP gzh",
+        "name_ru": "7.62x39мм БП гж",
+        "pen": 47,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "64b7af434b75259c590fa893",
+        "short_en": "PP",
+        "name_en": "7.62x39mm PP gzh",
+        "name_ru": "7.62x39мм ПП гж",
+        "pen": 41,
+        "dmg": 59,
+        "tracer": false
+      },
+      {
+        "id": "5656d7c34bdc2d9d198b4587",
+        "short_en": "PS",
+        "name_en": "7.62x39mm PS gzh",
+        "name_ru": "7.62x39мм ПС гж",
+        "pen": 35,
+        "dmg": 61,
+        "tracer": false
+      },
+      {
+        "id": "59e4cf5286f7741778269d8a",
+        "short_en": "T-45M1",
+        "name_en": "7.62x39mm T-45M1 gzh",
+        "name_ru": "7.62x39мм Т-45М1 гж",
+        "pen": 30,
+        "dmg": 65,
+        "tracer": true
+      },
+      {
+        "id": "59e4d24686f7741776641ac7",
+        "short_en": "US",
+        "name_en": "7.62x39mm US gzh",
+        "name_ru": "7.62x39мм УС гж",
+        "pen": 29,
+        "dmg": 56,
+        "tracer": false
+      },
+      {
+        "id": "64b7af5a8532cf95ee0a0dbd",
+        "short_en": "FMJ",
+        "name_en": "7.62x39mm FMJ",
+        "name_ru": "7.62x39мм FMJ",
+        "pen": 26,
+        "dmg": 63,
+        "tracer": false
+      },
+      {
+        "id": "64b7af734b75259c590fa895",
+        "short_en": "SP",
+        "name_en": "7.62x39mm SP",
+        "name_ru": "7.62x39мм SP",
+        "pen": 20,
+        "dmg": 68,
+        "tracer": false
+      },
+      {
+        "id": "59e4d3d286f774176a36250a",
+        "short_en": "HP",
+        "name_en": "7.62x39mm HP",
+        "name_ru": "7.62x39мм HP",
+        "pen": 15,
+        "dmg": 80,
+        "tracer": false
+      }
+    ],
+    "Caliber40mmRU": [
+      {
+        "id": "5656eb674bdc2d35148b457c",
+        "short_en": "VOG-25",
+        "name_en": "40mm VOG-25 grenade",
+        "name_ru": "Выстрел 40мм ВОГ-25",
+        "pen": 0,
+        "dmg": 199,
+        "tracer": false
+      }
+    ],
+    "Caliber9x19PARA": [
+      {
+        "id": "5efb0da7a29a85116f6ea05f",
+        "short_en": "PBP",
+        "name_en": "9x19mm PBP gzh",
+        "name_ru": "9x19мм ПБП гж",
+        "pen": 39,
+        "dmg": 44,
+        "tracer": false
+      },
+      {
+        "id": "5c925fa22e221601da359b7b",
+        "short_en": "AP 6.3",
+        "name_en": "9x19mm AP 6.3",
+        "name_ru": "9x19мм AP 6.3",
+        "pen": 30,
+        "dmg": 52,
+        "tracer": false
+      },
+      {
+        "id": "56d59d3ad2720bdb418b4577",
+        "short_en": "Pst",
+        "name_en": "9x19mm Pst gzh",
+        "name_ru": "9x19мм Пст гж",
+        "pen": 20,
+        "dmg": 54,
+        "tracer": false
+      },
+      {
+        "id": "64b7bbb74b75259c590fa897",
+        "short_en": "M882",
+        "name_en": "9x19mm FMJ M882",
+        "name_ru": "9x19мм FMJ M882",
+        "pen": 18,
+        "dmg": 56,
+        "tracer": false
+      },
+      {
+        "id": "5c3df7d588a4501f290594e5",
+        "short_en": "GT",
+        "name_en": "9x19mm Green Tracer",
+        "name_ru": "9x19мм Green Tracer",
+        "pen": 14,
+        "dmg": 58,
+        "tracer": true
+      },
+      {
+        "id": "5a3c16fe86f77452b62de32a",
+        "short_en": "Luger CCI",
+        "name_en": "9x19mm Luger CCI",
+        "name_ru": "9x19мм Luger CCI",
+        "pen": 10,
+        "dmg": 70,
+        "tracer": false
+      },
+      {
+        "id": "58864a4f2459770fcc257101",
+        "short_en": "PSO",
+        "name_en": "9x19mm PSO gzh",
+        "name_ru": "9x19мм ПСО гж",
+        "pen": 10,
+        "dmg": 59,
+        "tracer": false
+      },
+      {
+        "id": "5efb0e16aeb21837e749c7ff",
+        "short_en": "QuakeMaker",
+        "name_en": "9x19mm QuakeMaker",
+        "name_ru": "9x19мм QuakeMaker",
+        "pen": 8,
+        "dmg": 85,
+        "tracer": false
+      },
+      {
+        "id": "5c0d56a986f774449d5de529",
+        "short_en": "RIP",
+        "name_en": "9x19mm RIP",
+        "name_ru": "9x19мм RIP",
+        "pen": 2,
+        "dmg": 102,
+        "tracer": false
+      }
+    ],
+    "Caliber545x39": [
+      {
+        "id": "5c0d5e4486f77478390952fe",
+        "short_en": "PPBS",
+        "name_en": "5.45x39mm PPBS gs Igolnik",
+        "name_ru": "5.45x39мм ППБС гс \"Игольник\"",
+        "pen": 62,
+        "dmg": 37,
+        "tracer": false
+      },
+      {
+        "id": "56dff026d2720bb8668b4567",
+        "short_en": "BS",
+        "name_en": "5.45x39mm BS gs",
+        "name_ru": "5.45x39мм БС гс",
+        "pen": 54,
+        "dmg": 45,
+        "tracer": false
+      },
+      {
+        "id": "56dfef82d2720bbd668b4567",
+        "short_en": "BP",
+        "name_en": "5.45x39mm BP gs",
+        "name_ru": "5.45x39мм БП гс",
+        "pen": 45,
+        "dmg": 48,
+        "tracer": false
+      },
+      {
+        "id": "61962b617c6c7b169525f168",
+        "short_en": "7N40",
+        "name_en": "5.45x39mm 7N40",
+        "name_ru": "5.45x39мм 7Н40",
+        "pen": 42,
+        "dmg": 55,
+        "tracer": false
+      },
+      {
+        "id": "56dff061d2720bb5668b4567",
+        "short_en": "BT",
+        "name_en": "5.45x39mm BT gs",
+        "name_ru": "5.45x39мм БТ гс",
+        "pen": 37,
+        "dmg": 54,
+        "tracer": true
+      },
+      {
+        "id": "56dff2ced2720bb4668b4567",
+        "short_en": "PP",
+        "name_en": "5.45x39mm PP gs",
+        "name_ru": "5.45x39мм ПП гс",
+        "pen": 34,
+        "dmg": 51,
+        "tracer": false
+      },
+      {
+        "id": "56dff3afd2720bba668b4567",
+        "short_en": "PS",
+        "name_en": "5.45x39mm PS gs",
+        "name_ru": "5.45x39мм ПС гс",
+        "pen": 28,
+        "dmg": 56,
+        "tracer": false
+      },
+      {
+        "id": "56dff0bed2720bb0668b4567",
+        "short_en": "FMJ",
+        "name_en": "5.45x39mm FMJ",
+        "name_ru": "5.45x39мм FMJ",
+        "pen": 24,
+        "dmg": 55,
+        "tracer": false
+      },
+      {
+        "id": "56dff4a2d2720bbd668b456a",
+        "short_en": "T",
+        "name_en": "5.45x39mm T gs",
+        "name_ru": "5.45x39мм Т гс",
+        "pen": 20,
+        "dmg": 59,
+        "tracer": true
+      },
+      {
+        "id": "56dff4ecd2720b5f5a8b4568",
+        "short_en": "US",
+        "name_en": "5.45x39mm US gs",
+        "name_ru": "5.45x39мм УС гс",
+        "pen": 17,
+        "dmg": 65,
+        "tracer": false
+      },
+      {
+        "id": "56dff421d2720b5f5a8b4567",
+        "short_en": "SP",
+        "name_en": "5.45x39mm SP",
+        "name_ru": "5.45x39мм SP",
+        "pen": 15,
+        "dmg": 67,
+        "tracer": false
+      },
+      {
+        "id": "56dff338d2720bbd668b4569",
+        "short_en": "PRS",
+        "name_en": "5.45x39mm PRS gs",
+        "name_ru": "5.45x39мм ПРС гс",
+        "pen": 13,
+        "dmg": 70,
+        "tracer": false
+      },
+      {
+        "id": "56dff216d2720bbd668b4568",
+        "short_en": "HP",
+        "name_en": "5.45x39mm HP",
+        "name_ru": "5.45x39мм HP",
+        "pen": 9,
+        "dmg": 76,
+        "tracer": false
+      }
+    ],
+    "Caliber762x25TT": [
+      {
+        "id": "573603562459776430731618",
+        "short_en": "Pst",
+        "name_en": "7.62x25mm TT Pst gzh",
+        "name_ru": "7.62x25мм ТТ Пст гж",
+        "pen": 25,
+        "dmg": 50,
+        "tracer": false
+      },
+      {
+        "id": "573603c924597764442bd9cb",
+        "short_en": "PT",
+        "name_en": "7.62x25mm TT PT gzh",
+        "name_ru": "7.62x25мм ТТ ПТ гж",
+        "pen": 18,
+        "dmg": 55,
+        "tracer": true
+      },
+      {
+        "id": "5736026a245977644601dc61",
+        "short_en": "P",
+        "name_en": "7.62x25mm TT P gl",
+        "name_ru": "7.62x25мм ТТ П гл",
+        "pen": 14,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "5735fdcd2459776445391d61",
+        "short_en": "AKBS",
+        "name_en": "7.62x25mm TT AKBS",
+        "name_ru": "7.62x25мм ТТ АКБС",
+        "pen": 12,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "5735ff5c245977640e39ba7e",
+        "short_en": "FMJ43",
+        "name_en": "7.62x25mm TT FMJ43",
+        "name_ru": "7.62x25мм ТТ FMJ43",
+        "pen": 11,
+        "dmg": 60,
+        "tracer": false
+      },
+      {
+        "id": "573601b42459776410737435",
+        "short_en": "LRN",
+        "name_en": "7.62x25mm TT LRN",
+        "name_ru": "7.62x25мм ТТ LRN",
+        "pen": 8,
+        "dmg": 64,
+        "tracer": false
+      },
+      {
+        "id": "573602322459776445391df1",
+        "short_en": "LRNPC",
+        "name_en": "7.62x25mm TT LRNPC",
+        "name_ru": "7.62x25мм ТТ LRNPC",
+        "pen": 7,
+        "dmg": 66,
+        "tracer": false
+      }
+    ],
+    "Caliber9x18PM": [
+      {
+        "id": "5996f6d686f77467977ba6cc",
+        "short_en": "MON-50 Shrapnel",
+        "name_en": "MON-50 Shrapnel",
+        "name_ru": "Осколок мины МОН-50",
+        "pen": 101,
+        "dmg": 440,
+        "tracer": true
+      },
+      {
+        "id": "573719df2459775a626ccbc2",
+        "short_en": "PBM",
+        "name_en": "9x18mm PM PBM gzh",
+        "name_ru": "9x18мм ПМ ПБМ гж",
+        "pen": 28,
+        "dmg": 40,
+        "tracer": false
+      },
+      {
+        "id": "57371aab2459775a77142f22",
+        "short_en": "PstM",
+        "name_en": "9x18mm PMM PstM gzh",
+        "name_ru": "9x18мм ПММ ПстМ гж",
+        "pen": 24,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "573718ba2459775a75491131",
+        "short_en": "BZhT",
+        "name_en": "9x18mm PM BZhT gzh",
+        "name_ru": "9x18мм ПМ БЖТ гж",
+        "pen": 18,
+        "dmg": 53,
+        "tracer": false
+      },
+      {
+        "id": "66ec2aa6daf127599c0c31f1",
+        "short_en": "O-832DU Shrapnel",
+        "name_en": "O-832DU Shrapnel",
+        "name_ru": "Осколок мины О-832ДУ",
+        "pen": 17,
+        "dmg": 65,
+        "tracer": true
+      },
+      {
+        "id": "5943d9c186f7745a13413ac9",
+        "short_en": "Shrapnel",
+        "name_en": "Shrapnel",
+        "name_ru": "Осколок гранаты",
+        "pen": 16,
+        "dmg": 20,
+        "tracer": true
+      },
+      {
+        "id": "63b35f281745dd52341e5da7",
+        "short_en": "F1 Shrapnel",
+        "name_en": "F1 Shrapnel",
+        "name_ru": "Осколок гранаты Ф1",
+        "pen": 15,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "67ade494d748873e5f0161df",
+        "short_en": "VOG-30 Shrapnel",
+        "name_en": "VOG-30 Shrapnel",
+        "name_ru": "Осколок выстрела ВОГ-30",
+        "pen": 15,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "573720e02459776143012541",
+        "short_en": "RG028",
+        "name_en": "9x18mm PM RG028 gzh",
+        "name_ru": "9x18мм ПМ РГ028 гж",
+        "pen": 13,
+        "dmg": 65,
+        "tracer": false
+      },
+      {
+        "id": "5737201124597760fc4431f1",
+        "short_en": "Pst",
+        "name_en": "9x18mm PM Pst gzh",
+        "name_ru": "9x18мм ПМ Пст гж",
+        "pen": 12,
+        "dmg": 50,
+        "tracer": false
+      },
+      {
+        "id": "5996f6fc86f7745e585b4de3",
+        "short_en": "M67 Shrapnel",
+        "name_en": "M67 Shrapnel",
+        "name_ru": "Осколок гранаты M67",
+        "pen": 12,
+        "dmg": 45,
+        "tracer": true
+      },
+      {
+        "id": "5996f6cb86f774678763a6ca",
+        "short_en": "RGD-5 Shrapnel",
+        "name_en": "RGD-5 Shrapnel",
+        "name_ru": "Осколок гранаты РГД-5",
+        "pen": 10,
+        "dmg": 55,
+        "tracer": true
+      },
+      {
+        "id": "57371e4124597760ff7b25f1",
+        "short_en": "PPT",
+        "name_en": "9x18mm PM PPT gzh",
+        "name_ru": "9x18мм ПМ ППТ гж",
+        "pen": 8,
+        "dmg": 59,
+        "tracer": true
+      },
+      {
+        "id": "57371b192459775a9f58a5e0",
+        "short_en": "PPe",
+        "name_en": "9x18mm PM PPe gzh",
+        "name_ru": "9x18мм ПМ ППэ гж",
+        "pen": 7,
+        "dmg": 61,
+        "tracer": false
+      },
+      {
+        "id": "57371eb62459776125652ac1",
+        "short_en": "PRS",
+        "name_en": "9x18mm PM PRS gs",
+        "name_ru": "9x18мм ПМ ПРС гс",
+        "pen": 6,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "57371f2b24597761224311f1",
+        "short_en": "PS PPO",
+        "name_en": "9x18mm PM PS gs PPO",
+        "name_ru": "9x18мм ПМ ПС гс ППО",
+        "pen": 6,
+        "dmg": 55,
+        "tracer": false
+      },
+      {
+        "id": "57371f8d24597761006c6a81",
+        "short_en": "PSO",
+        "name_en": "9x18mm PM PSO gzh",
+        "name_ru": "9x18мм ПМ ПСО гж",
+        "pen": 5,
+        "dmg": 54,
+        "tracer": false
+      },
+      {
+        "id": "573719762459775a626ccbc1",
+        "short_en": "P",
+        "name_en": "9x18mm PM P gzh",
+        "name_ru": "9x18мм ПМ П гж",
+        "pen": 5,
+        "dmg": 50,
+        "tracer": false
+      },
+      {
+        "id": "5737207f24597760ff7b25f2",
+        "short_en": "PSV",
+        "name_en": "9x18mm PM PSV",
+        "name_ru": "9x18мм ПМ ПСВ",
+        "pen": 3,
+        "dmg": 69,
+        "tracer": false
+      },
+      {
+        "id": "67654a6759116d347b0bfb86",
+        "short_en": "V40 shrapnel",
+        "name_en": "V40 shrapnel",
+        "name_ru": "Шрапнель V40",
+        "pen": 3,
+        "dmg": 25,
+        "tracer": true
+      },
+      {
+        "id": "57372140245977611f70ee91",
+        "short_en": "SP7",
+        "name_en": "9x18mm PM SP7 gzh",
+        "name_ru": "9x18мм ПМ СП7 гж",
+        "pen": 2,
+        "dmg": 77,
+        "tracer": false
+      },
+      {
+        "id": "5737218f245977612125ba51",
+        "short_en": "SP8",
+        "name_en": "9x18mm PM SP8 gzh",
+        "name_ru": "9x18мм ПМ СП8 гж",
+        "pen": 1,
+        "dmg": 67,
+        "tracer": false
+      }
+    ],
+    "Caliber9x39": [
+      {
+        "id": "5c0d688c86f77413ae3407b2",
+        "short_en": "BP",
+        "name_en": "9x39mm BP gs",
+        "name_ru": "9x39мм БП гс",
+        "pen": 54,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "57a0e5022459774d1673f889",
+        "short_en": "SP-6",
+        "name_en": "9x39mm SP-6 gs",
+        "name_ru": "9x39мм СП-6 гс",
+        "pen": 48,
+        "dmg": 60,
+        "tracer": false
+      },
+      {
+        "id": "61962d879bb3d20b0946d385",
+        "short_en": "PAB-9",
+        "name_en": "9x39mm PAB-9 gs",
+        "name_ru": "9x39мм ПАБ-9 гс",
+        "pen": 43,
+        "dmg": 62,
+        "tracer": false
+      },
+      {
+        "id": "5c0d668f86f7747ccb7f13b2",
+        "short_en": "SPP",
+        "name_en": "9x39mm SPP gs",
+        "name_ru": "9x39мм СПП гс",
+        "pen": 35,
+        "dmg": 68,
+        "tracer": false
+      },
+      {
+        "id": "57a0dfb82459774d3078b56c",
+        "short_en": "SP-5",
+        "name_en": "9x39mm SP-5 gs",
+        "name_ru": "9x39мм СП-5 гс",
+        "pen": 28,
+        "dmg": 71,
+        "tracer": false
+      },
+      {
+        "id": "6576f96220d53a5b8f3e395e",
+        "short_en": "FMJ",
+        "name_en": "9x39mm FMJ",
+        "name_ru": "9x39мм FMJ",
+        "pen": 17,
+        "dmg": 75,
+        "tracer": false
+      }
+    ],
+    "Caliber762x51": [
+      {
+        "id": "5efb0c1bd79ff02a1f5e68d9",
+        "short_en": "M993",
+        "name_en": "7.62x51mm M993",
+        "name_ru": "7.62x51мм M993",
+        "pen": 65,
+        "dmg": 70,
+        "tracer": false
+      },
+      {
+        "id": "6768c25aa7b238f14a08d3f6",
+        "short_en": "M80A1",
+        "name_en": "7.62x51mm M80A1",
+        "name_ru": "7.62x51мм M80A1",
+        "pen": 60,
+        "dmg": 73,
+        "tracer": false
+      },
+      {
+        "id": "5a6086ea4f39f99cd479502f",
+        "short_en": "M61",
+        "name_en": "7.62x51mm M61",
+        "name_ru": "7.62x51мм M61",
+        "pen": 55,
+        "dmg": 75,
+        "tracer": false
+      },
+      {
+        "id": "58dd3ad986f77403051cba8f",
+        "short_en": "M80",
+        "name_en": "7.62x51mm M80",
+        "name_ru": "7.62x51мм M80",
+        "pen": 43,
+        "dmg": 80,
+        "tracer": false
+      },
+      {
+        "id": "5a608bf24f39f98ffc77720e",
+        "short_en": "M62",
+        "name_en": "7.62x51mm M62 Tracer",
+        "name_ru": "7.62x51мм M62 Tracer",
+        "pen": 42,
+        "dmg": 82,
+        "tracer": true
+      },
+      {
+        "id": "5e023e53d4353e3302577c4c",
+        "short_en": "BCP FMJ",
+        "name_en": "7.62x51mm BCP FMJ",
+        "name_ru": "7.62x51мм БПЗ FMJ",
+        "pen": 37,
+        "dmg": 83,
+        "tracer": false
+      },
+      {
+        "id": "5e023e6e34d52a55c3304f71",
+        "short_en": "TCW SP",
+        "name_en": "7.62x51mm TCW SP",
+        "name_ru": "7.62x51мм ТПЗ SP",
+        "pen": 30,
+        "dmg": 85,
+        "tracer": false
+      },
+      {
+        "id": "5e023e88277cce2b522ff2b1",
+        "short_en": "Ultra Nosler",
+        "name_en": "7.62x51mm Ultra Nosler",
+        "name_ru": "7.62x51мм Ultra Nosler",
+        "pen": 15,
+        "dmg": 105,
+        "tracer": false
+      }
+    ],
+    "Caliber366TKM": [
+      {
+        "id": "5f0596629e22f464da6bbdd9",
+        "short_en": "AP-M",
+        "name_en": ".366 TKM AP-M",
+        "name_ru": ".366 ТКМ БП-М",
+        "pen": 42,
+        "dmg": 90,
+        "tracer": false
+      },
+      {
+        "id": "59e655cb86f77411dc52a77b",
+        "short_en": "EKO",
+        "name_en": ".366 TKM EKO",
+        "name_ru": ".366 ТКМ ЭКО",
+        "pen": 30,
+        "dmg": 73,
+        "tracer": false
+      },
+      {
+        "id": "59e6542b86f77411dc52a77a",
+        "short_en": "FMJ",
+        "name_en": ".366 TKM FMJ",
+        "name_ru": ".366 ТКМ FMJ",
+        "pen": 23,
+        "dmg": 98,
+        "tracer": false
+      },
+      {
+        "id": "59e6658b86f77411d949b250",
+        "short_en": "Geksa",
+        "name_en": ".366 TKM Geksa",
+        "name_ru": ".366 ТКМ Гекса",
+        "pen": 14,
+        "dmg": 110,
+        "tracer": false
+      }
+    ],
+    "Caliber9x21": [
+      {
+        "id": "6576f4708ca9c4381d16cd9d",
+        "short_en": "7N42",
+        "name_en": "9x21mm 7N42 Zubilo",
+        "name_ru": "9x21мм 7Н42 \"Зубило\"",
+        "pen": 38,
+        "dmg": 49,
+        "tracer": false
+      },
+      {
+        "id": "5a26ac0ec4a28200741e1e18",
+        "short_en": "BT",
+        "name_en": "9x21mm BT gzh",
+        "name_ru": "9x21мм БТ гж",
+        "pen": 32,
+        "dmg": 52,
+        "tracer": true
+      },
+      {
+        "id": "6576f93989f0062e741ba952",
+        "short_en": "7U4",
+        "name_en": "9x21mm 7U4",
+        "name_ru": "9x21мм 7У4",
+        "pen": 27,
+        "dmg": 53,
+        "tracer": false
+      },
+      {
+        "id": "5a269f97c4a282000b151807",
+        "short_en": "PS",
+        "name_en": "9x21mm PS gzh",
+        "name_ru": "9x21мм ПС гж",
+        "pen": 22,
+        "dmg": 59,
+        "tracer": false
+      },
+      {
+        "id": "5a26abfac4a28232980eabff",
+        "short_en": "P",
+        "name_en": "9x21mm P gzh",
+        "name_ru": "9x21мм П гж",
+        "pen": 18,
+        "dmg": 65,
+        "tracer": false
+      },
+      {
+        "id": "5a26ac06c4a282000c5a90a8",
+        "short_en": "PE",
+        "name_en": "9x21mm PE gzh",
+        "name_ru": "9x21мм ПЭ гж",
+        "pen": 15,
+        "dmg": 80,
+        "tracer": false
+      }
+    ],
+    "Caliber20g": [
+      {
+        "id": "660137d8481cc6907a0c5cda",
+        "short_en": "TSS AP",
+        "name_en": "20/70 TSS Armor Piercing Slug",
+        "name_ru": "20/70 пуля TSS Armor Piercing Slug",
+        "pen": 30,
+        "dmg": 155,
+        "tracer": false
+      },
+      {
+        "id": "660137ef76c1b56143052be8",
+        "short_en": "DGS",
+        "name_en": "20/70 Dangerous Game Slug",
+        "name_ru": "20/70 пуля Dangerous Game Slug",
+        "pen": 25,
+        "dmg": 143,
+        "tracer": false
+      },
+      {
+        "id": "6601380580e77cfd080e3418",
+        "short_en": "Flechette",
+        "name_en": "20/70 flechette",
+        "name_ru": "20/70 флешетта",
+        "pen": 24,
+        "dmg": 20,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6a42a4b9364f07165f52",
+        "short_en": "Poleva-6u",
+        "name_en": "20/70 Poleva-6u slug",
+        "name_ru": "20/70 пуля \"Полева-6у\"",
+        "pen": 17,
+        "dmg": 135,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6a05a4b93618084f58d0",
+        "short_en": "Star",
+        "name_en": "20/70 Star slug",
+        "name_ru": "20/70 пуля Star",
+        "pen": 16,
+        "dmg": 154,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6a53a4b9361bd473feec",
+        "short_en": "Poleva-3",
+        "name_en": "20/70 Poleva-3 slug",
+        "name_ru": "20/70 пуля \"Полева-3\"",
+        "pen": 14,
+        "dmg": 120,
+        "tracer": false
+      },
+      {
+        "id": "5d6e6a5fa4b93614ec501745",
+        "short_en": "Devastator",
+        "name_en": "20/70 Devastator slug",
+        "name_ru": "20/70 пуля Devastator",
+        "pen": 5,
+        "dmg": 198,
+        "tracer": false
+      },
+      {
+        "id": "5a38ebd9c4a282000d722a5b",
+        "short_en": "7.5mm",
+        "name_en": "20/70 7.5mm buckshot",
+        "name_ru": "20/70 7.5мм картечь",
+        "pen": 3,
+        "dmg": 25,
+        "tracer": false
+      },
+      {
+        "id": "5d6e69c7a4b9360b6c0d54e4",
+        "short_en": "7.3mm",
+        "name_en": "20/70 7.3mm buckshot",
+        "name_ru": "20/70 7.3мм картечь",
+        "pen": 3,
+        "dmg": 23,
+        "tracer": false
+      },
+      {
+        "id": "5d6e69b9a4b9361bc8618958",
+        "short_en": "6.2mm",
+        "name_en": "20/70 6.2mm buckshot",
+        "name_ru": "20/70 6.2мм картечь",
+        "pen": 2,
+        "dmg": 22,
+        "tracer": false
+      },
+      {
+        "id": "5d6e695fa4b936359b35d852",
+        "short_en": "5.6mm",
+        "name_en": "20/70 5.6mm buckshot",
+        "name_ru": "20/70 5.6мм картечь",
+        "pen": 1,
+        "dmg": 26,
+        "tracer": false
+      }
+    ],
+    "Caliber46x30": [
+      {
+        "id": "5ba26835d4351e0035628ff5",
+        "short_en": "AP SX",
+        "name_en": "4.6x30mm AP SX",
+        "name_ru": "4.6x30мм AP SX",
+        "pen": 53,
+        "dmg": 35,
+        "tracer": false
+      },
+      {
+        "id": "5ba2678ad4351e44f824b344",
+        "short_en": "FMJ SX",
+        "name_en": "4.6x30mm FMJ SX",
+        "name_ru": "4.6x30мм FMJ SX",
+        "pen": 40,
+        "dmg": 43,
+        "tracer": false
+      },
+      {
+        "id": "64b6979341772715af0f9c39",
+        "short_en": "JSP SX",
+        "name_en": "4.6x30mm JSP SX",
+        "name_ru": "4.6x30мм JSP SX ",
+        "pen": 32,
+        "dmg": 46,
+        "tracer": false
+      },
+      {
+        "id": "5ba26844d4351e00334c9475",
+        "short_en": "Subsonic SX",
+        "name_en": "4.6x30mm Subsonic SX",
+        "name_ru": "4.6x30мм Subsonic SX",
+        "pen": 23,
+        "dmg": 52,
+        "tracer": false
+      },
+      {
+        "id": "5ba26812d4351e003201fef1",
+        "short_en": "Action SX",
+        "name_en": "4.6x30mm Action SX",
+        "name_ru": "4.6x30мм Action SX",
+        "pen": 18,
+        "dmg": 65,
+        "tracer": false
+      }
+    ],
+    "Caliber127x55": [
+      {
+        "id": "5cadf6eeae921500134b2799",
+        "short_en": "PS12B",
+        "name_en": "12.7x55mm PS12B",
+        "name_ru": "12.7x55мм ПС12Б",
+        "pen": 46,
+        "dmg": 102,
+        "tracer": false
+      },
+      {
+        "id": "5cadf6ddae9215051e1c23b2",
+        "short_en": "PS12",
+        "name_en": "12.7x55mm PS12",
+        "name_ru": "12.7x55мм ПС12",
+        "pen": 28,
+        "dmg": 115,
+        "tracer": false
+      },
+      {
+        "id": "5cadf6e5ae921500113bb973",
+        "short_en": "PS12A",
+        "name_en": "12.7x55mm PS12A",
+        "name_ru": "12.7x55мм ПС12А",
+        "pen": 10,
+        "dmg": 165,
+        "tracer": false
+      }
+    ],
+    "Caliber57x28": [
+      {
+        "id": "5cc80f38e4a949001152b560",
+        "short_en": "SS190",
+        "name_en": "5.7x28mm SS190",
+        "name_ru": "5.7x28мм SS190",
+        "pen": 37,
+        "dmg": 49,
+        "tracer": false
+      },
+      {
+        "id": "5cc80f53e4a949000e1ea4f8",
+        "short_en": "L191",
+        "name_en": "5.7x28mm L191",
+        "name_ru": "5.7x28мм L191",
+        "pen": 33,
+        "dmg": 53,
+        "tracer": true
+      },
+      {
+        "id": "5cc80f67e4a949035e43bbba",
+        "short_en": "SB193",
+        "name_en": "5.7x28mm SB193",
+        "name_ru": "5.7x28мм SB193",
+        "pen": 27,
+        "dmg": 59,
+        "tracer": false
+      },
+      {
+        "id": "5cc80f8fe4a949033b0224a2",
+        "short_en": "SS197SR",
+        "name_en": "5.7x28mm SS197SR",
+        "name_ru": "5.7x28мм SS197SR",
+        "pen": 25,
+        "dmg": 62,
+        "tracer": false
+      },
+      {
+        "id": "5cc80f79e4a949033c7343b2",
+        "short_en": "SS198LF",
+        "name_en": "5.7x28mm SS198LF",
+        "name_ru": "5.7x28мм SS198LF",
+        "pen": 17,
+        "dmg": 70,
+        "tracer": false
+      },
+      {
+        "id": "5cc86840d7f00c002412c56c",
+        "short_en": "R37.X",
+        "name_en": "5.7x28mm R37.X",
+        "name_ru": "5.7x28мм R37.X",
+        "pen": 11,
+        "dmg": 81,
+        "tracer": false
+      },
+      {
+        "id": "5cc86832d7f00c000d3a6e6c",
+        "short_en": "R37.F",
+        "name_en": "5.7x28mm R37.F",
+        "name_ru": "5.7x28мм R37.F",
+        "pen": 8,
+        "dmg": 98,
+        "tracer": false
+      }
+    ],
+    "Caliber127x108": [
+      {
+        "id": "5cde8864d7f00c0010373be1",
+        "short_en": "B-32",
+        "name_en": "12.7x108mm B-32",
+        "name_ru": "12.7x108мм Б-32",
+        "pen": 88,
+        "dmg": 182,
+        "tracer": false
+      },
+      {
+        "id": "5d2f2ab648f03550091993ca",
+        "short_en": "BZT-44M",
+        "name_en": "12.7x108mm BZT-44M",
+        "name_ru": "12.7x108мм БЗТ-44М",
+        "pen": 80,
+        "dmg": 199,
+        "tracer": true
+      }
+    ],
+    "Caliber30x29": [
+      {
+        "id": "5d70e500a4b9364de70d38ce",
+        "short_en": "VOG-30",
+        "name_en": "30x29mm VOG-30",
+        "name_ru": "Выстрел 30x29мм ВОГ-30",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      }
+    ],
+    "Caliber1143x23ACP": [
+      {
+        "id": "5efb0cabfb3e451d70735af5",
+        "short_en": "AP",
+        "name_en": ".45 ACP AP",
+        "name_ru": ".45 ACP AP",
+        "pen": 38,
+        "dmg": 66,
+        "tracer": false
+      },
+      {
+        "id": "5e81f423763d9f754677bf2e",
+        "short_en": "FMJ",
+        "name_en": ".45 ACP Match FMJ",
+        "name_ru": ".45 ACP Match FMJ",
+        "pen": 25,
+        "dmg": 72,
+        "tracer": false
+      },
+      {
+        "id": "5efb0d4f4bc50b58e81710f3",
+        "short_en": "Lasermatch",
+        "name_en": ".45 ACP Lasermatch FMJ",
+        "name_ru": ".45 ACP Lasermatch FMJ",
+        "pen": 19,
+        "dmg": 76,
+        "tracer": true
+      },
+      {
+        "id": "5efb0fc6aeb21837e749c801",
+        "short_en": "HydraShok",
+        "name_en": ".45 ACP Hydra-Shok",
+        "name_ru": ".45 ACP Hydra-Shok",
+        "pen": 13,
+        "dmg": 100,
+        "tracer": false
+      },
+      {
+        "id": "5ea2a8e200685063ec28c05a",
+        "short_en": "RIP",
+        "name_en": ".45 ACP RIP",
+        "name_ru": ".45 ACP RIP",
+        "pen": 3,
+        "dmg": 130,
+        "tracer": false
+      }
+    ],
+    "Caliber23x75": [
+      {
+        "id": "5e85aa1a988a8701445df1f5",
+        "short_en": "Barrikada",
+        "name_en": "23x75mm Barrikada slug",
+        "name_ru": "23x75мм пуля \"Баррикада\"",
+        "pen": 39,
+        "dmg": 192,
+        "tracer": false
+      },
+      {
+        "id": "5e85aac65505fa48730d8af2",
+        "short_en": "Cher.7M",
+        "name_en": "!!!DO_NOT_USE!!!23x75mm \"Cheremukha-7M\"",
+        "name_ru": "!!!DO_NOT_USE!!!23x75мм Черемуха-7М",
+        "pen": 28,
+        "dmg": 115,
+        "tracer": false
+      },
+      {
+        "id": "5e85a9a6eacf8c039e4e2ac1",
+        "short_en": "Shrap-10",
+        "name_en": "23x75mm Shrapnel-10 buckshot",
+        "name_ru": "23x75мм картечь \"Шрапнель-10\"",
+        "pen": 11,
+        "dmg": 87,
+        "tracer": false
+      },
+      {
+        "id": "5f647f31b6238e5dd066e196",
+        "short_en": "Shrap-25",
+        "name_en": "23x75mm Shrapnel-25 buckshot",
+        "name_ru": "23x75мм картечь \"Шрапнель-25\"",
+        "pen": 10,
+        "dmg": 78,
+        "tracer": false
+      },
+      {
+        "id": "5f647fd3f6e4ab66c82faed6",
+        "short_en": "Volna-R",
+        "name_en": "23x75mm Volna-R rubber slug",
+        "name_ru": "23x75мм резиновая пуля \"Волна-Р\"",
+        "pen": 3,
+        "dmg": 32,
+        "tracer": false
+      },
+      {
+        "id": "5e85a9f4add9fe03027d9bf1",
+        "short_en": "Zvezda",
+        "name_en": "23x75mm Zvezda flashbang round",
+        "name_ru": "23x75мм светозвуковой патрон \"Звезда\"",
+        "pen": 0,
+        "dmg": 0,
+        "tracer": false
+      }
+    ],
+    "Caliber40x46": [
+      {
+        "id": "5ede475339ee016e8c534742",
+        "short_en": "M576",
+        "name_en": "40x46mm M576 (MP-APERS) grenade",
+        "name_ru": "Выстрел 40x46мм M576 (MP-APERS)",
+        "pen": 5,
+        "dmg": 160,
+        "tracer": false
+      },
+      {
+        "id": "5ede4739e0350d05467f73e8",
+        "short_en": "M406",
+        "name_en": "40x46mm M406 (HE) grenade",
+        "name_ru": "Выстрел 40x46мм M406 (HE)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      },
+      {
+        "id": "5ede47405b097655935d7d16",
+        "short_en": "M441",
+        "name_en": "40x46mm M441 (HE) grenade",
+        "name_ru": "Выстрел 40x46мм M441 (HE)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      },
+      {
+        "id": "5ede474b0c226a66f5402622",
+        "short_en": "M381",
+        "name_en": "40x46mm M381 (HE) grenade",
+        "name_ru": "Выстрел 40x46мм M381 (HE)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      },
+      {
+        "id": "5ede475b549eed7c6d5c18fb",
+        "short_en": "M386",
+        "name_en": "40x46mm M386 (HE) grenade",
+        "name_ru": "Выстрел 40x46мм M386 (HE)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      },
+      {
+        "id": "5ede47641cf3836a88318df1",
+        "short_en": "M716",
+        "name_en": "!!!DO NOT USE!!!40x46 mm M716(Smoke)",
+        "name_ru": "!!!DO NOT USE!!!40x46 mm M716(Smoke)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      },
+      {
+        "id": "5f0c892565703e5c461894e9",
+        "short_en": "M433",
+        "name_en": "40x46mm M433 (HEDP) grenade",
+        "name_ru": "Выстрел 40x46мм M433 (HEDP)",
+        "pen": 1,
+        "dmg": 199,
+        "tracer": false
+      }
+    ],
+    "Caliber762x35": [
+      {
+        "id": "5fd20ff893a8961fc660a954",
+        "short_en": "AP",
+        "name_en": ".300 Blackout AP",
+        "name_ru": ".300 Blackout AP",
+        "pen": 48,
+        "dmg": 51,
+        "tracer": false
+      },
+      {
+        "id": "64b8725c4b75259c590fa899",
+        "short_en": "CBJ",
+        "name_en": ".300 Blackout CBJ",
+        "name_ru": ".300 Blackout CBJ",
+        "pen": 43,
+        "dmg": 58,
+        "tracer": false
+      },
+      {
+        "id": "619636be6db0f2477964e710",
+        "short_en": "M62",
+        "name_en": ".300 Blackout M62 Tracer",
+        "name_ru": ".300 Blackout M62 Tracer",
+        "pen": 36,
+        "dmg": 54,
+        "tracer": true
+      },
+      {
+        "id": "5fbe3ffdf8b6a877a729ea82",
+        "short_en": "BCP FMJ",
+        "name_en": ".300 Blackout BCP FMJ",
+        "name_ru": ".300 Blackout БПЗ FMJ",
+        "pen": 30,
+        "dmg": 60,
+        "tracer": false
+      },
+      {
+        "id": "6196364158ef8c428c287d9f",
+        "short_en": "V-Max",
+        "name_en": ".300 Blackout V-Max",
+        "name_ru": ".300 Blackout V-Max",
+        "pen": 20,
+        "dmg": 72,
+        "tracer": false
+      },
+      {
+        "id": "6196365d58ef8c428c287da1",
+        "short_en": "Whisper",
+        "name_en": ".300 Whisper",
+        "name_ru": ".300 Whisper",
+        "pen": 14,
+        "dmg": 90,
+        "tracer": false
+      }
+    ],
+    "Caliber86x70": [
+      {
+        "id": "5fc382a9d724d907e2077dab",
+        "short_en": "AP",
+        "name_en": ".338 Lapua Magnum AP",
+        "name_ru": ".338 Lapua Magnum AP",
+        "pen": 79,
+        "dmg": 115,
+        "tracer": false
+      },
+      {
+        "id": "5fc275cf85fd526b824a571a",
+        "short_en": "FMJ",
+        "name_en": ".338 Lapua Magnum FMJ",
+        "name_ru": ".338 Lapua Magnum FMJ",
+        "pen": 47,
+        "dmg": 122,
+        "tracer": false
+      },
+      {
+        "id": "5fc382c1016cce60e8341b20",
+        "short_en": "UCW",
+        "name_en": ".338 Lapua Magnum UCW",
+        "name_ru": ".338 Lapua Magnum УПЗ",
+        "pen": 32,
+        "dmg": 142,
+        "tracer": false
+      },
+      {
+        "id": "5fc382b6d6fa9c00c571bbc3",
+        "short_en": "TAC-X",
+        "name_en": ".338 Lapua Magnum TAC-X",
+        "name_ru": ".338 Lapua Magnum TAC-X",
+        "pen": 18,
+        "dmg": 196,
+        "tracer": false
+      }
+    ],
+    "Caliber9x33R": [
+      {
+        "id": "62330b3ed4dc74626d570b95",
+        "short_en": "FMJ",
+        "name_en": ".357 Magnum FMJ",
+        "name_ru": ".357 Magnum FMJ",
+        "pen": 35,
+        "dmg": 70,
+        "tracer": false
+      },
+      {
+        "id": "62330c18744e5e31df12f516",
+        "short_en": "JHP",
+        "name_en": ".357 Magnum JHP",
+        "name_ru": ".357 Magnum JHP",
+        "pen": 24,
+        "dmg": 88,
+        "tracer": false
+      },
+      {
+        "id": "62330bfadc5883093563729b",
+        "short_en": "HP",
+        "name_en": ".357 Magnum HP",
+        "name_ru": ".357 Magnum HP",
+        "pen": 18,
+        "dmg": 99,
+        "tracer": false
+      },
+      {
+        "id": "62330c40bdd19b369e1e53d1",
+        "short_en": "SP",
+        "name_en": ".357 Magnum SP",
+        "name_ru": ".357 Magnum SP",
+        "pen": 12,
+        "dmg": 108,
+        "tracer": false
+      }
+    ],
+    "Caliber26x75": [
+      {
+        "id": "624c0570c9b794431568f5d5",
+        "short_en": "Signal flare (Green)",
+        "name_en": "Signal flare (Green)",
+        "name_ru": "Реактивная сигнальная ракета (Зеленая)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "624c09cfbc2e27219346d955",
+        "short_en": "Signal flare (Red)",
+        "name_en": "Signal flare (Red)",
+        "name_ru": "Реактивная сигнальная ракета (Красная)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "624c09da2cec124eb67c1046",
+        "short_en": "Signal flare (White)",
+        "name_en": "Signal flare (White)",
+        "name_ru": "Реактивная осветительная ракета (Белая)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "624c09e49b98e019a3315b66",
+        "short_en": "Signal flare (Yellow)",
+        "name_en": "Signal flare (Yellow)",
+        "name_ru": "Реактивная сигнальная ракета (Желтая)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "66d97834d2985e11480d5c1e",
+        "short_en": "Signal flare (Blue)",
+        "name_en": "Signal flare (Blue)",
+        "name_ru": "Реактивная сигнальная ракета (Синий)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "66d9f3047b82b9a9aa055d81",
+        "short_en": "Signal flare (Special Yellow)",
+        "name_en": "Signal flare (Special Yellow)",
+        "name_ru": "Реактивная сигнальная ракета (Особый Желтый)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "675ea4891b2579e8fe0250aa",
+        "short_en": "Signal flare (New Year)",
+        "name_en": "Signal flare (New Year)",
+        "name_ru": "Реактивная сигнальная ракета (Фейрверк)",
+        "pen": 0,
+        "dmg": 40,
+        "tracer": true
+      },
+      {
+        "id": "62389aaba63f32501b1b444f",
+        "short_en": "Green",
+        "name_en": "26x75mm flare cartridge (Green)",
+        "name_ru": "26x75 сигнальный патрон (Зеленый)",
+        "pen": 0,
+        "dmg": 37,
+        "tracer": true
+      },
+      {
+        "id": "62389ba9a63f32501b1b4451",
+        "short_en": "Red",
+        "name_en": "26x75mm flare cartridge (Red)",
+        "name_ru": "26x75 сигнальный патрон (Красный)",
+        "pen": 0,
+        "dmg": 37,
+        "tracer": true
+      },
+      {
+        "id": "62389bc9423ed1685422dc57",
+        "short_en": "Flare",
+        "name_en": "26x75mm flare cartridge (White)",
+        "name_ru": "26x75мм осветительный патрон (Белый)",
+        "pen": 0,
+        "dmg": 37,
+        "tracer": true
+      },
+      {
+        "id": "62389be94d5d474bf712e709",
+        "short_en": "Yellow",
+        "name_en": "26x75mm flare cartridge (Yellow)",
+        "name_ru": "26x75 сигнальный патрон (Желтый)",
+        "pen": 0,
+        "dmg": 37,
+        "tracer": true
+      },
+      {
+        "id": "635267f063651329f75a4ee8",
+        "short_en": "AG",
+        "name_en": "26x75mm flare cartridge (Acid Green)",
+        "name_ru": "26x75мм сигнальный патрон (Ядовито-зеленый)",
+        "pen": 0,
+        "dmg": 37,
+        "tracer": true
+      }
+    ],
+    "Caliber68x51": [
+      {
+        "id": "6529243824cbe3c74a05e5c1",
+        "short_en": "Hybrid",
+        "name_en": "6.8x51mm SIG Hybrid",
+        "name_ru": "6.8x51мм SIG Hybrid",
+        "pen": 47,
+        "dmg": 72,
+        "tracer": false
+      },
+      {
+        "id": "6529302b8c26af6326029fb7",
+        "short_en": "FMJ",
+        "name_en": "6.8x51mm SIG FMJ",
+        "name_ru": "6.8x51мм SIG FMJ",
+        "pen": 36,
+        "dmg": 80,
+        "tracer": false
+      }
+    ],
+    "Caliber20x1mm": [
+      {
+        "id": "6601546f86889319850bd566",
+        "short_en": "Disk",
+        "name_en": "20x1mm disk",
+        "name_ru": "20x1мм диск",
+        "pen": 0,
+        "dmg": 1,
+        "tracer": false
+      }
+    ],
+    "Caliber127x33": [
+      {
+        "id": "668fe62ac62660a5d8071446",
+        "short_en": "FMJ",
+        "name_en": ".50 AE FMJ",
+        "name_ru": ".50 AE FMJ",
+        "pen": 40,
+        "dmg": 85,
+        "tracer": false
+      },
+      {
+        "id": "66a0d1e0ed648d72fe064d06",
+        "short_en": "Copper",
+        "name_en": ".50 AE Copper Solid",
+        "name_ru": ".50 AE Copper Solid",
+        "pen": 33,
+        "dmg": 94,
+        "tracer": false
+      },
+      {
+        "id": "66a0d1f88486c69fce00fdf6",
+        "short_en": "Hawk JSP",
+        "name_en": ".50 AE Hawk JSP",
+        "name_ru": ".50 AE Hawk JSP",
+        "pen": 26,
+        "dmg": 122,
+        "tracer": false
+      },
+      {
+        "id": "66a0d1c87d0d369e270bb9de",
+        "short_en": "JHP",
+        "name_en": ".50 AE JHP",
+        "name_ru": ".50 AE JHP",
+        "pen": 12,
+        "dmg": 147,
+        "tracer": false
+      }
+    ],
+    "Caliber127x99": [
+      {
+        "id": "67dc2648ba5b79876906a166",
+        "short_en": "M903",
+        "name_en": ".50 BMG M903 SLAP",
+        "name_ru": ".50 BMG M903 SLAP",
+        "pen": 115,
+        "dmg": 160,
+        "tracer": false
+      },
+      {
+        "id": "67dc255ee3028a8b120efc48",
+        "short_en": "M33",
+        "name_en": ".50 BMG M33",
+        "name_ru": ".50 BMG M33",
+        "pen": 56,
+        "dmg": 190,
+        "tracer": false
+      },
+      {
+        "id": "67dc212493ce32834b0fa446",
+        "short_en": "M21",
+        "name_en": ".50 BMG M21",
+        "name_ru": ".50 BMG M21",
+        "pen": 45,
+        "dmg": 220,
+        "tracer": true
+      },
+      {
+        "id": "67d41936f378a36c4706eeb9",
+        "short_en": "HP",
+        "name_en": ".50 BMG HP",
+        "name_ru": ".50 BMG HP",
+        "pen": 34,
+        "dmg": 260,
+        "tracer": false
+      }
+    ]
+  },
+  "meds": [
+    {
+      "id": "544fb25a4bdc2dfb738b4567",
+      "cat": "Stimulator",
+      "short_en": "Bandage",
+      "name_en": "Aseptic bandage",
+      "name_ru": "Бинт стерильный"
+    },
+    {
+      "id": "544fb3364bdc2d34748b456a",
+      "cat": "Stimulator",
+      "short_en": "Splint",
+      "name_en": "Immobilizing splint",
+      "name_ru": "Шина для переломов"
+    },
+    {
+      "id": "544fb37f4bdc2dee738b4567",
+      "cat": "Medical",
+      "short_en": "Analgin",
+      "name_en": "Analgin painkillers",
+      "name_ru": "Таблетки Анальгин"
+    },
+    {
+      "id": "544fb3f34bdc2d03748b456a",
+      "cat": "Medical",
+      "short_en": "Morphine",
+      "name_en": "Morphine injector",
+      "name_ru": "Шприц с морфием"
+    },
+    {
+      "id": "544fb45d4bdc2dee738b4568",
+      "cat": "MedKit",
+      "short_en": "Salewa",
+      "name_en": "Salewa first aid kit",
+      "name_ru": "Аптечка Salewa First Aid Kit"
+    },
+    {
+      "id": "5751a25924597722c463c472",
+      "cat": "Stimulator",
+      "short_en": "Bandage",
+      "name_en": "Army bandage",
+      "name_ru": "Армейский бинт"
+    },
+    {
+      "id": "5751a89d24597722aa0e8db0",
+      "cat": "Medical",
+      "short_en": "GoldenStar",
+      "name_en": "Golden Star balm",
+      "name_ru": "Мазь \"Золотая Звезда\""
+    },
+    {
+      "id": "5755356824597772cb798962",
+      "cat": "MedKit",
+      "short_en": "AI-2",
+      "name_en": "AI-2 medkit",
+      "name_ru": "Аптечка АИ-2"
+    },
+    {
+      "id": "5755383e24597772cb798966",
+      "cat": "Medical",
+      "short_en": "Vaseline",
+      "name_en": "Vaseline balm",
+      "name_ru": "Вазелиновая мазь"
+    },
+    {
+      "id": "590c657e86f77412b013051d",
+      "cat": "MedKit",
+      "short_en": "Grizzly",
+      "name_en": "Grizzly medical kit",
+      "name_ru": "Аптечка Grizzly"
+    },
+    {
+      "id": "590c661e86f7741e566b646a",
+      "cat": "MedKit",
+      "short_en": "Car",
+      "name_en": "Car first aid kit",
+      "name_ru": "Автомобильная аптечка"
+    },
+    {
+      "id": "590c678286f77426c9660122",
+      "cat": "MedKit",
+      "short_en": "IFAK",
+      "name_en": "IFAK individual first aid kit",
+      "name_ru": "Индивидуальная тактическая аптечка IFAK"
+    },
+    {
+      "id": "590c695186f7741e566b64a2",
+      "cat": "Medical",
+      "short_en": "Augmentin",
+      "name_en": "Augmentin antibiotic pills",
+      "name_ru": "Таблетки-антибиотики Аугментин"
+    },
+    {
+      "id": "5af0454c86f7746bf20992e8",
+      "cat": "Stimulator",
+      "short_en": "Alu splint",
+      "name_en": "Aluminum splint",
+      "name_ru": "Алюминиевая шина для переломов"
+    },
+    {
+      "id": "5af0548586f7743a532b7e99",
+      "cat": "Medical",
+      "short_en": "Ibuprofen",
+      "name_en": "Ibuprofen painkillers",
+      "name_ru": "Таблетки Ибупрофен"
+    },
+    {
+      "id": "5c0e530286f7747fa1419862",
+      "cat": "Drug",
+      "short_en": "Propital",
+      "name_en": "Propital regenerative stimulant injector",
+      "name_ru": "Регенеративный препарат Пропитал"
+    },
+    {
+      "id": "5c0e531286f7747fa54205c2",
+      "cat": "Drug",
+      "short_en": "SJ1",
+      "name_en": "SJ1 TGLabs combat stimulant injector",
+      "name_ru": "Боевой стимулятор SJ1 TGLabs"
+    },
+    {
+      "id": "5c0e531d86f7747fa23f4d42",
+      "cat": "Drug",
+      "short_en": "SJ6",
+      "name_en": "SJ6 TGLabs combat stimulant injector",
+      "name_ru": "Боевой стимулятор SJ6 TGLabs"
+    },
+    {
+      "id": "5c0e533786f7747fa23f4d47",
+      "cat": "Drug",
+      "short_en": "Zagustin",
+      "name_en": "Zagustin hemostatic drug injector",
+      "name_ru": "Гемостатическое средство Загустин"
+    },
+    {
+      "id": "5c0e534186f7747fa1419867",
+      "cat": "Drug",
+      "short_en": "eTG-c",
+      "name_en": "eTG-change regenerative stimulant injector",
+      "name_ru": "Регенеративный стимулятор eTG-change"
+    },
+    {
+      "id": "5c10c8fd86f7743d7d706df3",
+      "cat": "Drug",
+      "short_en": "Adrenaline",
+      "name_en": "Adrenaline injector",
+      "name_ru": "Шприц с адреналином"
+    },
+    {
+      "id": "5d02778e86f774203e7dedbe",
+      "cat": "Stimulator",
+      "short_en": "CMS",
+      "name_en": "CMS surgical kit",
+      "name_ru": "Хирургический набор CMS"
+    },
+    {
+      "id": "5d02797c86f774203f38e30a",
+      "cat": "Stimulator",
+      "short_en": "Surv12",
+      "name_en": "Surv12 field surgical kit",
+      "name_ru": "Полевой хирургический набор Surv12"
+    },
+    {
+      "id": "5e831507ea0a7c419c2f9bd9",
+      "cat": "Stimulator",
+      "short_en": "Esmarch",
+      "name_en": "Esmarch tourniquet",
+      "name_ru": "Жгут Эсмарха"
+    },
+    {
+      "id": "5e8488fa988a8701445df1e4",
+      "cat": "Stimulator",
+      "short_en": "CALOK-B",
+      "name_en": "CALOK-B hemostatic applicator",
+      "name_ru": "Гемостатик CALOK-B"
+    },
+    {
+      "id": "5e99711486f7744bfc4af328",
+      "cat": "MedKit",
+      "short_en": "Sanitar",
+      "name_en": "Sanitar's first aid kit",
+      "name_ru": "Аптечка Санитара"
+    },
+    {
+      "id": "5e99735686f7744bfc4af32c",
+      "cat": "Stimulator",
+      "short_en": "Sanitar kit",
+      "name_en": "Sanitar kit",
+      "name_ru": "Хирургический набор Санитара"
+    },
+    {
+      "id": "5ed515c8d380ab312177c0fa",
+      "cat": "Drug",
+      "short_en": "3-(b-TG)",
+      "name_en": "3-(b-TG) stimulant injector",
+      "name_ru": "Препарат 3-(b-TG)"
+    },
+    {
+      "id": "5ed515e03a40a50460332579",
+      "cat": "Drug",
+      "short_en": "L1",
+      "name_en": "L1 (Norepinephrine) injector",
+      "name_ru": "Шприц с L1 (Норадреналин)"
+    },
+    {
+      "id": "5ed515ece452db0eb56fc028",
+      "cat": "Drug",
+      "short_en": "P22",
+      "name_en": "P22 (Product 22) stimulant injector",
+      "name_ru": "P22 (Препарат 22)"
+    },
+    {
+      "id": "5ed515f6915ec335206e4152",
+      "cat": "Drug",
+      "short_en": "AHF1-M",
+      "name_en": "AHF1-M stimulant injector",
+      "name_ru": "Препарат AHF1-M"
+    },
+    {
+      "id": "5ed5160a87bb8443d10680b5",
+      "cat": "Drug",
+      "short_en": "Meldonin",
+      "name_en": "Meldonin injector",
+      "name_ru": "Препарат Мельдонин"
+    },
+    {
+      "id": "5ed51652f6c34d2cc26336a1",
+      "cat": "Drug",
+      "short_en": "M.U.L.E.",
+      "name_en": "M.U.L.E. stimulant injector",
+      "name_ru": "Стимулятор M.U.L.E."
+    },
+    {
+      "id": "5ed5166ad380ab312177c100",
+      "cat": "Drug",
+      "short_en": "Obdolbos",
+      "name_en": "Obdolbos cocktail injector",
+      "name_ru": "Коктейль \"Обдолбос\""
+    },
+    {
+      "id": "5fca138c2a7b221b2852a5c6",
+      "cat": "Drug",
+      "short_en": "xTG-12",
+      "name_en": "xTG-12 antidote injector",
+      "name_ru": "Антидот xTG-12"
+    },
+    {
+      "id": "5fca13ca637ee0341a484f46",
+      "cat": "Drug",
+      "short_en": "SJ9",
+      "name_en": "SJ9 TGLabs combat stimulant injector",
+      "name_ru": "Боевой стимулятор SJ9 TGLabs"
+    },
+    {
+      "id": "60098ad7c2240c0fe85c570a",
+      "cat": "MedKit",
+      "short_en": "AFAK",
+      "name_en": "AFAK tactical individual first aid kit",
+      "name_ru": "Индивидуальная тактическая аптечка AFAK"
+    },
+    {
+      "id": "60098af40accd37ef2175f27",
+      "cat": "Stimulator",
+      "short_en": "CAT",
+      "name_en": "CAT hemostatic tourniquet",
+      "name_ru": "Кровоостанавливающий турникет CAT"
+    },
+    {
+      "id": "637b60c3b7afa97bfc3d7001",
+      "cat": "Drug",
+      "short_en": "Dolbos 2",
+      "name_en": "Obdolbos 2 cocktail injector",
+      "name_ru": "Коктейль \"Обдолбос 2\""
+    },
+    {
+      "id": "637b612fb7afa97bfc3d7005",
+      "cat": "Drug",
+      "short_en": "SJ12",
+      "name_en": "SJ12 TGLabs combat stimulant injector",
+      "name_ru": "Боевой стимулятор SJ12 TGLabs"
+    },
+    {
+      "id": "637b6179104668754b72f8f5",
+      "cat": "Drug",
+      "short_en": "PNB",
+      "name_en": "PNB (Product 16) stimulant injector",
+      "name_ru": "ПНБ (Препарат 16)"
+    },
+    {
+      "id": "637b620db7afa97bfc3d7009",
+      "cat": "Drug",
+      "short_en": "Trimadol",
+      "name_en": "Trimadol stimulant injector",
+      "name_ru": "Препарат Тримадол"
+    },
+    {
+      "id": "637b6251104668754b72f8f9",
+      "cat": "Drug",
+      "short_en": "Perfotoran",
+      "name_en": "Perfotoran (Blue Blood) stimulant injector",
+      "name_ru": "Стимулятор Перфоторан (Синяя кровь)"
+    },
+    {
+      "id": "66507eabf5ddb0818b085b68",
+      "cat": "Drug",
+      "short_en": "2A2-(b-TG)",
+      "name_en": "2A2-(b-TG) stimulant injector",
+      "name_ru": "Препарат 2A2-(b-TG)"
+    }
+  ],
+  "grenades": [
+    {
+      "id": "5448be9a4bdc2dfd2f8b456a",
+      "short_en": "RGD-5",
+      "name_en": "RGD-5 hand grenade",
+      "name_ru": "Ручная граната РГД-5",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "5710c24ad2720bc3458b45a3",
+      "short_en": "F-1",
+      "name_en": "F-1 hand grenade",
+      "name_ru": "Ручная граната Ф-1",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "58d3db5386f77426186285a0",
+      "short_en": "M67",
+      "name_en": "M67 hand grenade",
+      "name_ru": "Ручная граната M67",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "5a0c27731526d80618476ac4",
+      "short_en": "Zarya",
+      "name_en": "Zarya stun grenade",
+      "name_ru": "Светозвуковая граната \"Заря\"",
+      "type": "flash_grenade"
+    },
+    {
+      "id": "5a2a57cfc4a2826c6e06d44a",
+      "short_en": "RDG-2B",
+      "name_en": "RDG-2B smoke grenade",
+      "name_ru": "Дымовая граната РДГ-2Б",
+      "type": "smoke_grenade"
+    },
+    {
+      "id": "5e32f56fcb6d5863cc5e5ee4",
+      "short_en": "VOG-17",
+      "name_en": "VOG-17 Khattabka improvised hand grenade",
+      "name_ru": "Граната \"Хаттабка\" на базе ВОГ-17",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "5e340dcdcb6d5863cc5e5efb",
+      "short_en": "VOG-25",
+      "name_en": "VOG-25 Khattabka improvised hand grenade",
+      "name_ru": "Граната \"Хаттабка\" на базе ВОГ-25",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "617aa4dd8166f034d57de9c5",
+      "short_en": "M18",
+      "name_en": "M18 smoke grenade (Green)",
+      "name_ru": "Дымовая граната M18 (Зеленый)",
+      "type": "smoke_grenade"
+    },
+    {
+      "id": "617fd91e5539a84ec44ce155",
+      "short_en": "RGN",
+      "name_en": "RGN hand grenade",
+      "name_ru": "Ручная граната РГН",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "618a431df1eb8e24b8741deb",
+      "short_en": "RGO",
+      "name_en": "RGO hand grenade",
+      "name_ru": "Ручная граната РГО",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "619256e5f8af2c1a4e1f5d92",
+      "short_en": "M7290",
+      "name_en": "Model 7290 Flash Bang grenade",
+      "name_ru": "Светозвуковая граната Model 7290",
+      "type": "flash_grenade"
+    },
+    {
+      "id": "66dae7cbeb28f0f96809f325",
+      "short_en": "V40",
+      "name_en": "V40 Mini-Grenade",
+      "name_ru": "Ручная граната V40 Mini-Grenade",
+      "type": "frag_grenade"
+    },
+    {
+      "id": "67b49e7335dec48e3e05e057",
+      "short_en": "F-1 RD",
+      "name_en": "F-1 hand grenade (Reduced delay)",
+      "name_ru": "Ручная граната Ф-1 с сокращенным замедлителем",
+      "type": "frag_grenade"
+    }
+  ],
+  "clothing": {
+    "bear_body": [
+      {
+        "id": "5fce3e47fe40296c1d5fd784",
+        "raw": "bear_top_borey",
+        "name_en": "bear_top_borey",
+        "name_ru": "bear_top_borey",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "657058fddf9b3231400e9188",
+        "raw": "bear_top_ops_windshirt",
+        "name_en": "BEAR OPS MGS",
+        "name_ru": "BEAR OPS MGS",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5fce3e0cfe40296c1d5fd782",
+        "raw": "bear_tshirt_termo",
+        "name_en": "bear_tshirt_termo",
+        "name_ru": "bear_tshirt_termo",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "660440d2c8949a435906e43a",
+        "raw": "bear_upper_OPS_Windshirt_black",
+        "name_en": "bear_upper_OPS_Windshirt_black",
+        "name_ru": "bear_upper_OPS_Windshirt_black",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "6377266693a3b4967208e42b",
+        "raw": "bear_upper_SpNa",
+        "name_en": "bear_upper_SpNa",
+        "name_ru": "bear_upper_SpNa",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f566d86f7744bcd13459a",
+        "raw": "bear_upper_blacklynx",
+        "name_en": "BEAR Black Lynx",
+        "name_ru": "BEAR Черная Рысь",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f565786f7743f8362bcd5",
+        "raw": "bear_upper_contractortshirt",
+        "name_en": "BEAR contractor t-shirt",
+        "name_ru": "Футболка контрактора BEAR",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f568486f7744bca3f0b98",
+        "raw": "bear_upper_fsbfastresponse",
+        "name_en": "FSB Fast Response",
+        "name_ru": "ФСБ Быстрое Реагирование",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5f5e401747344c2e4f6c42c5",
+        "raw": "bear_upper_g99",
+        "name_en": "bear_upper_g99",
+        "name_ru": "bear_upper_g99",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f567786f7744bcc04874f",
+        "raw": "bear_upper_ghostmarksman",
+        "name_en": "BEAR Ghost Marksman",
+        "name_ru": "BEAR Призрак",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f564b86f7744bcb0acd16",
+        "raw": "bear_upper_summerfield",
+        "name_en": "BEAR Summer Field",
+        "name_ru": "BEAR Летний Полевой",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "6295e698e9de5e7b3751c47a",
+        "raw": "bear_upper_tactical_long",
+        "name_en": "bear_upper_tactical_long",
+        "name_ru": "bear_upper_tactical_long",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5e4bb31586f7740695730568",
+        "raw": "bear_upper_telnik",
+        "name_en": "bear_upper_telnik",
+        "name_ru": "bear_upper_telnik",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5e9d9fa986f774054d6b89f2",
+        "raw": "bear_upper_tiger",
+        "name_en": "bear_upper_tiger",
+        "name_ru": "bear_upper_tiger",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "66043cc27502eca33a08cad0",
+        "raw": "bear_upper_turtleneck_black",
+        "name_en": "bear_upper_turtleneck_black",
+        "name_ru": "bear_upper_turtleneck_black",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5df89f1f86f77412631087ea",
+        "raw": "bear_upper_zaslon",
+        "name_en": "bear_upper_zaslon",
+        "name_ru": "bear_upper_zaslon",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "617bca4b4013b06b0b78df2a",
+        "raw": "top_bear_sumrak",
+        "name_en": "top_bear_sumrak",
+        "name_ru": "top_bear_sumrak",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "6033a31e9ec839204e6a2f3e",
+        "raw": "top_bear_voin",
+        "name_en": "top_bear_voin",
+        "name_ru": "top_bear_voin",
+        "side": [
+          "Bear"
+        ]
+      }
+    ],
+    "bear_feet": [
+      {
+        "id": "66043d7ac8949a435906e434",
+        "raw": "bear_lower_Windshirt_tan",
+        "name_en": "bear_lower_Windshirt_tan",
+        "name_ru": "bear_lower_Windshirt_tan",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5e4bb39386f774067f79de05",
+        "raw": "bear_lower_combat",
+        "name_en": "bear_lower_combat",
+        "name_ru": "bear_lower_combat",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f58cb86f7744bca3f0b9a",
+        "raw": "bear_lower_fsburban",
+        "name_en": "FSB Urban Tact",
+        "name_ru": "ФСБ Уличные Операции",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5f5e40400bc58666c37e7819",
+        "raw": "bear_lower_g99",
+        "name_en": "bear_lower_g99",
+        "name_ru": "bear_lower_g99",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f58a086f7743f8362bcd9",
+        "raw": "bear_lower_gorkakobra",
+        "name_en": "BEAR Gorka Kobra",
+        "name_ru": "BEAR Горка Кобра",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f58bd86f7744bce0ee9ef",
+        "raw": "bear_lower_gorkasso",
+        "name_en": "BEAR Gorka SSO",
+        "name_ru": "BEAR Горка ССО",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5df89f8f86f77412672a1e38",
+        "raw": "bear_lower_oldschool",
+        "name_en": "bear_lower_oldschool",
+        "name_ru": "bear_lower_oldschool",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "65707a89f5a6f1412f0c5f7b",
+        "raw": "bear_lower_ops_windshirt",
+        "name_en": "BEAR URON",
+        "name_ru": "BEAR УРОН",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "6377315993a3b4967208e437",
+        "raw": "bear_lower_spna",
+        "name_en": "bear_lower_spna",
+        "name_ru": "bear_lower_spna",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "66043cf87502eca33a08cad2",
+        "raw": "bear_lower_srvv_surpat",
+        "name_en": "bear_lower_srvv_surpat",
+        "name_ru": "bear_lower_srvv_surpat",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5d1f588e86f7744bcc048753",
+        "raw": "bear_lower_summerfield",
+        "name_en": "BEAR Summerfield",
+        "name_ru": "BEAR Летний Полевой",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "617be9e4e02b3b3fa50fa8f2",
+        "raw": "bear_lower_sumrak",
+        "name_en": "bear_lower_sumrak",
+        "name_ru": "bear_lower_sumrak",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5fce3e965a9f8c40685693bc",
+        "raw": "bear_lower_triarius",
+        "name_en": "bear_lower_triarius",
+        "name_ru": "bear_lower_triarius",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "6033a3d8ed2e0509b15f9031",
+        "raw": "bear_lower_voin",
+        "name_en": "bear_lower_voin",
+        "name_ru": "bear_lower_voin",
+        "side": [
+          "Bear"
+        ]
+      },
+      {
+        "id": "5e9dc97c86f774054c19ac9a",
+        "raw": "bear_lower_zaslon",
+        "name_en": "bear_lower_tacliteTDU",
+        "name_ru": "bear_lower_tacliteTDU",
+        "side": [
+          "Bear"
+        ]
+      }
+    ],
+    "usec_body": [
+      {
+        "id": "6033a35f80ae5e2f970ba6bb",
+        "raw": "usec_top_beltstaff",
+        "name_en": "usec_top_beltstaff",
+        "name_ru": "usec_top_beltstaff",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "66043728333907134309d647",
+        "raw": "usec_upper_CryeAC_Alpha_Green",
+        "name_en": "usec_upper_CryeAC_Alpha_Green",
+        "name_ru": "usec_upper_CryeAC_Alpha_Green",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5fd3e9f71b735718c25cd9f8",
+        "raw": "usec_upper_acu",
+        "name_en": "usec_upper_acu",
+        "name_ru": "usec_upper_acu",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f56c686f7744bcd13459c",
+        "raw": "usec_upper_aggressor",
+        "name_en": "USEC Aggressor TAC",
+        "name_ru": "USEC Агрессор",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "637b945722e2a933ed0e33c8",
+        "raw": "usec_upper_carinthia_softshell",
+        "name_en": "usec_upper_carinthia_softshell",
+        "name_ru": "usec_upper_carinthia_softshell",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "618109c96d7ca35d076b3363",
+        "raw": "usec_upper_cereum",
+        "name_en": "usec_upper_cereum",
+        "name_ru": "usec_upper_cereum",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "6295e8c3e08ed747e64aea00",
+        "raw": "usec_upper_chameleon_softshell",
+        "name_en": "usec_upper_chameleon_softshell",
+        "name_ru": "usec_upper_chameleon_softshell",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d4da0cb86f77450fe0a6629",
+        "raw": "usec_upper_commando",
+        "name_en": "usec_upper_commando",
+        "name_ru": "usec_upper_commando",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f56e486f7744bce0ee9ed",
+        "raw": "usec_upper_flexion",
+        "name_en": "USEC Softshell Flexion",
+        "name_ru": "USEC Softshell Flexion",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5e9da17386f774054b6f79a3",
+        "raw": "usec_upper_hoody",
+        "name_en": "usec_upper_hoody",
+        "name_ru": "usec_upper_hoody",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f56f186f7744bcb0acd1a",
+        "raw": "usec_upper_infiltrator",
+        "name_en": "USEC Woodland Infiltrator",
+        "name_ru": "USEC Инфильтратор",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f56ff86f7743f8362bcd7",
+        "raw": "usec_upper_pcsmulticam",
+        "name_en": "USEC PCS MultiCam",
+        "name_ru": "USEC PCS MultiCam",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f56a686f7744bce0ee9eb",
+        "raw": "usec_upper_pcuironsight",
+        "name_en": "USEC PCU Ironsight",
+        "name_ru": "USEC PCU Ironsight",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5fcf63da5c287f01f22bf245",
+        "raw": "usec_upper_tier3",
+        "name_en": "usec_upper_tier3",
+        "name_ru": "usec_upper_tier3",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5e4bb35286f77406a511c9bc",
+        "raw": "usec_upper_tier_2",
+        "name_en": "usec_upper_tier_2",
+        "name_ru": "usec_upper_tier_2",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "6571cb0923aa6d72760a7f8f",
+        "raw": "usec_upper_velocity",
+        "name_en": "USEC BOSS Delta",
+        "name_ru": "USEC BOSS Delta",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "660437e57502eca33a08caca",
+        "raw": "usec_upper_velocity_multicam",
+        "name_en": "usec_upper_velocity_multicam",
+        "name_ru": "usec_upper_velocity_multicam",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5f5e4075df4f3100376a8138",
+        "raw": "user_upper_NightPatrol",
+        "name_en": "user_upper_NightPatrol",
+        "name_ru": "user_upper_NightPatrol",
+        "side": [
+          "Usec"
+        ]
+      }
+    ],
+    "usec_feet": [
+      {
+        "id": "660436487502eca33a08cac8",
+        "raw": "usec_lower_CryeAC_Alpha_Green",
+        "name_en": "usec_lower_CryeAC_Alpha_Green",
+        "name_ru": "usec_lower_CryeAC_Alpha_Green",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5e9dcadd86f7743e20652f23",
+        "raw": "usec_lower_DeepRecon",
+        "name_en": "usec_lower_DeepRecon",
+        "name_ru": "usec_lower_DeepRecon",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5f5e40a06760b4138443b341",
+        "raw": "usec_lower_UrbanResponder",
+        "name_en": "usec_lower_UrbanResponder",
+        "name_ru": "usec_lower_UrbanResponder",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "6033a3fee29c9f6c9b14e74e",
+        "raw": "usec_lower_beltstaff",
+        "name_en": "usec_lower_beltstaff",
+        "name_ru": "usec_lower_beltstaff",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "637ba17aa10a96c2b605dbc2",
+        "raw": "usec_lower_carinthia_softshell",
+        "name_en": "usec_lower_carinthia_softshell",
+        "name_ru": "usec_lower_carinthia_softshell",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "617c02e24013b06b0b78df80",
+        "raw": "usec_lower_cereum",
+        "name_en": "usec_lower_cereum",
+        "name_ru": "usec_lower_cereum",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "6295e944e9de5e7b3751c4da",
+        "raw": "usec_lower_chameleon_softshell",
+        "name_en": "usec_lower_chameleon_softshell",
+        "name_ru": "usec_lower_chameleon_softshell",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5e4bb3b586f77406812bd579",
+        "raw": "usec_lower_commando",
+        "name_en": "usec_lower_commando",
+        "name_ru": "usec_lower_commando",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f591186f7744bcc048755",
+        "raw": "usec_lower_gen2khyber",
+        "name_en": "USEC Gen.2 Khyber",
+        "name_ru": "USEC Gen.2 Khyber",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f592286f7743f8362bcdb",
+        "raw": "usec_lower_infiltrator",
+        "name_en": "USEC Woodland Infiltrator",
+        "name_ru": "USEC Woodland Infiltrator",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f590486f7744bcd13459e",
+        "raw": "usec_lower_jeansranger",
+        "name_en": "USEC Ranger Jeans",
+        "name_ru": "USEC Ranger Jeans",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f58ed86f7744bcb0acd1c",
+        "raw": "usec_lower_taclifeterrain",
+        "name_en": "USEC Taclife Terrain",
+        "name_ru": "USEC Taclife Terrain",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5d1f593286f7743014162044",
+        "raw": "usec_lower_tacres",
+        "name_en": "USEC TACRES",
+        "name_ru": "USEC TACRES",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5fcf940bce1ba36a513bb9cc",
+        "raw": "usec_lower_tier3",
+        "name_en": "usec_lower_tier3",
+        "name_ru": "usec_lower_tier3",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "5df8a08886f7740bfe6df775",
+        "raw": "usec_lower_tier_2",
+        "name_en": "usec_lower_tier_2",
+        "name_ru": "usec_lower_tier_2",
+        "side": [
+          "Usec"
+        ]
+      },
+      {
+        "id": "6571cad4c8673f00290f5657",
+        "raw": "usec_lower_velocity",
+        "name_en": "USEC Defender",
+        "name_ru": "USEC Defender",
+        "side": [
+          "Usec"
+        ]
+      }
+    ]
+  }
+}

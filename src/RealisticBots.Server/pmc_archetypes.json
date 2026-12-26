@@ -1,0 +1,1436 @@
+{
+  "Enabled": true,
+  "DisableLevelBasedEquipmentScaling": true,
+  "EnableOptionalWttPools": true,
+  "ValidateOptionalItemsOnStartup": true,
+  "ArchetypeSpawnWeightsByMap": {
+    "factory4_day": {
+      "Assault": 45,
+      "Recon": 0,
+      "Stranded": 30,
+      "LonePro": 25
+    },
+    "factory4_night": {
+      "Assault": 45,
+      "Recon": 0,
+      "Stranded": 25,
+      "LonePro": 30
+    },
+    "laboratory": {
+      "Assault": 55,
+      "Recon": 0,
+      "Stranded": 15,
+      "LonePro": 30
+    },
+    "labyrinth": {
+      "Assault": 50,
+      "Recon": 0,
+      "Stranded": 20,
+      "LonePro": 30
+    },
+    "bigmap": {
+      "Assault": 35,
+      "Recon": 15,
+      "Stranded": 30,
+      "LonePro": 20
+    },
+    "woods": {
+      "Assault": 25,
+      "Recon": 35,
+      "Stranded": 20,
+      "LonePro": 20
+    },
+    "shoreline": {
+      "Assault": 30,
+      "Recon": 25,
+      "Stranded": 25,
+      "LonePro": 20
+    },
+    "lighthouse": {
+      "Assault": 30,
+      "Recon": 30,
+      "Stranded": 20,
+      "LonePro": 20
+    },
+    "interchange": {
+      "Assault": 40,
+      "Recon": 10,
+      "Stranded": 30,
+      "LonePro": 20
+    },
+    "rezervbase": {
+      "Assault": 40,
+      "Recon": 20,
+      "Stranded": 20,
+      "LonePro": 20
+    },
+    "tarkovstreets": {
+      "Assault": 35,
+      "Recon": 15,
+      "Stranded": 30,
+      "LonePro": 20
+    },
+    "sandbox": {
+      "Assault": 25,
+      "Recon": 15,
+      "Stranded": 45,
+      "LonePro": 15
+    },
+    "sandbox_high": {
+      "Assault": 35,
+      "Recon": 20,
+      "Stranded": 25,
+      "LonePro": 20
+    }
+  },
+  "Archetypes": {
+    "Assault": {
+      "DisplayName": "Штурмовики",
+      "AllowedMaps": [
+        "*"
+      ],
+      "ExcludedMaps": [],
+      "SquadSizeMin": 2,
+      "SquadSizeMax": 4,
+      "SuppressorChancePercent": 35,
+      "OpticChancePercent": 70,
+      "TacticalDeviceChancePercent": 65,
+      "ArmorOrArmoredRigChancePercent": 100,
+      "ArmoredRigVsVestRatioPercent": 50,
+      "HelmetChancePercent": 100,
+      "HeadsetChancePercent": 100,
+      "FaceCoverChancePercent": 85,
+      "BackpackChancePercent": 75,
+      "SidearmChancePercent": 55,
+      "Generation": {
+        "PrimaryMagazines": {
+          "Min": 4,
+          "Max": 6
+        },
+        "SecondaryMagazines": {
+          "Min": 2,
+          "Max": 3
+        },
+        "Grenades": {
+          "Min": 3,
+          "Max": 5
+        },
+        "HealingItems": {
+          "Min": 2,
+          "Max": 3
+        },
+        "Drugs": {
+          "Min": 1,
+          "Max": 2
+        },
+        "Stims": {
+          "Min": 0,
+          "Max": 1
+        }
+      },
+      "Factions": {
+        "BEAR": {
+          "StrictFactionGear": true,
+          "PrimaryWeapons": [
+            "6499849fc93611967b034949",
+            "5ac4cd105acfc40016339859",
+            "5644bd2b4bdc2d3b4c8b4572",
+            "5ac66d9b5acfc4001633997a",
+            "5ac66d2e5acfc43b321d4b53",
+            "5ac66d725acfc43b321d4b60",
+            "59d6088586f774275f37482f",
+            "5a0ec13bfcdbcb00165aa685",
+            "57c44b372459772d2b39b8ce",
+            "651450ce0e00edc794068371",
+            "644674a13d52156624001fbc",
+            "5cadfbf7ae92152ac412eeef",
+            "5beed0f50db834001c062b12",
+            "62e14904c2699c0ec93adc47",
+            "59984ab886f7743e98271174"
+          ],
+          "OptionalWttPrimaryWeapons": [
+            "678fe4a4906c7bd23722c71f",
+            "0cb4a36dd2e587b46e813dbe",
+            "686093d590c3dce07984c38a",
+            "69555be939fb0a1a6f0ad12e",
+            "695ab544a219218449041700",
+            "68c2940aecc41cc5490bd40e",
+            "68c16b9ab6b75a8a480520a6",
+            "6871284e9a353bb50606f3ed"
+          ],
+          "Sidearms": [
+            "59f98b4986f7746f546d2cef",
+            "602a9740da11d6478d5a06dc",
+            "576a581d2459771e7b1bc4f1",
+            "5a17f98cfcdbcb0980087290"
+          ],
+          "OptionalWttSidearms": [
+            "68677d09339b397ed3d37522"
+          ],
+          "ArmoredRigs": [
+            "628d0618d1ba6e4fa07ce5a4",
+            "5e4ac41886f77406a511c9a8",
+            "5d5d87f786f77427997cfaef",
+            "5c0e746986f7741453628fe5",
+            "66b6296d7994640992013b17",
+            "68a99207aa809946e507c2f6",
+            "5c0e722886f7740458316a57",
+            "5ab8dced86f774646209ec87",
+            "66b6295178bbc0200425f995"
+          ],
+          "OptionalWttArmoredRigs": [
+            "68948b118c57a8a52301d7ae",
+            "68948ad72c87773b9f06d73f",
+            "69d28cdc274c032dd804afe0",
+            "69cfff99cb69530af90a8279",
+            "69cfff5920eac4535609a008",
+            "6a5629dfbd83cb160606681c"
+          ],
+          "ArmorVests": [
+            "545cdb794bdc2d3a198b456a",
+            "5c0e625a86f7742d77340f62",
+            "5ca21c6986f77479963115a7",
+            "5e9dacf986f774054d6b89f4",
+            "5f5f41476bdad616ad46d631",
+            "68a97093431252e29a02dc06",
+            "5ca2151486f774244a3b8d30",
+            "67ab2f5adafe3b22670c911f",
+            "5ab8e79e86f7742d8b372e78",
+            "5c0e53c886f7747fa54205c7",
+            "5c0e51be86f774598e797894",
+            "5c0e57ba86f7747fa141986d"
+          ],
+          "OptionalWttArmorVests": [
+            "68948a95d8f2b85fb705e2a6",
+            "69d3708c8d8009073d0a9df4",
+            "69b11935f3783ec37c03a105",
+            "69cfef0d6242b966d40803e7"
+          ],
+          "UnarmoredRigs": [
+            "5c0e6a1586f77404597b4965",
+            "592c2d1a86f7746dbe2af32a",
+            "67ab3ea96d7ece17bf0096f6",
+            "603648ff5a45383c122086ac",
+            "6040dd4ddcf9592f401632d2",
+            "5ab8dab586f77441cd04f2a2",
+            "68a986615db8a4a66404ff9a",
+            "60a621c49c197e4e8c4455e6",
+            "5fd4c60f875c30179f5d04c2"
+          ],
+          "OptionalWttUnarmoredRigs": [],
+          "Helmets": [
+            "5aa7e276e5b5b000171d0647",
+            "5f60c74e3b85f6263c145586",
+            "5ca20ee186f774799474abc2",
+            "68a987a1609a5cb2120ebd2f",
+            "5d6d3716a4b9361bc8618872",
+            "5aa7e454e5b5b0214e506fa2",
+            "5aa7e4a4e5b5b000137b76f2",
+            "5c091a4e0db834001d5addc8",
+            "5a7c4850e899ef00150be885",
+            "5aa7cfc0e5b5b00015693143",
+            "5b432d215acfc4771e1c6624",
+            "65719f0775149d62ce0a670b"
+          ],
+          "OptionalWttHelmets": [
+            "6a82d9800e3db08b8b0af0eb",
+            "69ce70a321c1fc42cd01affa",
+            "6a568340263768e2ae0c9696"
+          ],
+          "Headsets": [
+            "5b432b965acfc47a8774094e"
+          ],
+          "OptionalWttHeadsets": [],
+          "FaceCovers": [
+            "572b7f1624597762ae139822",
+            "67a9cc9cf05be177170bcd76",
+            "5b432f3d5acfc4704b4a1dfb",
+            "5ab8f39486f7745cd93a1cca",
+            "67a9dc769de6826a650ee066",
+            "5fd8d28367cb5e077335170f"
+          ],
+          "Backpacks": [
+            "5df8a4d786f77412672a1e3b",
+            "5ab8ebf186f7742d8b372e80",
+            "62a1b7fbc30cfa1d366af586",
+            "628e1ffc83ec92260c0f437f",
+            "5b44c6ae86f7742d1627baea",
+            "619cf0335771dd3c390269ae",
+            "656ddcf0f02d7bcea90bf395",
+            "5ca20d5986f774331e7c9602"
+          ],
+          "OptionalWttBackpacks": [],
+          "ClothingBody": [
+            "5d1f568486f7744bca3f0b98",
+            "657058fddf9b3231400e9188",
+            "6377266693a3b4967208e42b",
+            "5f5e401747344c2e4f6c42c5",
+            "6033a31e9ec839204e6a2f3e",
+            "5df89f1f86f77412631087ea",
+            "5d1f566d86f7744bcd13459a"
+          ],
+          "ClothingFeet": [
+            "5d1f58cb86f7744bca3f0b9a",
+            "65707a89f5a6f1412f0c5f7b",
+            "6377315993a3b4967208e437",
+            "5f5e40400bc58666c37e7819",
+            "6033a3d8ed2e0509b15f9031",
+            "5e4bb39386f774067f79de05",
+            "5d1f58bd86f7744bce0ee9ef"
+          ],
+          "Ammo": {
+            "Caliber545x39": [
+              "56dfef82d2720bbd668b4567",
+              "61962b617c6c7b169525f168",
+              "56dff061d2720bb5668b4567",
+              "56dff2ced2720bb4668b4567"
+            ],
+            "Caliber762x39": [
+              "59e0d99486f7744a32234762",
+              "64b7af434b75259c590fa893",
+              "5656d7c34bdc2d9d198b4587"
+            ],
+            "Caliber9x39": [
+              "57a0e5022459774d1673f889",
+              "61962d879bb3d20b0946d385",
+              "5c0d668f86f7747ccb7f13b2"
+            ],
+            "Caliber762x54R": [
+              "5e023d34e8a400319a28ed44",
+              "59e77a2386f7742ee578960a",
+              "5887431f2459777e1612938f"
+            ],
+            "Caliber127x55": [
+              "5cadf6eeae921500134b2799",
+              "5cadf6ddae9215051e1c23b2"
+            ],
+            "Caliber9x21": [
+              "6576f4708ca9c4381d16cd9d",
+              "5a26ac0ec4a28200741e1e18",
+              "6576f93989f0062e741ba952"
+            ],
+            "Caliber9x19PARA": [
+              "5efb0da7a29a85116f6ea05f",
+              "5c925fa22e221601da359b7b",
+              "56d59d3ad2720bdb418b4577"
+            ],
+            "Caliber9x18PM": [
+              "573719df2459775a626ccbc2",
+              "57371aab2459775a77142f22"
+            ],
+            "Caliber12g": [
+              "5d6e68a8a4b9360b6c0d54e2",
+              "5d6e6911a4b9361bd5780d52"
+            ]
+          },
+          "Grenades": [
+            "5710c24ad2720bc3458b45a3",
+            "5448be9a4bdc2dfd2f8b456a",
+            "618a431df1eb8e24b8741deb",
+            "617fd91e5539a84ec44ce155",
+            "5e340dcdcb6d5863cc5e5efb",
+            "5a0c27731526d80618476ac4"
+          ],
+          "HealingItems": [
+            "544fb45d4bdc2dee738b4568",
+            "590c678286f77426c9660122",
+            "5e8488fa988a8701445df1e4",
+            "5e831507ea0a7c419c2f9bd9",
+            "5af0454c86f7746bf20992e8"
+          ],
+          "Drugs": [
+            "5af0548586f7743a532b7e99",
+            "544fb3f34bdc2d03748b456a",
+            "544fb37f4bdc2dee738b4567"
+          ],
+          "Stims": [
+            "5c0e530286f7747fa1419862",
+            "5c0e533786f7747fa23f4d47"
+          ]
+        },
+        "USEC": {
+          "StrictFactionGear": true,
+          "PrimaryWeapons": [
+            "5447a9cd4bdc2dbd208b4567",
+            "5bb2475ed4351e00853264e3",
+            "6184055050224f204c1da540",
+            "618428466ef05c2ce828f218",
+            "6165ac306ef05c2ce828ef74",
+            "6183afd850224f204c1da514",
+            "676176d362e0497044079f4c",
+            "5fbcc1d9016cce60e8341ab3",
+            "5c488a752e221602b412af63",
+            "5dcbd56fdbd3d91b3e5468d5",
+            "63171672192e68c5460cebc5",
+            "623063e994fc3f7b302a9696",
+            "5b0bbe4e5acfc40dc528a72d",
+            "65290f395ae2ae97b80fdf2d",
+            "6895bb82c4519957df062f82",
+            "5bd70322209c4d00d7167b8f",
+            "5cc82d76e24e8d00134b4b83",
+            "58948c8e86f77409493f7266",
+            "5fb64bc92b1b027b1f50bcf2"
+          ],
+          "OptionalWttPrimaryWeapons": [
+            "6a15ae2ae5267ba21c07f98f",
+            "66a47e98c486ec9d1af3a4da",
+            "66ba249b102a9dd6040a6e7e",
+            "696ce75f73805e693401aba0",
+            "6962f22fddc6698c6309b620",
+            "69066bef905ee9e06c462009",
+            "6671ebcdd32bd95eb398e920",
+            "664a5b945636ce820472f225",
+            "66e718dc498d978477e0ba75",
+            "6a6ce6dd8ca3e7453cc71850",
+            "687afda52dc9fd6c0e14c602"
+          ],
+          "Sidearms": [
+            "5cadc190ae921500103bb3b6",
+            "56d59856d2720bd8418b456a",
+            "63088377b5cd696784087147",
+            "5a7ae0c351dfba0017554310",
+            "6193a720f8ee7e52e42109ed",
+            "5f36a0e5fbf956000b716b65",
+            "5d67abc1a4b93614ec50137f"
+          ],
+          "OptionalWttSidearms": [
+            "68b7f4060a4536984f82cf4b",
+            "665fe0e865683281eb8e7ed6"
+          ],
+          "ArmoredRigs": [
+            "60a3c68c37ea821725773ef5",
+            "60a3c70cde5f453f634816a3",
+            "544a5caa4bdc2d1a388b4568",
+            "67ab49aab9c7a1e18c095686",
+            "5b44cad286f77402a54ae7e5",
+            "67ab4b2d6f7ae4aa550bbcf6",
+            "628dc750b910320f4c27a732",
+            "61bcc89aef0f505f0c6cd0fc",
+            "639343fce101f4caa40a4ef3",
+            "66b6295a8ca68c6461709efa",
+            "61bc85697113f767765c7fe7"
+          ],
+          "OptionalWttArmoredRigs": [
+            "69e2441a18cb3157560855ec",
+            "689479eb30cc5ba7be00f5ff",
+            "68947a4be4bf255d1b0ca746",
+            "693fd0e9deee848f70054999",
+            "689479cb47e5acd1e10be986",
+            "69d36347705756116e0a901c"
+          ],
+          "ArmorVests": [
+            "60a283193cb70855c43a381d",
+            "5e4abb5086f77406975c9342",
+            "6038b4ca92ec1c3103795a0d",
+            "5fd4c474dd870108a754b241",
+            "5b44cd8b86f774503d30cba2",
+            "5b44cf1486f77431723e3d05",
+            "5b44d0de86f774503d30cba8",
+            "63737f448b28897f2802b874",
+            "67ab2eecfe82855dcc0f2af6",
+            "5c0e655586f774045612eeb2",
+            "64abd93857958b4249003418",
+            "68a89942431252e29a02dbf6"
+          ],
+          "OptionalWttArmorVests": [],
+          "UnarmoredRigs": [
+            "5df8a42886f77412640e2e75",
+            "5648a69d4bdc2ded0b8b457b",
+            "67ab3f146d7ece17bf0096ff",
+            "5e9db13186f7742f845ee9d3",
+            "68bee2b431902bb4d90c3a2a",
+            "5f5f41f56760b4138443b352",
+            "5c0e9f2c86f77432297fe0a3",
+            "5d5d85c586f774279a21cbdb"
+          ],
+          "OptionalWttUnarmoredRigs": [
+            "6a7b44d6609e0bad000de84d",
+            "69cfc2d7a9102bdca0080070",
+            "6a7c85022369e59dd307130c"
+          ],
+          "Helmets": [
+            "5a154d5cfcdbcb001a3b00da",
+            "5ac8d6885acfc400180ae7b0",
+            "5e00c1ad86f774747333222c",
+            "5e01ef6886f77445f643baa4",
+            "5c17a7ed2e2216152142459c",
+            "5b40e1525acfc4771e1c6611",
+            "5b40e2bc5acfc40016388216",
+            "5b40e3f35acfc40016388218",
+            "6759655674aa5e0825040d62",
+            "67597ceea35600b4c10cea86",
+            "66b5f666cad6f002ab7214c2",
+            "5ea17ca01412a1425304d1c0",
+            "5d5e7d28a4b936645d161203",
+            "5e4bfc1586f774264f7582d3"
+          ],
+          "OptionalWttHelmets": [
+            "69c26722bf4ff19f50057643",
+            "69cd423343c6b278a2076cca",
+            "69c26fa8add25b3623091e89"
+          ],
+          "Headsets": [
+            "5645bcc04bdc2d363b8b4572",
+            "628e4e576d783146b124c64d",
+            "66b5f693acff495a294927e3",
+            "66b5f6985891c84aab75ca76",
+            "5aa2ba71e5b5b000137b758f",
+            "66b5f68de98be930d701c00e",
+            "5f60cd6cf2bcbb675b00dac6",
+            "5c165d832e2216398b5a7e36",
+            "5e4d34ca86f774264f758330",
+            "6033fa48ffd42c541047f728",
+            "5a16b9fffcdbcb0176308b34"
+          ],
+          "OptionalWttHeadsets": [
+            "69c1632ca078dbb51e0e31b5",
+            "69c163b17c7040819b086502",
+            "69c139c022093da1c50a8808",
+            "69c14efe66c213ea750e1960",
+            "69c14fa8b33aad3beb036878"
+          ],
+          "FaceCovers": [
+            "572b7f1624597762ae139822",
+            "67a9cc9cf05be177170bcd76",
+            "5b432f3d5acfc4704b4a1dfb",
+            "5ab8f39486f7745cd93a1cca",
+            "67a9dc769de6826a650ee066",
+            "5fd8d28367cb5e077335170f",
+            "5ab8f85d86f7745cd93a1cf5",
+            "5b4325355acfc40019478126"
+          ],
+          "Backpacks": [
+            "67458730df3c1da90b0b052b",
+            "5c0e774286f77468413cc5b2",
+            "656e0436d44a1bb4220303a0",
+            "6034d2d697633951dc245ea6",
+            "5c0e805e86f774683f3dd637",
+            "639346cc1c8f182ad90c8972",
+            "66b5f22b78bbc0200425f904",
+            "5f5e467b0bc58666c37e7821",
+            "656f198fb27298d6fd005466",
+            "618cfae774bb2d036a049e7c"
+          ],
+          "OptionalWttBackpacks": [
+            "68947a8ce4bf255d1b0ca759",
+            "68947ab5a733b1602007e2fe"
+          ],
+          "ClothingBody": [
+            "5d1f56c686f7744bcd13459c",
+            "5d1f56ff86f7743f8362bcd7",
+            "6571cb0923aa6d72760a7f8f",
+            "660437e57502eca33a08caca",
+            "66043728333907134309d647",
+            "5fcf63da5c287f01f22bf245",
+            "5d4da0cb86f77450fe0a6629",
+            "5fd3e9f71b735718c25cd9f8"
+          ],
+          "ClothingFeet": [
+            "660436487502eca33a08cac8",
+            "5d1f593286f7743014162044",
+            "6571cad4c8673f00290f5657",
+            "5fcf940bce1ba36a513bb9cc",
+            "5e4bb3b586f77406812bd579",
+            "5f5e40a06760b4138443b341"
+          ],
+          "Ammo": {
+            "Caliber556x45NATO": [
+              "54527ac44bdc2d36668b4567",
+              "59e6906286f7746c9f75e847",
+              "60194943740c5d77f6705eea"
+            ],
+            "Caliber762x51": [
+              "5a6086ea4f39f99cd479502f",
+              "58dd3ad986f77403051cba8f",
+              "5a608bf24f39f98ffc77720e"
+            ],
+            "Caliber762x35": [
+              "5fd20ff893a8961fc660a954",
+              "64b8725c4b75259c590fa899",
+              "619636be6db0f2477964e710"
+            ],
+            "Caliber68x51": [
+              "6529243824cbe3c74a05e5c1",
+              "6529302b8c26af6326029fb7"
+            ],
+            "Caliber46x30": [
+              "5ba26835d4351e0035628ff5",
+              "5ba2678ad4351e44f824b344"
+            ],
+            "Caliber57x28": [
+              "5cc80f38e4a949001152b560",
+              "5cc80f53e4a949000e1ea4f8"
+            ],
+            "Caliber1143x23ACP": [
+              "5efb0cabfb3e451d70735af5",
+              "5e81f423763d9f754677bf2e"
+            ],
+            "Caliber9x19PARA": [
+              "5efb0da7a29a85116f6ea05f",
+              "5c925fa22e221601da359b7b",
+              "64b7bbb74b75259c590fa897"
+            ],
+            "Caliber12g": [
+              "5d6e68a8a4b9360b6c0d54e2",
+              "5d6e6911a4b9361bd5780d52"
+            ]
+          },
+          "Grenades": [
+            "58d3db5386f77426186285a0",
+            "66dae7cbeb28f0f96809f325",
+            "619256e5f8af2c1a4e1f5d92",
+            "617aa4dd8166f034d57de9c5"
+          ],
+          "HealingItems": [
+            "60098ad7c2240c0fe85c570a",
+            "590c678286f77426c9660122",
+            "544fb45d4bdc2dee738b4568",
+            "60098af40accd37ef2175f27",
+            "5af0454c86f7746bf20992e8"
+          ],
+          "Drugs": [
+            "5af0548586f7743a532b7e99",
+            "544fb3f34bdc2d03748b456a"
+          ],
+          "Stims": [
+            "5c0e530286f7747fa1419862",
+            "5c0e533786f7747fa23f4d47"
+          ]
+        }
+      }
+    },
+    "Recon": {
+      "DisplayName": "Разведка",
+      "AllowedMaps": [
+        "bigmap",
+        "woods",
+        "shoreline",
+        "lighthouse",
+        "interchange",
+        "rezervbase",
+        "tarkovstreets",
+        "sandbox",
+        "sandbox_high"
+      ],
+      "ExcludedMaps": [
+        "factory4_day",
+        "factory4_night",
+        "laboratory",
+        "labyrinth"
+      ],
+      "SquadSizeMin": 1,
+      "SquadSizeMax": 2,
+      "SuppressorChancePercent": 85,
+      "OpticChancePercent": 100,
+      "TacticalDeviceChancePercent": 35,
+      "ArmorOrArmoredRigChancePercent": 85,
+      "ArmoredRigVsVestRatioPercent": 45,
+      "HelmetChancePercent": 45,
+      "NonArmorHeadwearChancePercent": 55,
+      "HeadsetChancePercent": 100,
+      "FaceCoverChancePercent": 80,
+      "BackpackChancePercent": 65,
+      "SidearmChancePercent": 90,
+      "SecondarySmgInsteadOfPistolChancePercent": 35,
+      "Generation": {
+        "PrimaryMagazines": {
+          "Min": 3,
+          "Max": 4
+        },
+        "SecondaryMagazines": {
+          "Min": 2,
+          "Max": 3
+        },
+        "Grenades": {
+          "Min": 1,
+          "Max": 2
+        },
+        "HealingItems": {
+          "Min": 2,
+          "Max": 2
+        },
+        "Drugs": {
+          "Min": 1,
+          "Max": 2
+        },
+        "Stims": {
+          "Min": 1,
+          "Max": 1
+        }
+      },
+      "Factions": {
+        "ANY": {
+          "StrictFactionGear": false,
+          "PrimaryWeapons": [
+            "5df8ce05b11454561e39243b",
+            "5a367e5dc4a282000e49738f",
+            "5aafa857e5b5b00018480968",
+            "6176aca650224f204c1da3fb",
+            "5c46fbd72e2216398b5a8c9c",
+            "5f2a9575926fd9352339381f",
+            "57838ad32459774a17445cd2",
+            "588892092459774ac91d4b11",
+            "5df24cf80dee1b22f862e9bc",
+            "55801eed4bdc2d89578b4588",
+            "5bfea6e90db834001b7347f3",
+            "627e14b21713922ded6f2c15",
+            "673cab3e03c6a20581028bc1"
+          ],
+          "OptionalWttPrimaryWeapons": [
+            "6932abeb5403890d0c09c926",
+            "6657bd4d3a4d6e7c33fd2fdc",
+            "6657bc8faeddd6b0a9b40224",
+            "664a5b945636ce820472f225",
+            "69236a0b2d1260dbca41ef92"
+          ],
+          "SecondarySmgs": [
+            "5ba26383d4351e00334c93d9",
+            "5bd70322209c4d00d7167b8f",
+            "5de7bd7bfd6b4e6e2276dc25",
+            "62e14904c2699c0ec93adc47",
+            "57f3c6bd24597738e730fa2f",
+            "5d2f0d8048f0356c925bc3b0"
+          ],
+          "Sidearms": [
+            "5d3eb3b0a4b93615055e84d2",
+            "59f98b4986f7746f546d2cef",
+            "602a9740da11d6478d5a06dc",
+            "56e0598dd2720bb5668b45a6",
+            "5a7ae0c351dfba0017554310",
+            "6193a720f8ee7e52e42109ed",
+            "5cadc190ae921500103bb3b6"
+          ],
+          "OptionalWttSidearms": [
+            "68b7f4060a4536984f82cf4b",
+            "68677d09339b397ed3d37522"
+          ],
+          "ArmoredRigs": [
+            "61bc85697113f767765c7fe7",
+            "61bcc89aef0f505f0c6cd0fc",
+            "5ab8dced86f774646209ec87",
+            "64a536392d2c4e6e970f4121",
+            "64a5366719bab53bd203bf33",
+            "639343fce101f4caa40a4ef3"
+          ],
+          "OptionalWttArmoredRigs": [
+            "693fd0e9deee848f70054999",
+            "689479cb47e5acd1e10be986",
+            "69b10ebfde4dda4a140bddb8"
+          ],
+          "ArmorVests": [
+            "5c0e655586f774045612eeb2",
+            "609e8540d5c319764c2bc2e9",
+            "5b44d22286f774172b0c9de8",
+            "62a09d79de7ac81993580530",
+            "64be79e2bf8412471d0d9bcc"
+          ],
+          "UnarmoredRigs": [
+            "60a6220e953894617404b00a",
+            "5929a2a086f7744f4b234d43",
+            "5d5d85c586f774279a21cbdb",
+            "5f5f41f56760b4138443b352",
+            "63611865ba5b90db0c0399d1",
+            "5d5d8ca986f7742798716522",
+            "64be7095047e826eae02b0c1"
+          ],
+          "OptionalWttUnarmoredRigs": [
+            "69cfbf627eaa38bd240704ad",
+            "69b11f46f3783ec37c03a116",
+            "6a565b5f9ec10bc6e30cdf46"
+          ],
+          "Helmets": [
+            "5f60b34a41e30a4ab12a6947",
+            "68a9b3ca0a9c4f9398032c46",
+            "61bca7cda0eae612383adf57",
+            "5b432d215acfc4771e1c6624",
+            "65719f0775149d62ce0a670b",
+            "5a154d5cfcdbcb001a3b00da"
+          ],
+          "NonArmorHeadwear": [
+            "5b4327aa5acfc400175496e0",
+            "5d96141523f0ea1b7f2aacab",
+            "60b52e5bc7d8103275739d67",
+            "618aef6d0a5a59657e5f55ee",
+            "5aa2ba19e5b5b00014028f4e",
+            "5aa2b87de5b5b00016327c25",
+            "5aa2a7e8e5b5b00016327c16"
+          ],
+          "Headsets": [
+            "66b5f6985891c84aab75ca76",
+            "66b5f693acff495a294927e3",
+            "628e4e576d783146b124c64d",
+            "66b5f68de98be930d701c00e",
+            "5f60cd6cf2bcbb675b00dac6",
+            "5aa2ba71e5b5b000137b758f",
+            "68bf405779c8186398099017",
+            "5645bcc04bdc2d363b8b4572"
+          ],
+          "OptionalWttHeadsets": [
+            "69c1632ca078dbb51e0e31b5",
+            "69c163b17c7040819b086502",
+            "69c139c022093da1c50a8808",
+            "69c14efe66c213ea750e1960",
+            "69c14fa8b33aad3beb036878"
+          ],
+          "FaceCovers": [
+            "572b7f1624597762ae139822",
+            "67a9cc9cf05be177170bcd76",
+            "5b432f3d5acfc4704b4a1dfb",
+            "5ab8f39486f7745cd93a1cca",
+            "67a9dc769de6826a650ee066",
+            "5fd8d28367cb5e077335170f",
+            "5ab8f85d86f7745cd93a1cf5",
+            "5b4325355acfc40019478126"
+          ],
+          "Backpacks": [
+            "5e9dcf5986f7746c417435b3",
+            "5ca20d5986f774331e7c9602",
+            "60a2828e8689911a226117f9",
+            "6038d614d10cbf667352dd44",
+            "656ddcf0f02d7bcea90bf395",
+            "619cf0335771dd3c390269ae",
+            "628bc7fb408e2b2e9c0801b1"
+          ],
+          "ClothingBodyBear": [
+            "5d1f567786f7744bcc04874f",
+            "617bca4b4013b06b0b78df2a",
+            "5d1f564b86f7744bcb0acd16",
+            "5e9d9fa986f774054d6b89f2"
+          ],
+          "ClothingFeetBear": [
+            "617be9e4e02b3b3fa50fa8f2",
+            "66043cf87502eca33a08cad2",
+            "5d1f588e86f7744bcc048753",
+            "5d1f58bd86f7744bce0ee9ef"
+          ],
+          "ClothingBodyUsec": [
+            "5d1f56f186f7744bcb0acd1a",
+            "6295e8c3e08ed747e64aea00",
+            "637b945722e2a933ed0e33c8",
+            "5d1f56ff86f7743f8362bcd7"
+          ],
+          "ClothingFeetUsec": [
+            "5e9dcadd86f7743e20652f23",
+            "5d1f592286f7743f8362bcdb",
+            "6295e944e9de5e7b3751c4da",
+            "5d1f58ed86f7744bcb0acd1c"
+          ],
+          "Ammo": {
+            "Caliber762x54R": [
+              "560d61e84bdc2da74d8b4571",
+              "5e023d34e8a400319a28ed44",
+              "59e77a2386f7742ee578960a"
+            ],
+            "Caliber762x51": [
+              "5a6086ea4f39f99cd479502f",
+              "58dd3ad986f77403051cba8f",
+              "5a608bf24f39f98ffc77720e"
+            ],
+            "Caliber86x70": [
+              "5fc275cf85fd526b824a571a",
+              "5fc382a9d724d907e2077dab"
+            ],
+            "Caliber9x39": [
+              "5c0d688c86f77413ae3407b2",
+              "57a0e5022459774d1673f889",
+              "5c0d668f86f7747ccb7f13b2"
+            ],
+            "Caliber46x30": [
+              "5ba26835d4351e0035628ff5",
+              "5ba2678ad4351e44f824b344"
+            ],
+            "Caliber57x28": [
+              "5cc80f38e4a949001152b560",
+              "5cc80f53e4a949000e1ea4f8"
+            ],
+            "Caliber9x21": [
+              "6576f4708ca9c4381d16cd9d",
+              "5a26ac0ec4a28200741e1e18"
+            ],
+            "Caliber9x19PARA": [
+              "5efb0da7a29a85116f6ea05f",
+              "5c925fa22e221601da359b7b"
+            ],
+            "Caliber1143x23ACP": [
+              "5efb0cabfb3e451d70735af5",
+              "5e81f423763d9f754677bf2e"
+            ],
+            "Caliber9x18PM": [
+              "573719df2459775a626ccbc2",
+              "57371aab2459775a77142f22"
+            ]
+          },
+          "Grenades": [
+            "617aa4dd8166f034d57de9c5",
+            "5a2a57cfc4a2826c6e06d44a",
+            "619256e5f8af2c1a4e1f5d92",
+            "5a0c27731526d80618476ac4",
+            "5448be9a4bdc2dfd2f8b456a",
+            "58d3db5386f77426186285a0"
+          ],
+          "HealingItems": [
+            "590c678286f77426c9660122",
+            "60098ad7c2240c0fe85c570a",
+            "60098af40accd37ef2175f27",
+            "5e8488fa988a8701445df1e4",
+            "5af0454c86f7746bf20992e8"
+          ],
+          "Drugs": [
+            "5af0548586f7743a532b7e99",
+            "5755383e24597772cb798966"
+          ],
+          "Stims": [
+            "5c0e531d86f7747fa23f4d42",
+            "5c0e530286f7747fa1419862"
+          ]
+        }
+      }
+    },
+    "Stranded": {
+      "DisplayName": "Брошенные контрактники",
+      "AllowedMaps": [
+        "*"
+      ],
+      "ExcludedMaps": [],
+      "SquadSizeMin": 1,
+      "SquadSizeMax": 2,
+      "SuppressorChancePercent": 15,
+      "OpticChancePercent": 45,
+      "TacticalDeviceChancePercent": 20,
+      "ArmorOrArmoredRigChancePercent": 80,
+      "ArmoredRigVsVestRatioPercent": 40,
+      "HelmetChancePercent": 50,
+      "NonArmorHeadwearChancePercent": 35,
+      "HeadsetChancePercent": 55,
+      "FaceCoverChancePercent": 45,
+      "BackpackChancePercent": 95,
+      "SidearmChancePercent": 40,
+      "Generation": {
+        "PrimaryMagazines": {
+          "Min": 2,
+          "Max": 3
+        },
+        "SecondaryMagazines": {
+          "Min": 1,
+          "Max": 2
+        },
+        "Grenades": {
+          "Min": 0,
+          "Max": 1
+        },
+        "HealingItems": {
+          "Min": 1,
+          "Max": 2
+        },
+        "Drugs": {
+          "Min": 1,
+          "Max": 1
+        },
+        "Stims": {
+          "Min": 0,
+          "Max": 0
+        }
+      },
+      "Factions": {
+        "ANY": {
+          "StrictFactionGear": false,
+          "PrimaryWeapons": [
+            "5c07c60e0db834002330051f",
+            "587e02ff24597743df3deaeb",
+            "574d967124597745970e7c94",
+            "59e6152586f77473dc057aa1",
+            "5c501a4d2e221602b412b540",
+            "59e6687d86f77411d949b251",
+            "643ea5b23db6f9f57107d9fd",
+            "5bf3e03b0db834001d2c4a9c",
+            "57dc2fa62459775949412633",
+            "59ff346386f77477562ff5e2",
+            "5ac66cb05acfc40198510a10",
+            "62e7c4fba689e8c9c50dfc38",
+            "59984ab886f7743e98271174",
+            "5926bb2186f7744b1c6c6e60",
+            "5fc3e272f8b6a877a729eac5",
+            "66992b349950f5f4cd06029f",
+            "57d14d2524597714373db789",
+            "56dee2bdd2720bc8328b4567",
+            "606dae0ab0e443224b421bb7",
+            "5a7828548dc32e5a9c28b516",
+            "5e870397991fd70db46995c8",
+            "576165642459773c7a400233",
+            "6259b864ebedf17603599e88"
+          ],
+          "OptionalWttPrimaryWeapons": [
+            "68a639748e1fe612970728e9",
+            "68a6399922b1e0bd360afe56",
+            "669fca7f9ed4916116c76d5e"
+          ],
+          "Sidearms": [
+            "5448bd6b4bdc2dfc2f8b4569",
+            "571a12c42459771f627b58a0",
+            "576a581d2459771e7b1bc4f1",
+            "56d59856d2720bd8418b456a",
+            "5e81c3cbac2bb513793cdc75",
+            "5a7ae0c351dfba0017554310"
+          ],
+          "ArmoredRigs": [
+            "5d5d646386f7742797261fd9",
+            "5c0e446786f7742013381639",
+            "5c0e3eb886f7742015526062",
+            "64a536392d2c4e6e970f4121",
+            "64a5366719bab53bd203bf33",
+            "5ab8dced86f774646209ec87",
+            "61bc85697113f767765c7fe7"
+          ],
+          "ArmorVests": [
+            "5648a7494bdc2d9d488b4583",
+            "59e7635f86f7742cbf2c1095",
+            "5df8a2ca86f7740bfe6df777",
+            "5b44d22286f774172b0c9de8",
+            "64be79c487d1510151095552",
+            "5c0e5bab86f77461f55ed1f3",
+            "5c0e5edb86f77461f55ed1f7",
+            "5ab8e4ed86f7742d8e50c7fa",
+            "62a09d79de7ac81993580530",
+            "5c0e51be86f774598e797894"
+          ],
+          "UnarmoredRigs": [
+            "5e4abfed86f77406a2713cf7",
+            "6034cf5fffd42c541047f72e",
+            "5ca20abf86f77418567a43f2",
+            "6034d0230ca681766b6a0fb5",
+            "64be7110bf597ba84a0a41ea",
+            "59e7643b86f7742cbf2c109a",
+            "5e4abc1f86f774069619fbaa",
+            "5648a69d4bdc2ded0b8b457b",
+            "603648ff5a45383c122086ac"
+          ],
+          "Helmets": [
+            "5c06c6a80db834001b735491",
+            "5a7c4850e899ef00150be885",
+            "5aa7cfc0e5b5b00015693143",
+            "5645bc214bdc2d363b8b4571",
+            "5aa7d03ae5b5b00016327db5",
+            "5b432d215acfc4771e1c6624",
+            "5d5e7d28a4b936645d161203"
+          ],
+          "NonArmorHeadwear": [
+            "572b7fa124597762b472f9d2",
+            "5aa2ba19e5b5b00014028f4e",
+            "572b7d8524597762b472f9d1",
+            "5b40e5e25acfc4001a599bea",
+            "5b40e61f5acfc4001a599bec",
+            "59e7708286f7742cbd762753",
+            "5b43271c5acfc432ff4dce65"
+          ],
+          "Headsets": [
+            "5b432b965acfc47a8774094e",
+            "6033fa48ffd42c541047f728",
+            "5e4d34ca86f774264f758330",
+            "5c165d832e2216398b5a7e36"
+          ],
+          "FaceCovers": [
+            "572b7f1624597762ae139822",
+            "67a9cc9cf05be177170bcd76",
+            "5b432f3d5acfc4704b4a1dfb",
+            "5ab8f39486f7745cd93a1cca",
+            "67a9dc769de6826a650ee066",
+            "5fd8d28367cb5e077335170f",
+            "5ab8f85d86f7745cd93a1cf5",
+            "5b4325355acfc40019478126",
+            "572b7fa524597762b747ce82"
+          ],
+          "Backpacks": [
+            "59e763f286f7742ee57895da",
+            "545cdae64bdc2d39198b4568",
+            "5b44c6ae86f7742d1627baea",
+            "618bb76513f5097c8d5aa2d5",
+            "5ca20d5986f774331e7c9602",
+            "56e335e4d2720b6c058b456d",
+            "544a5cde4bdc2d39388b456b",
+            "56e33634d2720bd8058b456b"
+          ],
+          "ClothingBodyBear": [
+            "5d1f565786f7743f8362bcd5",
+            "5e4bb31586f7740695730568",
+            "5fce3e0cfe40296c1d5fd782",
+            "5d1f564b86f7744bcb0acd16",
+            "5fce3e47fe40296c1d5fd784"
+          ],
+          "ClothingFeetBear": [
+            "5df89f8f86f77412672a1e38",
+            "5d1f58a086f7743f8362bcd9",
+            "5d1f588e86f7744bcc048753",
+            "66043d7ac8949a435906e434"
+          ],
+          "ClothingBodyUsec": [
+            "5e9da17386f774054b6f79a3",
+            "5d1f56e486f7744bce0ee9ed",
+            "5d1f56a686f7744bce0ee9eb",
+            "6033a35f80ae5e2f970ba6bb"
+          ],
+          "ClothingFeetUsec": [
+            "5d1f590486f7744bcd13459e",
+            "5d1f591186f7744bcc048755",
+            "6033a3fee29c9f6c9b14e74e",
+            "5d1f58ed86f7744bcb0acd1c"
+          ],
+          "Ammo": {
+            "Caliber545x39": [
+              "56dff2ced2720bb4668b4567",
+              "56dff3afd2720bba668b4567",
+              "56dff061d2720bb5668b4567"
+            ],
+            "Caliber762x39": [
+              "5656d7c34bdc2d9d198b4587",
+              "59e4cf5286f7741778269d8a",
+              "64b7af5a8532cf95ee0a0dbd"
+            ],
+            "Caliber556x45NATO": [
+              "54527a984bdc2d4e668b4567",
+              "60194943740c5d77f6705eea",
+              "59e6920f86f77411d82aa167"
+            ],
+            "Caliber762x51": [
+              "5e023e53d4353e3302577c4c",
+              "5e023e6e34d52a55c3304f71",
+              "58dd3ad986f77403051cba8f"
+            ],
+            "Caliber762x54R": [
+              "5887431f2459777e1612938f",
+              "5e023cf8186a883be655e54f",
+              "64b8f7968532cf95ee0a0dbf"
+            ],
+            "Caliber366TKM": [
+              "59e655cb86f77411dc52a77b",
+              "59e6542b86f77411dc52a77a",
+              "5f0596629e22f464da6bbdd9"
+            ],
+            "Caliber9x19PARA": [
+              "56d59d3ad2720bdb418b4577",
+              "64b7bbb74b75259c590fa897",
+              "5c925fa22e221601da359b7b"
+            ],
+            "Caliber1143x23ACP": [
+              "5e81f423763d9f754677bf2e",
+              "5efb0d4f4bc50b58e81710f3"
+            ],
+            "Caliber762x25TT": [
+              "573603562459776430731618",
+              "573603c924597764442bd9cb"
+            ],
+            "Caliber9x18PM": [
+              "57371aab2459775a77142f22",
+              "573718ba2459775a75491131"
+            ],
+            "Caliber12g": [
+              "64b8ee384b75259c590fa89b",
+              "5d6e6911a4b9361bd5780d52",
+              "5d6e68e6a4b9361c140bcfe0",
+              "5d6e689ca4b9361bc8618956"
+            ]
+          },
+          "Grenades": [
+            "5448be9a4bdc2dfd2f8b456a",
+            "5e32f56fcb6d5863cc5e5ee4",
+            "58d3db5386f77426186285a0"
+          ],
+          "HealingItems": [
+            "590c661e86f7741e566b646a",
+            "5755356824597772cb798962",
+            "544fb45d4bdc2dee738b4568",
+            "5e831507ea0a7c419c2f9bd9",
+            "544fb25a4bdc2dfb738b4567",
+            "544fb3364bdc2d34748b456a"
+          ],
+          "Drugs": [
+            "544fb37f4bdc2dee738b4567",
+            "5755383e24597772cb798966"
+          ],
+          "Stims": []
+        }
+      }
+    },
+    "LonePro": {
+      "DisplayName": "Вольные профи",
+      "AllowedMaps": [
+        "*"
+      ],
+      "ExcludedMaps": [],
+      "SquadSizeMin": 1,
+      "SquadSizeMax": 1,
+      "SuppressorChancePercent": 90,
+      "OpticChancePercent": 95,
+      "TacticalDeviceChancePercent": 80,
+      "ArmorOrArmoredRigChancePercent": 100,
+      "ArmoredRigVsVestRatioPercent": 55,
+      "HelmetChancePercent": 90,
+      "HeadsetChancePercent": 100,
+      "FaceCoverChancePercent": 90,
+      "BackpackChancePercent": 80,
+      "SidearmChancePercent": 70,
+      "Generation": {
+        "PrimaryMagazines": {
+          "Min": 4,
+          "Max": 5
+        },
+        "SecondaryMagazines": {
+          "Min": 2,
+          "Max": 3
+        },
+        "Grenades": {
+          "Min": 2,
+          "Max": 3
+        },
+        "HealingItems": {
+          "Min": 2,
+          "Max": 3
+        },
+        "Drugs": {
+          "Min": 1,
+          "Max": 2
+        },
+        "Stims": {
+          "Min": 1,
+          "Max": 2
+        }
+      },
+      "Factions": {
+        "ANY": {
+          "StrictFactionGear": false,
+          "PrimaryWeapons": [
+            "57c44b372459772d2b39b8ce",
+            "57838ad32459774a17445cd2",
+            "651450ce0e00edc794068371",
+            "5fbcc1d9016cce60e8341ab3",
+            "606587252535c57a13424cfd",
+            "628a60ae6b1d481ff772e9c8",
+            "5bb2475ed4351e00853264e3",
+            "5447a9cd4bdc2dbd208b4567",
+            "6895bb82c4519957df062f82",
+            "5dcbd56fdbd3d91b3e5468d5",
+            "676176d362e0497044079f4c",
+            "65290f395ae2ae97b80fdf2d",
+            "6499849fc93611967b034949",
+            "628b5638ad252a16da6dd245",
+            "5df8ce05b11454561e39243b",
+            "5a367e5dc4a282000e49738f",
+            "6176aca650224f204c1da3fb",
+            "5c46fbd72e2216398b5a8c9c",
+            "5bd70322209c4d00d7167b8f",
+            "5cc82d76e24e8d00134b4b83",
+            "62e14904c2699c0ec93adc47",
+            "5fb64bc92b1b027b1f50bcf2"
+          ],
+          "OptionalWttPrimaryWeapons": [
+            "6871284e9a353bb50606f3ed",
+            "68c2940aecc41cc5490bd40e",
+            "689166b6c2d6fa42e7044756",
+            "664a5b945636ce820472f225",
+            "6932abeb5403890d0c09c926",
+            "6761b213607f9a6f79017c7e",
+            "69161a1d649768162e8219ef",
+            "679a6a534f3d279c99b135b9",
+            "69555be939fb0a1a6f0ad12e",
+            "687afda52dc9fd6c0e14c602"
+          ],
+          "Sidearms": [
+            "5d67abc1a4b93614ec50137f",
+            "59f98b4986f7746f546d2cef",
+            "602a9740da11d6478d5a06dc",
+            "6193a720f8ee7e52e42109ed",
+            "63088377b5cd696784087147",
+            "5b1fa9b25acfc40018633c01"
+          ],
+          "OptionalWttSidearms": [
+            "68b7f4060a4536984f82cf4b",
+            "68677d09339b397ed3d37522",
+            "684b257022b8260501141308"
+          ],
+          "ArmoredRigs": [
+            "5e4ac41886f77406a511c9a8",
+            "5b44cad286f77402a54ae7e5",
+            "66b6295a8ca68c6461709efa",
+            "66b6295178bbc0200425f995",
+            "628cd624459354321c4b7fa2",
+            "544a5caa4bdc2d1a388b4568",
+            "61bcc89aef0f505f0c6cd0fc",
+            "61bc85697113f767765c7fe7"
+          ],
+          "OptionalWttArmoredRigs": [
+            "69e2441a18cb3157560855ec",
+            "693fd0e9deee848f70054999",
+            "689479cb47e5acd1e10be986",
+            "69d28cdc274c032dd804afe0"
+          ],
+          "ArmorVests": [
+            "5e4abb5086f77406975c9342",
+            "6038b4ca92ec1c3103795a0d",
+            "5fd4c474dd870108a754b241",
+            "63737f448b28897f2802b874",
+            "5f5f41476bdad616ad46d631",
+            "5c0e655586f774045612eeb2"
+          ],
+          "UnarmoredRigs": [
+            "5f5f41f56760b4138443b352",
+            "5d5d85c586f774279a21cbdb",
+            "5e9db13186f7742f845ee9d3",
+            "60a6220e953894617404b00a"
+          ],
+          "Helmets": [
+            "5a154d5cfcdbcb001a3b00da",
+            "5e00c1ad86f774747333222c",
+            "5c17a7ed2e2216152142459c",
+            "6759655674aa5e0825040d62",
+            "66b5f65ca7f72d197e70bcd6",
+            "5ea17ca01412a1425304d1c0",
+            "65709d2d21b9f815e208ff95",
+            "5b40e3f35acfc40016388218",
+            "65719f0775149d62ce0a670b"
+          ],
+          "OptionalWttHelmets": [
+            "69cd423343c6b278a2076cca",
+            "69c26722bf4ff19f50057643",
+            "69ce70a321c1fc42cd01affa"
+          ],
+          "Headsets": [
+            "66b5f6985891c84aab75ca76",
+            "66b5f693acff495a294927e3",
+            "628e4e576d783146b124c64d",
+            "66b5f68de98be930d701c00e",
+            "5f60cd6cf2bcbb675b00dac6",
+            "5aa2ba71e5b5b000137b758f",
+            "68bf405779c8186398099017"
+          ],
+          "OptionalWttHeadsets": [
+            "69c1632ca078dbb51e0e31b5",
+            "69c163b17c7040819b086502",
+            "69c139c022093da1c50a8808",
+            "69c14efe66c213ea750e1960",
+            "69c14fa8b33aad3beb036878"
+          ],
+          "FaceCovers": [
+            "572b7f1624597762ae139822",
+            "67a9cc9cf05be177170bcd76",
+            "5b432f3d5acfc4704b4a1dfb",
+            "5ab8f39486f7745cd93a1cca",
+            "67a9dc769de6826a650ee066",
+            "5fd8d28367cb5e077335170f"
+          ],
+          "Backpacks": [
+            "5e9dcf5986f7746c417435b3",
+            "656f198fb27298d6fd005466",
+            "619cf0335771dd3c390269ae",
+            "618cfae774bb2d036a049e7c",
+            "6034d103ca006d2dca39b3f0",
+            "5f5e467b0bc58666c37e7821",
+            "66b5f22b78bbc0200425f904"
+          ],
+          "ClothingBodyBear": [
+            "5d1f566d86f7744bcd13459a",
+            "660440d2c8949a435906e43a",
+            "66043cc27502eca33a08cad0",
+            "5f5e401747344c2e4f6c42c5"
+          ],
+          "ClothingFeetBear": [
+            "5f5e40400bc58666c37e7819",
+            "5fce3e965a9f8c40685693bc",
+            "5e9dc97c86f774054c19ac9a",
+            "5d1f58cb86f7744bca3f0b9a"
+          ],
+          "ClothingBodyUsec": [
+            "5f5e4075df4f3100376a8138",
+            "5fcf63da5c287f01f22bf245",
+            "66043728333907134309d647",
+            "6571cb0923aa6d72760a7f8f"
+          ],
+          "ClothingFeetUsec": [
+            "5fcf940bce1ba36a513bb9cc",
+            "660436487502eca33a08cac8",
+            "5e9dcadd86f7743e20652f23",
+            "5f5e40a06760b4138443b341"
+          ],
+          "Ammo": {
+            "Caliber545x39": [
+              "5c0d5e4486f77478390952fe",
+              "56dff026d2720bb8668b4567",
+              "56dfef82d2720bbd668b4567",
+              "61962b617c6c7b169525f168"
+            ],
+            "Caliber762x39": [
+              "601aa3d2b2bcb34913271e6d",
+              "59e0d99486f7744a32234762"
+            ],
+            "Caliber9x39": [
+              "5c0d688c86f77413ae3407b2",
+              "57a0e5022459774d1673f889"
+            ],
+            "Caliber762x54R": [
+              "5e023d48186a883be655e551",
+              "560d61e84bdc2da74d8b4571",
+              "5e023d34e8a400319a28ed44"
+            ],
+            "Caliber556x45NATO": [
+              "601949593ae8f707c4608daa",
+              "59e690b686f7746c9f75e848",
+              "54527ac44bdc2d36668b4567"
+            ],
+            "Caliber762x51": [
+              "5efb0c1bd79ff02a1f5e68d9",
+              "6768c25aa7b238f14a08d3f6",
+              "5a6086ea4f39f99cd479502f"
+            ],
+            "Caliber762x35": [
+              "5fd20ff893a8961fc660a954",
+              "64b8725c4b75259c590fa899"
+            ],
+            "Caliber68x51": [
+              "6529243824cbe3c74a05e5c1"
+            ],
+            "Caliber46x30": [
+              "5ba26835d4351e0035628ff5",
+              "5ba2678ad4351e44f824b344"
+            ],
+            "Caliber57x28": [
+              "5cc80f38e4a949001152b560"
+            ],
+            "Caliber9x21": [
+              "6576f4708ca9c4381d16cd9d",
+              "5a26ac0ec4a28200741e1e18"
+            ],
+            "Caliber9x19PARA": [
+              "5efb0da7a29a85116f6ea05f",
+              "5c925fa22e221601da359b7b"
+            ],
+            "Caliber1143x23ACP": [
+              "5efb0cabfb3e451d70735af5"
+            ]
+          },
+          "Grenades": [
+            "618a431df1eb8e24b8741deb",
+            "617fd91e5539a84ec44ce155",
+            "58d3db5386f77426186285a0",
+            "66dae7cbeb28f0f96809f325",
+            "619256e5f8af2c1a4e1f5d92"
+          ],
+          "HealingItems": [
+            "60098ad7c2240c0fe85c570a",
+            "590c678286f77426c9660122",
+            "5e8488fa988a8701445df1e4",
+            "60098af40accd37ef2175f27",
+            "5af0454c86f7746bf20992e8"
+          ],
+          "Drugs": [
+            "5af0548586f7743a532b7e99",
+            "544fb3f34bdc2d03748b456a"
+          ],
+          "Stims": [
+            "5c0e530286f7747fa1419862",
+            "5c0e534186f7747fa1419867",
+            "5c0e531d86f7747fa23f4d42",
+            "5c0e533786f7747fa23f4d47"
+          ]
+        }
+      }
+    }
+  }
+}
