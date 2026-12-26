@@ -23,6 +23,7 @@ REPO_ROOT = SCRIPT_DIR.parent.parent
 ARCHETYPES_PATH = REPO_ROOT / "src" / "RealisticBots.Server" / "pmc_archetypes.json"
 CATALOG_PATH = REPO_ROOT / "docs" / "spt-catalog" / "catalog.json"
 EXTRA_PATH = REPO_ROOT / "docs" / "spt-catalog" / "extra.json"
+ICONS_DIR = SCRIPT_DIR / "icons"
 CACHE_DIR = SCRIPT_DIR / ".cache"
 
 MONGO_ID_RE = re.compile(r"^[a-f0-9]{24}$")
@@ -45,14 +46,15 @@ def load_bundle() -> dict:
 
 
 def fetch_and_cache_icon(item_id: str, variant: str) -> bytes | None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    # Serve any locally cached variant immediately (preferred variant first) to avoid slow CDN timeouts.
+    # Serve bundled icons first, then runtime cache, to avoid external CDN latency/blocks.
     fallback_order = [variant] + [v for v in ("grid-image", "512", "icon") if v != variant]
-    for v in fallback_order:
-        cached = CACHE_DIR / f"{item_id}-{v}.webp"
-        if cached.is_file() and cached.stat().st_size > 128:
-            return cached.read_bytes()
+    for directory in (ICONS_DIR, CACHE_DIR):
+        for v in fallback_order:
+            cached = directory / f"{item_id}-{v}.webp"
+            if cached.is_file() and cached.stat().st_size > 128:
+                return cached.read_bytes()
 
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{item_id}-{variant}.webp"
     url = f"https://assets.tarkov.dev/{item_id}-{variant}.webp"
     tmp_file = CACHE_DIR / f"{item_id}-{variant}.{os.getpid()}.tmp"
