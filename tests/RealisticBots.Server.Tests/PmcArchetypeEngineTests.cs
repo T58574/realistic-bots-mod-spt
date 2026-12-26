@@ -378,7 +378,10 @@ public sealed class PmcArchetypeEngineTests
                     }
                 }
             },
-            DefaultMapWeights = new Dictionary<string, int> { ["assault"] = 100 }
+            ArchetypeSpawnWeightsByMap = new Dictionary<string, Dictionary<string, int>>
+            {
+                ["bigmap"] = new() { ["assault"] = 100 }
+            }
         };
 
         PmcArchetypeEngine.ApplyArchetypeToBotTemplate(bot, cfg, "bigmap", "Bear", "pmcbear", new Random(1));
