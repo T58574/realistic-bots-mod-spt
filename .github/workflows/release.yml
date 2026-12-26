@@ -39,6 +39,12 @@ jobs:
           $cliVer = (Select-String -Path src/RealisticBots.Client/RealisticBotsClientPlugin.cs -Pattern 'PluginVersion\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           $cliProj = (Select-String -Path src/RealisticBots.Client/RealisticBots.Client.csproj -Pattern '<Version>([^<]+)</Version>' | Select-Object -First 1).Matches[0].Groups[1].Value
 
+          $metaGuid = (Select-String -Path src/RealisticBots.Server/ModMetadata.cs -Pattern 'ModGuid.*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $cliGuid = (Select-String -Path src/RealisticBots.Client/RealisticBotsClientPlugin.cs -Pattern 'PluginGuid\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($metaGuid -ne $cliGuid) {
+            throw "GUID mismatch between server ($metaGuid) and client ($cliGuid)"
+          }
+
           if ($metaVer -ne $ver -or $srvProj -ne $ver -or $cliVer -ne $ver -or $cliProj -ne $ver) {
             throw "Version mismatch: tag=$ver ModMetadata=$metaVer Server.csproj=$srvProj ClientPlugin=$cliVer Client.csproj=$cliProj"
           }

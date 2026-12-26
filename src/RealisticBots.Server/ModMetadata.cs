@@ -4,7 +4,7 @@ namespace RealisticBots.Server;
 
 public record ModMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.t58574.realisticbots";
+    public string ModGuid { get; init; } = "com.t58574.realistic-bots";
     public string Name { get; init; } = "RealisticBots";
     public string Author { get; init; } = "T58574";
     public List<string>? Contributors { get; init; }

@@ -11,7 +11,7 @@ namespace RealisticBots.Client;
 [BepInDependency("xyz.drakia.bigbrain", BepInDependency.DependencyFlags.HardDependency)]
 public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
-    public const string PluginGuid = "com.t58574.realisticbots.client";
+    public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
     public const string PluginVersion = "1.0.0";
     public const int MoraleLayerPriority = 76;
