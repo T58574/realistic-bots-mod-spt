@@ -2,8 +2,21 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
-## Unreleased / Next Iteration
-- Live multi-map verification of `v0.8.0` across Factory, Customs, and Shoreline (including `SeekMeds`, crippled `Extract`, `RepackMags`, player-vulnerability push, and squad cover-fire pairing).
+## [1.0.0] - 2026-12-26
+### Added
+- **Four Realistic PMC Archetypes (`pmc_archetypes.json`):** `Assault` (strict BEAR RF / USEC NATO gear split), `Recon` (open maps only, excluded on Factory/Labs/Labyrinth), `Stranded` (mixed battered gear), and `LonePro` (solo elite with suppressed rifles, top AP ammo, stims, and full med/food/water kit). Preserves native `pmcBEAR`/`pmcUSEC` roles for kill quests and dogtags, disables level-based gear scaling, and disables random junk spawn loot.
+- **Optional `WTT-Armory` & `WTT-ContentBackport` Support:** startup item validation + automatic default-preset mod-tree seeding into PMC bot tables (`SeedPresetModsIntoBotType`) for zero `BotWeaponGenerator` warnings.
+- **Factory War Waves & Map Bot Cap Overrides:** configurable `MapBotCapOverrides` and `CustomPmcWavesByMap` for active Factory firefights.
+- **Tactical Roam & Gunfire Investigation (`RealisticBotsTacticalRoamLayer`, BigBrain priority `12`):** pulls idle PMCs and Scavs out of spawn rooms and bathrooms to patrol the map and investigate nearby live gunshots (`85m` PMCs / `38m` Scavs), with squad spread (`3.5–5.5m`) and instant combat yield.
+- **Active Flank & Rear Target Switching (`EnableActiveTargetSwitching`):** breaks vanilla tunnel vision when a closer hostile shoots or sprints behind a bot.
+- **100% PMC Hostility & Anti-AFK Calibration (`ForceAllPmcsHostile`, `TunePmcResponsiveness`):** fixes SPT's 15% friendly same-faction PMC chance, cuts vanilla spawn sensor blindness (`7.8s -> 1.0s`), reduces patrol camping timers (`72–325s -> 10–40s`), and raises rear close-panic hearing radius (`1m -> 10m` for PMCs/Raiders/Rogues, `7m` for Scavs).
+- **Local PMC Loadout Visualizer (`tools/pmc-visualizer/`):** offline-icon browser UI for inspecting and editing archetype pools.
+- **Release CI/CD & Forge Publisher:** GitHub Actions CI (`ci.yml`), VirusTotal v3 release scanner (`release.yml`), local SPT 4.1 release packager (`scripts/build-release.ps1`), and Playwright Forge publisher (`scripts/publish-forge.cmd`).
+
+### Fixed & Optimized
+- **Dry weapon ping-pong & 35s combat memory (`Client v0.9.0`):** direct switch to loaded firearm slot (`BotNoAmmoSelectorPatch`), block vanilla switching back to dry guns (`BotPreventDrySlotSwitchPatch`), live `EnemyInfos` CQB threat guard during healing/repacking, and threat-angle facing in cover.
+- **Hearing & morale calibration (`Client v0.10.0`):** skipped CQB wall occlusion inside `7.5m`, raised default hearing multipliers (`0.78 / 0.72`), deduplicated `GrenadeShock` across limbs (`4.5s` cooldown), prevented `99% HP` scav hit panic and `81% HP` light-bleed retreat mid-fight.
+- **Hot-path performance (`Client v0.10.1`):** throttled `TacticalRoam` `IsActive()` to `2 Hz` and CQB linecasts to `4 Hz`, replaced `FieldInfo.SetValue` in `LookSensor` with zero-alloc `FieldRefAccess`, added `0.6s` hit-invalidated medical status caching, cached lowercase role strings, and fast-filtered `LootItems` before `NavMesh.SamplePosition`.
 
 ## v0.8.0 (Client) - 2026-12-25
 ### Fixed

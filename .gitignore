@@ -2,6 +2,8 @@ bin/
 obj/
 out/
 dist/
+dist-release/
+node_modules/
 *.user
 *.suo
 *.cache
