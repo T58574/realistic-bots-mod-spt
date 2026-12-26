@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "1.0.0";
+    public const string PluginVersion = "1.1.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -102,6 +102,13 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableSquadCoverFire { get; private set; }
     internal static ConfigEntry<bool> EnableTacticalRoam { get; private set; }
     internal static ConfigEntry<bool> EnableActiveTargetSwitching { get; private set; }
+    internal static ConfigEntry<bool> EnableFriendlyFireGuard { get; private set; }
+    internal static ConfigEntry<bool> EnableSmartTargetPriority { get; private set; }
+    internal static ConfigEntry<bool> EnablePmcFactionHostility { get; private set; }
+    internal static ConfigEntry<bool> EnableNightAndDarknessVision { get; private set; }
+    internal static ConfigEntry<float> DarknessMinVisionMultiplier { get; private set; }
+    internal static ConfigEntry<bool> EnableFoliageVisionPenalty { get; private set; }
+    internal static ConfigEntry<float> FoliageVisionMultiplier { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -183,6 +190,14 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         EnableSquadCoverFire = Config.Bind("Scenarios", "EnableSquadCoverFire", true, "When a tactical squadmate retreats to heal or scavenge a weapon, the closest healthy ally holds the line and provides cover fire instead of fleeing.");
         EnableTacticalRoam = Config.Bind("Scenarios", "EnableTacticalRoam", true, "Idle PMCs and scavs leave spawn/bathrooms to patrol the map and investigate nearby gunfire instead of camping indefinitely.");
         EnableActiveTargetSwitching = Config.Bind("Scenarios", "EnableActiveTargetSwitching", true, "Bots break vanilla tunnel vision and snap to closer visible or audible flank/rear threats.");
+        EnableFriendlyFireGuard = Config.Bind("Combat", "EnableFriendlyFireGuard", true, "Prevent squadmates and nearby friendly bots from shooting through each other (stops mid-burst and sidesteps to clear the firing lane).");
+        EnableSmartTargetPriority = Config.Bind("Combat", "EnableSmartTargetPriority", true, "Bots immediately switch off passive observers to engage enemies actively shooting or hitting them.");
+        EnablePmcFactionHostility = Config.Bind("Combat", "EnablePmcFactionHostility", true, "Guarantee opposing PMC factions (BEAR vs USEC) and PMCs vs Scavs always fight each other on every map while keeping own squadmates safe.");
+
+        EnableNightAndDarknessVision = Config.Bind("Perception", "EnableNightAndDarknessVision", true, "Reduce naked-eye bot vision in outdoor darkness and unlit indoor buildings (Interchange MEGA, dark rooms, bunkers) while preserving NVG, thermal optics, flashlights, and muzzle-flash/light giveaways.");
+        DarknessMinVisionMultiplier = Config.Bind("Perception", "DarknessMinVisionMultiplier", 0.26f, new ConfigDescription("Minimum vision distance multiplier in pitch darkness without NVG/flashlight/thermal.", new AcceptableValueRange<float>(0.15f, 0.80f)));
+        EnableFoliageVisionPenalty = Config.Bind("Perception", "EnableFoliageVisionPenalty", true, "Heavily reduce bot vision acquisition speed through dense bushes and foliage beyond CQB unless the target fires or the bot has a thermal optic.");
+        FoliageVisionMultiplier = Config.Bind("Perception", "FoliageVisionMultiplier", 0.16f, new ConfigDescription("Vision gain speed multiplier when dense foliage/bushes obscure the target.", new AcceptableValueRange<float>(0.05f, 0.85f)));
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));

@@ -67,6 +67,7 @@ public static class BotWeaponScavenger
 
     /// <summary>
     /// Returns true if a specific equipped weapon has ammo in chamber/mag OR compatible ammo/mags in storage.
+    /// Strictly excludes cartridges nested inside incompatible magazines and magazines seated in stashed weapons.
     /// </summary>
     public static bool HasAmmoForWeapon(BotOwner bot, Weapon weapon)
     {
@@ -104,14 +105,14 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count > 0)
+                if (item is Magazine mag && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag))
                 {
-                    if (IsMagazineCompatibleWithAny(mag, singleList, calibers))
+                    if (IsMagazineCompatibleWithAny(mag, singleList))
                     {
                         return true;
                     }
                 }
-                else if (item is Ammo ammo && ammo.StackObjectsCount > 0)
+                else if (item is Ammo ammo && IsLooseAmmo(ammo))
                 {
                     if (calibers != null && !string.IsNullOrEmpty(ammo.Caliber) && calibers.Contains(ammo.Caliber))
                     {
@@ -171,8 +172,58 @@ public static class BotWeaponScavenger
         return weapon.ChamberAmmoCount > 0 || weapon.GetCurrentMagazineCount() > 0;
     }
 
-    private static bool IsMagazineCompatibleWithAny(Magazine mag, List<Weapon> weapons, HashSet<string> calibers)
+    /// <summary>
+    /// Returns true only for genuinely loose ammo stacks (not cartridges seated inside a Magazine or Weapon chamber).
+    /// Prevents GetAllItems() recursive traversal from treating magazine cartridges as loose rounds.
+    /// </summary>
+    private static bool IsLooseAmmo(Ammo ammo)
     {
+        if (ammo == null || ammo.StackObjectsCount <= 0)
+        {
+            return false;
+        }
+
+        var addr = ammo.CurrentAddress;
+        if (addr == null)
+        {
+            return false;
+        }
+
+        if (string.Equals(addr.ContainerName, "cartridges", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var container = addr.Container;
+        if (container != null)
+        {
+            if (container is StackSlot)
+            {
+                return false;
+            }
+
+            var parentItem = container.ParentItem;
+            if (parentItem is Magazine or Weapon)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsMagazineSeatedInWeapon(Magazine mag)
+    {
+        return mag?.CurrentAddress?.Container?.ParentItem is Weapon;
+    }
+
+    private static bool IsMagazineCompatibleWithAny(Magazine mag, List<Weapon> weapons)
+    {
+        if (mag == null || weapons == null)
+        {
+            return false;
+        }
+
         for (var i = 0; i < weapons.Count; i++)
         {
             var magSlot = weapons[i].GetMagazineSlot();
@@ -180,11 +231,6 @@ public static class BotWeaponScavenger
             {
                 return true;
             }
-        }
-
-        if (calibers != null && mag.Cartridges?.Last is Ammo topRound && !string.IsNullOrEmpty(topRound.Caliber))
-        {
-            return calibers.Contains(topRound.Caliber);
         }
 
         return false;
@@ -303,7 +349,7 @@ public static class BotWeaponScavenger
                 foundWeapon = looseWeapon;
                 kind = ScavengeKind.LooseWeapon;
             }
-            else if (botWeapons != null && loot.Item is Magazine looseMag && looseMag.Count > 0 && IsMagazineCompatibleWithAny(looseMag, botWeapons, botCalibers))
+            else if (botWeapons != null && loot.Item is Magazine looseMag && looseMag.Count > 0 && IsMagazineCompatibleWithAny(looseMag, botWeapons))
             {
                 foundAmmo = looseMag;
                 kind = ScavengeKind.LooseAmmo;
@@ -565,13 +611,13 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count > 0 && IsMagazineCompatibleWithAny(mag, botWeapons, botCalibers))
+                if (item is Magazine mag && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag) && IsMagazineCompatibleWithAny(mag, botWeapons))
                 {
                     bestAmmo = mag;
                     return true;
                 }
 
-                if (item is Ammo ammo && ammo.StackObjectsCount > 0 && botCalibers != null && !string.IsNullOrEmpty(ammo.Caliber) && botCalibers.Contains(ammo.Caliber))
+                if (item is Ammo ammo && IsLooseAmmo(ammo) && botCalibers != null && !string.IsNullOrEmpty(ammo.Caliber) && botCalibers.Contains(ammo.Caliber))
                 {
                     bestAmmo = ammo;
                     return true;
@@ -941,7 +987,7 @@ public static class BotWeaponScavenger
 
                 foreach (var item in container.GetAllItems())
                 {
-                    if (item is Magazine mag && mag.Count == 0 && !IsMagazineCompatibleWithAny(mag, equipped, calibers))
+                    if (item is Magazine mag && mag.Count == 0 && !IsMagazineSeatedInWeapon(mag) && !IsMagazineCompatibleWithAny(mag, equipped))
                     {
                         toDrop.Add(mag);
                         if (toDrop.Count >= maxDrops)
@@ -1081,6 +1127,14 @@ public static class BotWeaponScavenger
             if (selector != null)
             {
                 selector.UpdateWeaponsList();
+
+                var handsItem = bot.GetPlayer?.HandsController?.Item;
+                var slotItem = bot.GetPlayer?.InventoryController?.Inventory?.Equipment?.GetSlot(slot)?.ContainedItem;
+                if (handsItem != null && slotItem != null && handsItem.Id == slotItem.Id)
+                {
+                    return;
+                }
+
                 selector.IsWeaponReady = false;
                 if (!selector.TryChangeToSlot(slot, slot == EquipmentSlot.FirstPrimaryWeapon, null))
                 {
@@ -1103,7 +1157,7 @@ public static class BotWeaponScavenger
     }
 
     /// <summary>
-    /// Packs a single compatible round into a partially empty spare magazine via native
+    /// Packs a single compatible loose round into a partially empty spare magazine via native
     /// Magazine.Apply(..., simulate: true) + TryRunNetworkTransaction.
     /// </summary>
     public static bool TryRepackOneRound(BotOwner bot)
@@ -1126,6 +1180,12 @@ public static class BotWeaponScavenger
 
         try
         {
+            // Extra safety: never transfer cartridges from a magazine into itself or another magazine.
+            if (!IsLooseAmmo(ammo) || IsMagazineSeatedInWeapon(mag))
+            {
+                return false;
+            }
+
             var op = mag.Apply(invController, ammo, 1, true);
             if (op.Failed)
             {
@@ -1165,12 +1225,12 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1)
+                if (item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
                 {
                     partialMags ??= new List<Magazine>(4);
                     partialMags.Add(mag);
                 }
-                else if (item is Ammo ammo && ammo.StackObjectsCount > 0)
+                else if (item is Ammo ammo && IsLooseAmmo(ammo))
                 {
                     looseAmmo ??= new List<Ammo>(4);
                     looseAmmo.Add(ammo);

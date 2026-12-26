@@ -5,12 +5,14 @@ using SPTarkov.Common.Models.Logging;
 using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.Generators.Bot;
 using SPTarkov.Server.Core.Generators.Loot;
+using SPTarkov.Server.Core.Helpers.InRaid;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Bots;
 using SPTarkov.Server.Core.Services.Bot;
+using SPTarkov.Server.Core.Services.Profile;
 
 namespace RealisticBots.Server;
 
@@ -20,6 +22,10 @@ public static class PmcArchetypeRuntime
     internal static bool DebugLogging { get; private set; }
     internal static ItemHelper? ItemHelper { get; private set; }
     internal static BotInventoryContainerService? ContainerService { get; private set; }
+    internal static ProfileActivityService? ProfileActivityService { get; private set; }
+    internal static WeatherHelper? WeatherHelper { get; private set; }
+    internal static PmcModCatalog? ModCatalog { get; private set; }
+    internal static IDictionary<MongoId, TemplateItem>? TemplateItems { get; private set; }
     internal static ISptLogger<RealisticBotsPatcher>? Logger { get; private set; }
 
     /// <summary>
@@ -43,12 +49,20 @@ public static class PmcArchetypeRuntime
         bool debugLogging,
         ItemHelper itemHelper,
         BotInventoryContainerService containerService,
+        ProfileActivityService profileActivityService,
+        WeatherHelper weatherHelper,
+        PmcModCatalog modCatalog,
+        IDictionary<MongoId, TemplateItem> templateItems,
         ISptLogger<RealisticBotsPatcher> logger)
     {
         Config = config;
         DebugLogging = debugLogging;
         ItemHelper = itemHelper;
         ContainerService = containerService;
+        ProfileActivityService = profileActivityService;
+        WeatherHelper = weatherHelper;
+        ModCatalog = modCatalog;
+        TemplateItems = templateItems;
         Logger = logger;
 
         if (!_patchesEnabled)
@@ -58,6 +72,42 @@ public static class PmcArchetypeRuntime
             new PmcGuaranteedKitLootPatch().Enable();
             _patchesEnabled = true;
         }
+    }
+
+    internal static bool IsCurrentRaidNight(string? mapId)
+    {
+        var cfg = Config;
+        if (cfg is not null && PmcArchetypeEngine.IsNightMap(cfg, mapId))
+        {
+            return true;
+        }
+
+        try
+        {
+            var raidConfig = ProfileActivityService?.GetFirstProfileActivityRaidData()?.RaidConfiguration;
+            if (raidConfig is not null)
+            {
+                if (raidConfig.IsNightRaid)
+                {
+                    return true;
+                }
+
+                if (WeatherHelper is not null)
+                {
+                    var loc = !string.IsNullOrWhiteSpace(mapId) ? mapId : (raidConfig.Location ?? string.Empty);
+                    if (WeatherHelper.IsNightTime(raidConfig.TimeVariant, loc))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Fallback gracefully to day if raid configuration is unavailable.
+        }
+
+        return false;
     }
 }
 
@@ -106,13 +156,16 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
 
         try
         {
+            var isNightRaid = PmcArchetypeRuntime.IsCurrentRaidNight(botGenerationDetails.Location);
             var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
                 botJsonTemplate,
                 cfg,
                 botGenerationDetails.Location,
                 botGenerationDetails.Side,
                 botGenerationDetails.Role,
-                Random.Shared);
+                Random.Shared,
+                isNightRaid,
+                PmcArchetypeRuntime.ModCatalog);
 
             PmcArchetypeRuntime.CurrentContext = ctx;
         }
@@ -138,10 +191,29 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
             PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = ctx.ArchetypeKey;
         }
 
+        if (PmcArchetypeRuntime.TemplateItems is not null && PmcArchetypeRuntime.ModCatalog is not null)
+        {
+            try
+            {
+                PmcModCatalog.EnsureNightAndCqbGearOnBot(
+                    bot,
+                    ctx,
+                    PmcArchetypeRuntime.TemplateItems,
+                    PmcArchetypeRuntime.ModCatalog,
+                    Random.Shared);
+            }
+            catch (Exception ex)
+            {
+                PmcArchetypeRuntime.Logger?.Warning($"[RealisticBots] Night/CQB gear guarantor warning: {ex.Message}");
+            }
+        }
+
         if (PmcArchetypeRuntime.DebugLogging)
         {
+            var envTag = ctx.IsCqbMap ? "CQB" : "OPEN";
+            var timeTag = ctx.IsNightRaid ? "NIGHT" : "DAY";
             PmcArchetypeRuntime.Logger?.Info(
-                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
+                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey} / {envTag}-{timeTag} nvg={ctx.WantNvg} therm={ctx.WantThermal} sup={ctx.WantSuppressor}] on {botGenerationDetails.Location ?? "unknown"}.");
         }
     }
 }

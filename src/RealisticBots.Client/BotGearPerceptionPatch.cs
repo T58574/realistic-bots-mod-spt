@@ -23,6 +23,7 @@ public static class BotGearPerception
         public float VisionAngleMult = 1f;
         public float StepHearingMult = 1f;
         public float GeneralHearingMult = 1f;
+        public bool HasThermalOptic;
     }
 
     private static readonly ConditionalWeakTable<BotOwner, PerceptionCache> Caches = new();
@@ -65,6 +66,16 @@ public static class BotGearPerception
         return type == AISoundType.step ? cache.StepHearingMult : cache.GeneralHearingMult;
     }
 
+    public static bool HasThermalOptic(BotOwner bot)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value || bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        return GetOrRefresh(bot).HasThermalOptic;
+    }
+
     private static PerceptionCache GetOrRefresh(BotOwner bot)
     {
         var cache = Caches.GetOrCreateValue(bot);
@@ -85,6 +96,7 @@ public static class BotGearPerception
         cache.VisionAngleMult = 1f;
         cache.StepHearingMult = 1f;
         cache.GeneralHearingMult = 1f;
+        cache.HasThermalOptic = false;
 
         try
         {
@@ -133,6 +145,27 @@ public static class BotGearPerception
                         {
                             worstDeaf = armor.Deaf;
                         }
+                    }
+
+                    if (!cache.HasThermalOptic
+                        && subItem.TryGetItemComponent<ThermalVisionComponent>(out var tv)
+                        && tv != null
+                        && (tv.Togglable == null || tv.Togglable.On))
+                    {
+                        cache.HasThermalOptic = true;
+                    }
+                }
+            }
+
+            // Also detect thermal optics mounted on the bot's currently held weapon (FLIR, REAP-IR, Echo1, Zeus, etc.).
+            if (!cache.HasThermalOptic && bot.WeaponManager?.CurrentWeapon is Weapon curWeapon)
+            {
+                foreach (var mod in curWeapon.GetAllItems())
+                {
+                    if (mod.TryGetItemComponent<ThermalVisionComponent>(out _))
+                    {
+                        cache.HasThermalOptic = true;
+                        break;
                     }
                 }
             }
@@ -220,7 +253,9 @@ public static class BotGearVisionPatch
             state.Captured = true;
         }
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value)
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+            || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
+                && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
         {
             if (VisibleAngleRef != null && Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
             {
@@ -231,19 +266,84 @@ public static class BotGearVisionPatch
             return;
         }
 
-        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var distMult, out var angleMult);
+        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var gearDistMult, out var gearAngleMult);
+        BotNightAndFoliageVision.GetDarknessVisionModifiers(
+            __instance,
+            __instance._botOwner,
+            out var darkDistMult,
+            out var darkAngleMult,
+            out var darkMaxCap);
 
-        if (distMult < 0.999f)
+        var combinedDistMult = gearDistMult * darkDistMult;
+        var combinedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
+
+        if (combinedDistMult < 0.999f)
         {
-            __instance.VisibleDist *= distMult;
-            __instance.ClearVisibleDist *= distMult;
+            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
+            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * combinedDistMult);
+            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * combinedDistMult);
+        }
+
+        if (!float.IsPositiveInfinity(darkMaxCap))
+        {
+            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, darkMaxCap);
+            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, darkMaxCap);
         }
 
         // Direct zero-alloc field write, only when angle multiplier actually changes.
-        if (VisibleAngleRef != null && Mathf.Abs(angleMult - state.LastAppliedAngleMult) > 0.001f)
+        if (VisibleAngleRef != null && Mathf.Abs(combinedAngleMult - state.LastAppliedAngleMult) > 0.001f)
         {
-            VisibleAngleRef(__instance) = state.BaseVisibleAngle * angleMult;
-            state.LastAppliedAngleMult = angleMult;
+            VisibleAngleRef(__instance) = state.BaseVisibleAngle * combinedAngleMult;
+            state.LastAppliedAngleMult = combinedAngleMult;
         }
+    }
+}
+
+/// <summary>
+/// Guards LookSensor.UpdateLook against destroyed/disposed bot transforms, preventing per-frame
+/// BifacialTransform.get_position NullReferenceExceptions and unregistering orphaned sensors from AITaskManager.
+/// </summary>
+[HarmonyPatch(typeof(LookSensor), nameof(LookSensor.UpdateLook))]
+public static class LookSensorSafetyPatch
+{
+    private static bool Prefix(LookSensor __instance)
+    {
+        if (__instance == null)
+        {
+            return false;
+        }
+
+        var bot = __instance._botOwner;
+        if (bot == null
+            || bot.IsDead
+            || IsTransformDestroyed(__instance._ownerTransform)
+            || IsTransformDestroyed(__instance._weaponRootTransform))
+        {
+            try
+            {
+                if (__instance is IAITaskUpdatable task)
+                {
+                    __instance._taskManager?.UnregisterRegularTask(task);
+                }
+            }
+            catch
+            {
+                // Keep AI update loop clean.
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsTransformDestroyed(BifacialTransform bt)
+    {
+        if (bt == null)
+        {
+            return true;
+        }
+
+        return !bt.UseImitation && bt.Original == null;
     }
 }

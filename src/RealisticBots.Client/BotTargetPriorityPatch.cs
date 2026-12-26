@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using EFT;
+using HarmonyLib;
+using UnityEngine;
+
+namespace RealisticBots.Client;
+
+/// <summary>
+/// Tracks live per-attacker threat activity (hits taken & gunfire near bots) so PMCs,
+/// bosses, and scavs immediately drop passive observers and engage whoever is actively
+/// shooting or damaging them, with hysteresis to avoid spin-thrashing in crossfire.
+/// Also records recent player/bot gunfire timestamps for darkness & bush vision giveaways.
+/// </summary>
+public static class BotTargetPriorityTracker
+{
+    private sealed class ThreatRecord
+    {
+        public float LastHitUsTime = -999f;
+        public float LastShotNearUsTime = -999f;
+        public float RecentDamage;
+    }
+
+    private sealed class BotPriorityState
+    {
+        public readonly Dictionary<int, ThreatRecord> Threats = new(6);
+        public int ForcedTargetId = -1;
+        public float ForcedUntil;
+        public float LastSwitchTime = -999f;
+    }
+
+    private sealed class GlobalShotRecord
+    {
+        public float LastAnyShotTime = -999f;
+        public float LastLoudShotTime = -999f;
+    }
+
+    private static readonly ConditionalWeakTable<BotOwner, BotPriorityState> BotStates = new();
+    private static readonly Dictionary<int, GlobalShotRecord> GlobalShots = new(32);
+    private static readonly object GlobalShotsLock = new();
+    private static float _lastGlobalShotTimestamp;
+
+    public static void RecordGlobalShot(IPlayer shooter, bool isUnsuppressed)
+    {
+        if (shooter == null)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var id = shooter.Id;
+        lock (GlobalShotsLock)
+        {
+            // Clear stale records automatically when a new raid starts or map grows large.
+            if (now < _lastGlobalShotTimestamp - 1f || GlobalShots.Count > 128)
+            {
+                GlobalShots.Clear();
+            }
+
+            _lastGlobalShotTimestamp = now;
+
+            if (!GlobalShots.TryGetValue(id, out var rec))
+            {
+                rec = new GlobalShotRecord();
+                GlobalShots[id] = rec;
+            }
+
+            rec.LastAnyShotTime = now;
+            if (isUnsuppressed)
+            {
+                rec.LastLoudShotTime = now;
+            }
+        }
+    }
+
+    public static bool FiredRecently(int playerId, float windowSeconds, bool unsuppressedOnly)
+    {
+        var now = Time.time;
+        lock (GlobalShotsLock)
+        {
+            if (!GlobalShots.TryGetValue(playerId, out var rec))
+            {
+                return false;
+            }
+
+            var t = unsuppressedOnly ? rec.LastLoudShotTime : rec.LastAnyShotTime;
+            return now >= t && now - t <= windowSeconds;
+        }
+    }
+
+    public static void RecordEnemyShotNearBot(BotOwner bot, IPlayer shooter, float sqrDist)
+    {
+        if (bot == null || bot.IsDead || shooter == null || sqrDist > 45f * 45f)
+        {
+            return;
+        }
+
+        var enemies = bot.EnemiesController;
+        if (enemies == null || !enemies.IsEnemy(shooter))
+        {
+            return;
+        }
+
+        var state = BotStates.GetOrCreateValue(bot);
+        var rec = GetOrCreateThreat(state, shooter.Id);
+        rec.LastShotNearUsTime = Time.time;
+    }
+
+    /// <summary>
+    /// Called from BotMemory.GetHit: immediately switches GoalEnemy to the active attacker
+    /// whenever the current GoalEnemy is passive (hasn't shot/hit us recently) or not visible.
+    /// </summary>
+    public static void OnBotHitBy(BotOwner bot, IPlayer attacker, float damage)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+            || !RealisticBotsClientPlugin.EnableSmartTargetPriority.Value
+            || bot == null
+            || bot.IsDead
+            || attacker == null
+            || ReferenceEquals(attacker, bot.GetPlayer)
+            || attacker.HealthController?.IsAlive != true)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = BotStates.GetOrCreateValue(bot);
+        var rec = GetOrCreateThreat(state, attacker.Id);
+        if (now - rec.LastHitUsTime > 6f)
+        {
+            rec.RecentDamage = 0f;
+        }
+
+        rec.LastHitUsTime = now;
+        rec.LastShotNearUsTime = now;
+        rec.RecentDamage += Math.Max(1f, damage);
+
+        var enemies = bot.EnemiesController;
+        if (enemies?.EnemyInfos == null || !enemies.EnemyInfos.TryGetValue(attacker, out var attackerInfo) || attackerInfo == null)
+        {
+            return;
+        }
+
+        var memory = bot.Memory;
+        if (memory == null)
+        {
+            return;
+        }
+
+        var current = memory.GoalEnemy;
+        if (current != null && current.Person != null && current.Person.Id == attacker.Id)
+        {
+            state.ForcedTargetId = attacker.Id;
+            state.ForcedUntil = Math.Max(state.ForcedUntil, now + 3.5f);
+            return;
+        }
+
+        var shouldSwitch = current == null || current.Person == null || current.Person.HealthController?.IsAlive != true;
+        if (!shouldSwitch && current != null)
+        {
+            var curId = current.Person.Id;
+            var curHitRecently = state.Threats.TryGetValue(curId, out var curRec) && (now - curRec.LastHitUsTime <= 4.0f);
+            var curFiredRecently = curRec != null && (now - curRec.LastShotNearUsTime <= 3.0f);
+
+            // Switch immediately if current target isn't actively fighting us, OR isn't visible, OR attacker is much closer.
+            if (!curHitRecently && (!curFiredRecently || !current.IsVisible))
+            {
+                shouldSwitch = true;
+            }
+            else if (!current.IsVisible && attackerInfo.Distance + 4f < current.Distance)
+            {
+                shouldSwitch = true;
+            }
+        }
+
+        if (!shouldSwitch)
+        {
+            return;
+        }
+
+        memory.GoalEnemy = attackerInfo;
+        state.ForcedTargetId = attacker.Id;
+        state.ForcedUntil = now + 3.5f;
+        state.LastSwitchTime = now;
+
+        var attackerPos = attacker.Position;
+        if (attackerPos != Vector3.zero)
+        {
+            BotFleeController.RecordCombatMemory(bot, attackerPos, attacker);
+            bot.Steering?.LookToPoint(attackerPos + Vector3.up * 1.15f);
+        }
+
+        if (RealisticBotsClientPlugin.DebugLogging.Value)
+        {
+            var role = BotFleeController.GetLowerRole(bot);
+            RealisticBotsClientPlugin.Log.LogInfo(
+                $"Target priority switch on '{role}' -> active attacker ({attackerInfo.Distance:0.0}m, dmg={damage:0}).");
+        }
+    }
+
+    /// <summary>
+    /// Post-processes BotCalcGoal.CalcGoalForBot so bots prioritize active shooters over passive
+    /// observers while preserving hysteresis to prevent target-flipping thrash.
+    /// </summary>
+    public static void ReevaluateGoalEnemy(BotOwner bot)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+            || !RealisticBotsClientPlugin.EnableSmartTargetPriority.Value
+            || bot == null
+            || bot.IsDead)
+        {
+            return;
+        }
+
+        var memory = bot.Memory;
+        var infos = bot.EnemiesController?.EnemyInfos;
+        if (memory == null || infos == null || infos.Count <= 1)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = BotStates.GetOrCreateValue(bot);
+        var current = memory.GoalEnemy;
+
+        // 1. Honor recent hit-retaliation lock so vanilla CalcGoal doesn't snap back to a passive player on the next frame.
+        if (state.ForcedTargetId >= 0 && now < state.ForcedUntil)
+        {
+            EnemyInfo forcedInfo = null;
+            foreach (var kv in infos)
+            {
+                if (kv.Key != null && kv.Key.Id == state.ForcedTargetId && kv.Key.HealthController?.IsAlive == true)
+                {
+                    forcedInfo = kv.Value;
+                    break;
+                }
+            }
+
+            if (forcedInfo != null)
+            {
+                if (current == null || current.Person == null || current.Person.Id != state.ForcedTargetId)
+                {
+                    memory.GoalEnemy = forcedInfo;
+                }
+
+                return;
+            }
+
+            state.ForcedTargetId = -1;
+            state.ForcedUntil = 0f;
+        }
+
+        // 2. Hysteresis cooldown between voluntary switches (unless current target died or vanished).
+        var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
+        if (currentAlive && now - state.LastSwitchTime < 1.6f)
+        {
+            return;
+        }
+
+        // Check whether ANY known alive enemy is actively shooting/hitting us right now.
+        var hasAnyActiveAttacker = false;
+        foreach (var kv in infos)
+        {
+            var person = kv.Key;
+            var info = kv.Value;
+            if (person == null || info == null || person.HealthController?.IsAlive != true)
+            {
+                continue;
+            }
+
+            if (IsActivelyThreateningUs(state, person.Id, info, now))
+            {
+                hasAnyActiveAttacker = true;
+                break;
+            }
+        }
+
+        if (!hasAnyActiveAttacker)
+        {
+            return;
+        }
+
+        EnemyInfo bestInfo = null;
+        var bestScore = float.PositiveInfinity;
+        var currentId = currentAlive ? current.Person.Id : -1;
+
+        foreach (var kv in infos)
+        {
+            var person = kv.Key;
+            var info = kv.Value;
+            if (person == null || info == null || person.HealthController?.IsAlive != true)
+            {
+                continue;
+            }
+
+            var dist = info.Distance > 0.1f ? info.Distance : Vector3.Distance(bot.Position, person.Position);
+            if (dist > 140f && !info.IsVisible)
+            {
+                continue;
+            }
+
+            var pid = person.Id;
+            state.Threats.TryGetValue(pid, out var rec);
+
+            var hitAge = rec != null ? now - rec.LastHitUsTime : 999f;
+            var shotAge = rec != null ? now - rec.LastShotNearUsTime : 999f;
+            var globalShot = FiredRecently(pid, 3.5f, unsuppressedOnly: false);
+
+            var score = dist;
+
+            if (hitAge <= 5.5f)
+            {
+                score -= 45f;
+            }
+            else if (shotAge <= 3.5f || (globalShot && dist <= 45f))
+            {
+                score -= 24f;
+            }
+            else
+            {
+                // Passive target while another enemy is actively attacking us!
+                score += 30f;
+            }
+
+            if (info.IsVisible && info.CanShoot)
+            {
+                score -= 16f;
+            }
+            else if (info.IsVisible)
+            {
+                score -= 8f;
+            }
+
+            if (pid == currentId)
+            {
+                score -= 5f;
+            }
+
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestInfo = info;
+            }
+        }
+
+        if (bestInfo != null && bestInfo.Person != null && bestInfo.Person.Id != currentId)
+        {
+            memory.GoalEnemy = bestInfo;
+            state.LastSwitchTime = now;
+            var pos = bestInfo.CurrPosition != Vector3.zero ? bestInfo.CurrPosition : bestInfo.Person.Position;
+            if (pos != Vector3.zero)
+            {
+                BotFleeController.RecordCombatMemory(bot, pos, bestInfo.Person);
+            }
+        }
+    }
+
+    private static bool IsActivelyThreateningUs(BotPriorityState state, int enemyId, EnemyInfo info, float now)
+    {
+        if (state.Threats.TryGetValue(enemyId, out var rec))
+        {
+            if (now - rec.LastHitUsTime <= 5.5f || now - rec.LastShotNearUsTime <= 3.5f)
+            {
+                return true;
+            }
+        }
+
+        return info.Distance <= 45f && FiredRecently(enemyId, 3.5f, unsuppressedOnly: false);
+    }
+
+    private static ThreatRecord GetOrCreateThreat(BotPriorityState state, int enemyId)
+    {
+        if (!state.Threats.TryGetValue(enemyId, out var rec))
+        {
+            rec = new ThreatRecord();
+            state.Threats[enemyId] = rec;
+        }
+
+        return rec;
+    }
+}
+
+[HarmonyPatch(typeof(BotCalcGoal), nameof(BotCalcGoal.CalcGoalForBot))]
+public static class BotCalcGoalPriorityPatch
+{
+    private static void Postfix(BotCalcGoal __instance)
+    {
+        if (__instance == null)
+        {
+            return;
+        }
+
+        BotTargetPriorityTracker.ReevaluateGoalEnemy(__instance._owner);
+    }
+}

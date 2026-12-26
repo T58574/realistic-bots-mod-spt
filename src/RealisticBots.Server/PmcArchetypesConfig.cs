@@ -12,9 +12,34 @@ public sealed class PmcArchetypesConfig
     public bool EnableOptionalWttPools { get; set; } = true;
     public bool ValidateOptionalItemsOnStartup { get; set; } = true;
 
+    /// <summary>
+    /// Closed/indoor CQB maps that use CQB weapon pools, 1x optics only, high suppressor & tactical device chances.
+    /// </summary>
+    public List<string> CqbMaps { get; set; } =
+    [
+        "factory4_day",
+        "factory4_night",
+        "factory_event",
+        "laboratory",
+        "laboratory_dark",
+        "laboratory_event",
+        "labyrinth",
+        "terminal"
+    ];
+
+    /// <summary>
+    /// Maps that are always dark/night regardless of time-of-day selector.
+    /// </summary>
+    public List<string> NightMaps { get; set; } =
+    [
+        "factory4_night",
+        "laboratory_dark"
+    ];
+
     public Dictionary<string, Dictionary<string, int>> ArchetypeSpawnWeightsByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, MapBotCapOverride> MapBotCapOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, List<CustomPmcWaveConfig>> CustomPmcWavesByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<CustomPmcWaveConfig>> AdditionalPmcWavesByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, PmcArchetypeProfile> Archetypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -49,6 +74,19 @@ public sealed class PmcArchetypeProfile
     public double SuppressorChancePercent { get; set; } = 35;
     public double OpticChancePercent { get; set; } = 70;
     public double TacticalDeviceChancePercent { get; set; } = 50;
+
+    // CQB environment overrides (applied automatically on CqbMaps)
+    public double? CqbSuppressorChancePercent { get; set; }
+    public double? CqbOpticChancePercent { get; set; }
+    public double? CqbTacticalDeviceChancePercent { get; set; }
+    public bool CqbOnlyOneXOptics { get; set; } = true;
+
+    // Night raid overrides (applied on NightMaps or whenever RaidConfiguration.IsNightRaid is true)
+    public double? NightSuppressorChancePercent { get; set; }
+    public double? NightTacticalDeviceChancePercent { get; set; }
+    public double NightNvgChancePercent { get; set; } = 85;
+    public double NightThermalChancePercent { get; set; } = 15;
+
     public double ArmorOrArmoredRigChancePercent { get; set; } = 100;
     public double ArmoredRigVsVestRatioPercent { get; set; } = 50;
     public double HelmetChancePercent { get; set; } = 80;
@@ -65,16 +103,16 @@ public sealed class PmcArchetypeProfile
 
 public sealed class PmcGenerationCounts
 {
-    public CountRange PrimaryMagazines { get; set; } = new() { Min = 3, Max = 5 };
+    public CountRange PrimaryMagazines { get; set; } = new() { Min = 3, Max = 4 };
     public CountRange SecondaryMagazines { get; set; } = new() { Min = 1, Max = 2 };
     public CountRange Grenades { get; set; } = new() { Min = 1, Max = 3 };
     public CountRange Medkits { get; set; } = new() { Min = 1, Max = 1 };
     public CountRange Tourniquets { get; set; } = new() { Min = 1, Max = 1 };
     public CountRange Bandages { get; set; } = new() { Min = 1, Max = 1 };
-    public CountRange Splints { get; set; } = new() { Min = 1, Max = 1 };
-    public CountRange Drugs { get; set; } = new() { Min = 1, Max = 1 };
+    public CountRange Splints { get; set; } = new() { Min = 0, Max = 1 };
+    public CountRange Drugs { get; set; } = new() { Min = 0, Max = 1 };
     public CountRange Stims { get; set; } = new() { Min = 0, Max = 1 };
-    public CountRange Drinks { get; set; } = new() { Min = 1, Max = 1 };
+    public CountRange Drinks { get; set; } = new() { Min = 0, Max = 1 };
     public CountRange Food { get; set; } = new() { Min = 0, Max = 1 };
 }
 
@@ -89,6 +127,8 @@ public sealed class PmcFactionLoadout
     public bool StrictFactionGear { get; set; }
 
     public List<string> PrimaryWeapons { get; set; } = [];
+    public List<string> CqbPrimaryWeapons { get; set; } = [];
+    public List<string> OpenPrimaryWeapons { get; set; } = [];
     public List<string> OptionalWttPrimaryWeapons { get; set; } = [];
     public List<string> SecondarySmgs { get; set; } = [];
     public List<string> Sidearms { get; set; } = [];
@@ -118,7 +158,17 @@ public sealed class PmcFactionLoadout
     public List<string> ClothingBodyUsec { get; set; } = [];
     public List<string> ClothingFeetUsec { get; set; } = [];
 
+    /// <summary>
+    /// Equal-weight fallback ammo pools by caliber. Prefer AmmoWeights for rarity-weighted ammo tiers.
+    /// </summary>
     public Dictionary<string, List<string>> Ammo { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Weighted ammo pools by caliber (caliber -> { ammoTemplateId: relativeWeight }).
+    /// Takes precedence over Ammo when populated for a caliber.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, int>> AmmoWeights { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public List<string> Grenades { get; set; } = [];
     public List<string> Medkits { get; set; } = [];
     public List<string> Tourniquets { get; set; } = [];
@@ -145,4 +195,10 @@ public sealed class PmcRolledContext
     public required string Faction { get; init; }
     public required PmcArchetypeProfile Profile { get; init; }
     public required PmcFactionLoadout Loadout { get; init; }
+    public bool IsCqbMap { get; init; }
+    public bool IsNightRaid { get; init; }
+    public bool WantNvg { get; init; }
+    public bool WantThermal { get; init; }
+    public bool WantSuppressor { get; init; }
+    public bool WantFlashlight { get; init; }
 }

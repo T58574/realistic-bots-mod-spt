@@ -1,4 +1,5 @@
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Bot.GlobalSettings;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
@@ -8,53 +9,245 @@ namespace RealisticBots.Server;
 
 public static class PmcArchetypeEngine
 {
+    private static readonly string[] ScavAndRaiderEnemies = ["assault", "assaultGroup", "pmcBot"];
+
+    private static readonly HashSet<string> NonPlayableLocationIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "hideout",
+        "develop",
+        "privatearea",
+        "suburbs",
+        "town"
+    };
+
     /// <summary>
-    /// Forces 100% PMC hostility across same-faction and cross-faction encounters so AI BEAR/USEC
-    /// never spawn passive/friendly toward the player and ignore them until shot.
+    /// Backwards-compatible overload patching PmcConfig hostility only.
     /// </summary>
     public static int ApplyPmcHostility(PmcConfig pmcConfig)
     {
-        if (pmcConfig.HostilitySettings is null || pmcConfig.HostilitySettings.Count == 0)
+        return ApplyPmcHostility(pmcConfig, botTypes: null, locations: null);
+    }
+
+    /// <summary>
+    /// Forces 100% PMC hostility across opposing factions (BEAR vs USEC), same-faction squads,
+    /// scavs, and player encounters across ALL three SPT 4.1.x layers:
+    /// 1) PmcConfig.HostilitySettings (applied by LocationLifecycleService.AdjustBotHostilitySettings),
+    /// 2) BotType.BotDifficulty.Mind (DefaultHostilityRule ENEMY_BOT_TYPES),
+    /// 3) Location.Base.BotLocationModifier.AdditionalHostilitySettings across every playable map
+    ///    (including maps like Sandbox where AdditionalHostilitySettings was null and scav Neutral lists).
+    /// </summary>
+    public static int ApplyPmcHostility(
+        PmcConfig pmcConfig,
+        IDictionary<string, BotType?>? botTypes,
+        IEnumerable<KeyValuePair<string, Location>>? locations)
+    {
+        var updated = 0;
+
+        // Layer 1: PmcConfig.HostilitySettings
+        if (pmcConfig.HostilitySettings is { Count: > 0 })
         {
-            return 0;
+            foreach (var (key, settings) in pmcConfig.HostilitySettings)
+            {
+                if (settings is null) continue;
+
+                var isBear = key.Equals("pmcbear", StringComparison.OrdinalIgnoreCase);
+                var isUsec = key.Equals("pmcusec", StringComparison.OrdinalIgnoreCase);
+                if (!isBear && !isUsec) continue;
+
+                var opposingRole = isBear ? "pmcUSEC" : "pmcBEAR";
+                var ownRole = isBear ? "pmcBEAR" : "pmcUSEC";
+
+                settings.BearEnemyChance = 100;
+                settings.UsecEnemyChance = 100;
+                settings.SavageEnemyChance = 100;
+                settings.SavagePlayerBehaviour = "AlwaysEnemies";
+
+                settings.AdditionalEnemyTypes ??= [];
+                AddUniqueIgnoreCase(settings.AdditionalEnemyTypes, opposingRole);
+                foreach (var enemy in ScavAndRaiderEnemies)
+                {
+                    AddUniqueIgnoreCase(settings.AdditionalEnemyTypes, enemy);
+                }
+
+                if (settings.AdditionalFriendlyTypes is not null)
+                {
+                    settings.AdditionalFriendlyTypes.RemoveAll(r =>
+                        string.Equals(r, opposingRole, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(r, "assault", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(r, "assaultGroup", StringComparison.OrdinalIgnoreCase));
+                }
+
+                settings.ChancedEnemies ??= [];
+                UpsertChancedEnemy(settings.ChancedEnemies, ownRole, 100);
+                UpsertChancedEnemy(settings.ChancedEnemies, opposingRole, 100);
+                UpsertChancedEnemy(settings.ChancedEnemies, "assault", 100);
+                UpsertChancedEnemy(settings.ChancedEnemies, "assaultGroup", 100);
+
+                updated++;
+            }
         }
 
-        var updated = 0;
-        foreach (var (key, settings) in pmcConfig.HostilitySettings)
+        // Layer 2: BotType Mind ENEMY_BOT_TYPES (used by DefaultHostilityRule on client)
+        if (botTypes is not null)
         {
-            if (settings is null)
+            var scavRoles = new[]
             {
-                continue;
-            }
+                WildSpawnType.assault,
+                WildSpawnType.assaultGroup,
+                WildSpawnType.pmcBot
+            };
 
-            if (!key.Equals("pmcbear", StringComparison.OrdinalIgnoreCase)
-                && !key.Equals("pmcusec", StringComparison.OrdinalIgnoreCase))
+            foreach (var (roleKey, opposingRole) in new[]
             {
-                continue;
-            }
-
-            settings.BearEnemyChance = 100;
-            settings.UsecEnemyChance = 100;
-            settings.SavageEnemyChance = 100;
-            settings.SavagePlayerBehaviour = "AlwaysEnemies";
-
-            if (settings.ChancedEnemies is not null)
+                ("pmcbear", WildSpawnType.pmcUSEC),
+                ("pmcusec", WildSpawnType.pmcBEAR)
+            })
             {
-                foreach (var ce in settings.ChancedEnemies)
+                var botType = FindBotTypeIgnoreCase(botTypes, roleKey);
+                if (botType?.BotDifficulty is null) continue;
+
+                foreach (var diff in botType.BotDifficulty.Values)
                 {
-                    if (ce is null) continue;
-                    if (string.Equals(ce.Role, "pmcBEAR", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(ce.Role, "pmcUSEC", StringComparison.OrdinalIgnoreCase))
+                    var mind = diff?.Mind;
+                    if (mind is null) continue;
+
+                    mind.EnemyBotTypes ??= [];
+                    if (!mind.EnemyBotTypes.Contains(opposingRole)) mind.EnemyBotTypes.Add(opposingRole);
+                    foreach (var enemy in scavRoles)
                     {
-                        ce.EnemyChance = 100;
+                        if (!mind.EnemyBotTypes.Contains(enemy)) mind.EnemyBotTypes.Add(enemy);
                     }
+
+                    mind.WarnBotTypes?.RemoveAll(r =>
+                        r == opposingRole || r == WildSpawnType.assault || r == WildSpawnType.assaultGroup);
+
+                    mind.FriendlyBotTypes?.RemoveAll(r =>
+                        r == opposingRole || r == WildSpawnType.assault || r == WildSpawnType.assaultGroup);
+
+                    mind.DefaultBearBehaviour = BotGlobalsMindSettings.EWarnBehaviour.AlwaysEnemies;
+                    mind.DefaultUsecBehaviour = BotGlobalsMindSettings.EWarnBehaviour.AlwaysEnemies;
+                    mind.DefaultSavageBehaviour = BotGlobalsMindSettings.EWarnBehaviour.AlwaysEnemies;
                 }
             }
+        }
 
-            updated++;
+        // Layer 3: Per-location BotLocationModifier.AdditionalHostilitySettings
+        if (locations is not null)
+        {
+            foreach (var (locKey, location) in locations)
+            {
+                if (NonPlayableLocationIds.Contains(locKey)) continue;
+                var modifier = location?.Base?.BotLocationModifier;
+                if (modifier is null) continue;
+
+                var list = modifier.AdditionalHostilitySettings is null
+                    ? new List<AdditionalHostilitySettings>()
+                    : modifier.AdditionalHostilitySettings.ToList();
+
+                EnsureLocationPmcHostility(list, "pmcBEAR", "pmcUSEC");
+                EnsureLocationPmcHostility(list, "pmcUSEC", "pmcBEAR");
+
+                // Make regular scavs actively hostile to AI PMCs instead of Neutral
+                foreach (var entry in list)
+                {
+                    if (entry is null) continue;
+                    if (string.Equals(entry.BotRole, "assault", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(entry.BotRole, "assaultGroup", StringComparison.OrdinalIgnoreCase))
+                    {
+                        entry.AlwaysEnemies ??= [];
+                        entry.AlwaysEnemies.Add("pmcBEAR");
+                        entry.AlwaysEnemies.Add("pmcUSEC");
+                        entry.Neutral?.Remove("pmcBEAR");
+                        entry.Neutral?.Remove("pmcUSEC");
+                        entry.AlwaysFriends?.Remove("pmcBEAR");
+                        entry.AlwaysFriends?.Remove("pmcUSEC");
+                    }
+                }
+
+                modifier.AdditionalHostilitySettings = list;
+            }
         }
 
         return updated;
+    }
+
+    private static void EnsureLocationPmcHostility(
+        List<AdditionalHostilitySettings> entries,
+        string botRole,
+        string opposingRole)
+    {
+        var entry = entries.FirstOrDefault(e =>
+            e is not null && string.Equals(e.BotRole, botRole, StringComparison.OrdinalIgnoreCase));
+
+        if (entry is null)
+        {
+            entry = new AdditionalHostilitySettings
+            {
+                BotRole = botRole,
+                AlwaysEnemies = [],
+                AlwaysFriends = [],
+                Neutral = [],
+                ChancedEnemies = []
+            };
+            entries.Add(entry);
+        }
+
+        entry.AlwaysEnemies ??= [];
+        entry.AlwaysEnemies.Add(opposingRole);
+        foreach (var enemy in ScavAndRaiderEnemies)
+        {
+            entry.AlwaysEnemies.Add(enemy);
+        }
+
+        entry.AlwaysFriends?.Remove(opposingRole);
+        entry.AlwaysFriends?.Remove("assault");
+        entry.AlwaysFriends?.Remove("assaultGroup");
+        entry.Neutral?.Remove(opposingRole);
+        entry.Neutral?.Remove("assault");
+        entry.Neutral?.Remove("assaultGroup");
+        if (entry.Warn is not null)
+        {
+            entry.Warn = entry.Warn
+                .Where(r => !string.Equals(r, opposingRole, StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(r, "assault", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(r, "assaultGroup", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        entry.ChancedEnemies ??= [];
+        UpsertChancedEnemy(entry.ChancedEnemies, botRole, 100);
+        UpsertChancedEnemy(entry.ChancedEnemies, opposingRole, 100);
+        UpsertChancedEnemy(entry.ChancedEnemies, "assault", 100);
+        UpsertChancedEnemy(entry.ChancedEnemies, "assaultGroup", 100);
+
+        entry.BearPlayerBehaviour = "AlwaysEnemies";
+        entry.UsecPlayerBehaviour = "AlwaysEnemies";
+        entry.SavagePlayerBehaviour = "AlwaysEnemies";
+        entry.BearEnemyChance = 100;
+        entry.UsecEnemyChance = 100;
+        entry.SavageEnemyChance = 100;
+    }
+
+    private static void AddUniqueIgnoreCase(List<string> list, string value)
+    {
+        if (!list.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
+        {
+            list.Add(value);
+        }
+    }
+
+    private static void UpsertChancedEnemy(List<ChancedEnemy> list, string role, int chance)
+    {
+        var existing = list.FirstOrDefault(c =>
+            c is not null && string.Equals(c.Role, role, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            existing.EnemyChance = chance;
+        }
+        else
+        {
+            list.Add(new ChancedEnemy { Role = role, EnemyChance = chance });
+        }
     }
 
     /// <summary>
@@ -64,7 +257,7 @@ public static class PmcArchetypeEngine
     public static int ApplyPmcResponsiveness(IDictionary<string, BotType?> botTypes)
     {
         var touched = 0;
-        var tacticalRoles = new[] { "pmcbear", "pmcusec", "bear", "usec", "pmcbot", "exusec" };
+        var tacticalRoles = new[] { "pmcbear", "pmcusec", "pmcbot", "exusec" };
 
         foreach (var role in tacticalRoles)
         {
@@ -212,6 +405,8 @@ public static class PmcArchetypeEngine
             foreach (var fac in arch.Factions.Values)
             {
                 foreach (var id in fac.PrimaryWeapons) ids.Add(id);
+                foreach (var id in fac.CqbPrimaryWeapons) ids.Add(id);
+                foreach (var id in fac.OpenPrimaryWeapons) ids.Add(id);
                 foreach (var id in fac.OptionalWttPrimaryWeapons) ids.Add(id);
                 foreach (var id in fac.SecondarySmgs) ids.Add(id);
                 foreach (var id in fac.Sidearms) ids.Add(id);
@@ -280,6 +475,77 @@ public static class PmcArchetypeEngine
 
         return addedLinks;
     }
+
+    public static int SeedRequiredModsIntoBotType(
+        BotType botType,
+        IEnumerable<MongoId> rootWeaponIds,
+        Func<MongoId, Dictionary<string, HashSet<MongoId>>?> getRequiredMods)
+    {
+        var mods = botType.BotInventory.Mods;
+        var addedLinks = 0;
+        var visited = new HashSet<MongoId>();
+        var queue = new Queue<MongoId>();
+
+        foreach (var root in rootWeaponIds)
+        {
+            if (visited.Add(root))
+            {
+                queue.Enqueue(root);
+            }
+        }
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            var requiredBySlot = getRequiredMods(current);
+            if (requiredBySlot is null || requiredBySlot.Count == 0)
+            {
+                continue;
+            }
+
+            if (!mods.TryGetValue(current, out var slotMap))
+            {
+                slotMap = new Dictionary<string, HashSet<MongoId>>();
+                mods[current] = slotMap;
+            }
+
+            foreach (var (slotName, candidates) in requiredBySlot)
+            {
+                if (candidates is null || candidates.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!slotMap.TryGetValue(slotName, out var allowed))
+                {
+                    allowed = [];
+                    slotMap[slotName] = allowed;
+                }
+
+                if (allowed.Count == 0)
+                {
+                    foreach (var modTpl in candidates)
+                    {
+                        if (allowed.Add(modTpl))
+                        {
+                            addedLinks++;
+                        }
+                    }
+                }
+
+                foreach (var modTpl in allowed)
+                {
+                    if (visited.Add(modTpl))
+                    {
+                        queue.Enqueue(modTpl);
+                    }
+                }
+            }
+        }
+
+        return addedLinks;
+    }
+
     public static PmcValidationSummary SanitizeAndValidatePools(
         PmcArchetypesConfig config,
         Func<string, bool> isItemInDb,
@@ -295,6 +561,8 @@ public static class PmcArchetypeEngine
                 string ctx = $"{archName}.{facName}";
 
                 FilterList(fac.PrimaryWeapons, isWeaponModdable, isOptional: false, $"{ctx}.PrimaryWeapons", summary);
+                FilterList(fac.CqbPrimaryWeapons, isWeaponModdable, isOptional: false, $"{ctx}.CqbPrimaryWeapons", summary);
+                FilterList(fac.OpenPrimaryWeapons, isWeaponModdable, isOptional: false, $"{ctx}.OpenPrimaryWeapons", summary);
                 FilterList(fac.SecondarySmgs, isWeaponModdable, isOptional: false, $"{ctx}.SecondarySmgs", summary);
                 FilterList(fac.Sidearms, isWeaponModdable, isOptional: false, $"{ctx}.Sidearms", summary);
                 FilterList(fac.ArmoredRigs, isItemInDb, isOptional: false, $"{ctx}.ArmoredRigs", summary);
@@ -318,6 +586,29 @@ public static class PmcArchetypeEngine
                 foreach (var (cal, ammoIds) in fac.Ammo)
                 {
                     FilterList(ammoIds, isItemInDb, isOptional: false, $"{ctx}.Ammo.{cal}", summary);
+                }
+
+                foreach (var (cal, weightedMap) in fac.AmmoWeights)
+                {
+                    var invalidKeys = new List<string>();
+                    foreach (var (ammoId, weight) in weightedMap)
+                    {
+                        if (weight <= 0 || !isItemInDb(ammoId))
+                        {
+                            invalidKeys.Add(ammoId);
+                            summary.MissingBaseItems++;
+                            summary.Warnings.Add($"Missing or non-positive ammo {ammoId} in {ctx}.AmmoWeights.{cal}; removed.");
+                        }
+                        else
+                        {
+                            summary.BaseItemsValidated++;
+                        }
+                    }
+
+                    foreach (var k in invalidKeys)
+                    {
+                        weightedMap.Remove(k);
+                    }
                 }
 
                 if (config.EnableOptionalWttPools && config.ValidateOptionalItemsOnStartup)
@@ -346,6 +637,20 @@ public static class PmcArchetypeEngine
         }
 
         return summary;
+    }
+
+    public static bool IsCqbMap(PmcArchetypesConfig config, string? mapId)
+    {
+        if (string.IsNullOrWhiteSpace(mapId)) return false;
+        var norm = mapId.Trim();
+        return config.CqbMaps.Any(m => string.Equals(m, norm, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsNightMap(PmcArchetypesConfig config, string? mapId)
+    {
+        if (string.IsNullOrWhiteSpace(mapId)) return false;
+        var norm = mapId.Trim();
+        return config.NightMaps.Any(m => string.Equals(m, norm, StringComparison.OrdinalIgnoreCase));
     }
 
     public static string? SelectArchetypeForMap(PmcArchetypesConfig config, string? mapId, Random rng)
@@ -470,6 +775,9 @@ public static class PmcArchetypeEngine
         return arch.Factions.Values.FirstOrDefault();
     }
 
+    /// <summary>
+    /// Backwards-compatible 6-argument overload for tests and callers without raid time/mod catalog.
+    /// </summary>
     public static PmcRolledContext? ApplyArchetypeToBotTemplate(
         BotType botTemplate,
         PmcArchetypesConfig config,
@@ -477,6 +785,20 @@ public static class PmcArchetypeEngine
         string? side,
         string? role,
         Random rng)
+    {
+        return ApplyArchetypeToBotTemplate(
+            botTemplate, config, mapId, side, role, rng, isNightRaid: false, modCatalog: null);
+    }
+
+    public static PmcRolledContext? ApplyArchetypeToBotTemplate(
+        BotType botTemplate,
+        PmcArchetypesConfig config,
+        string? mapId,
+        string? side,
+        string? role,
+        Random rng,
+        bool isNightRaid,
+        PmcModCatalog? modCatalog)
     {
         var archetypeKey = SelectArchetypeForMap(config, mapId, rng);
         if (archetypeKey is null || !config.Archetypes.TryGetValue(archetypeKey, out var arch))
@@ -491,11 +813,27 @@ public static class PmcArchetypeEngine
             return null;
         }
 
+        var isCqbMap = IsCqbMap(config, mapId);
+        var effectiveNight = isNightRaid || IsNightMap(config, mapId);
+
         var eq = botTemplate.BotInventory.Equipment;
         var eqChances = botTemplate.BotChances.EquipmentChances;
 
-        // 1. Primary weapon pool
-        var primaries = CombinePools(fac.PrimaryWeapons, fac.OptionalWttPrimaryWeapons, config.EnableOptionalWttPools);
+        // 1. Primary weapon pool (CQB vs Open map split, falling back to PrimaryWeapons)
+        List<string> primaries;
+        if (isCqbMap && fac.CqbPrimaryWeapons.Count > 0)
+        {
+            primaries = fac.CqbPrimaryWeapons;
+        }
+        else if (!isCqbMap && fac.OpenPrimaryWeapons.Count > 0)
+        {
+            primaries = CombinePools(fac.OpenPrimaryWeapons, fac.OptionalWttPrimaryWeapons, config.EnableOptionalWttPools);
+        }
+        else
+        {
+            primaries = CombinePools(fac.PrimaryWeapons, fac.OptionalWttPrimaryWeapons, config.EnableOptionalWttPools);
+        }
+
         if (primaries.Count > 0)
         {
             eq[EquipmentSlots.FirstPrimaryWeapon] = BuildEqualWeights(primaries);
@@ -564,22 +902,68 @@ public static class PmcArchetypeEngine
             }
         }
 
-        // 4. Headwear (Helmet vs Boonie/Cap vs bare)
+        // 4. Headwear + Night NVG readiness
         var helmets = CombinePools(fac.Helmets, fac.OptionalWttHelmets, config.EnableOptionalWttPools);
-        var headRoll = rng.NextDouble() * 100.0;
-        if (helmets.Count > 0 && headRoll < arch.HelmetChancePercent)
+        var wantThermal = effectiveNight
+            && modCatalog is not null
+            && modCatalog.AllThermalScopes.Count > 0
+            && RollPercent(arch.NightThermalChancePercent, rng);
+
+        var wantNvg = effectiveNight && !wantThermal && RollPercent(arch.NightNvgChancePercent, rng);
+
+        if (wantNvg)
         {
-            eq[EquipmentSlots.Headwear] = BuildEqualWeights(helmets);
-            eqChances["Headwear"] = 100;
-        }
-        else if (fac.NonArmorHeadwear.Count > 0 && headRoll < arch.HelmetChancePercent + arch.NonArmorHeadwearChancePercent)
-        {
-            eq[EquipmentSlots.Headwear] = BuildEqualWeights(fac.NonArmorHeadwear);
-            eqChances["Headwear"] = 100;
+            // On night raids, restrict headwear to NVG-compatible helmets (no Altyn/Rys-T/Vulkan/ULACH)
+            List<string> nvgHelmets = helmets;
+            if (modCatalog is not null && modCatalog.NvgCapableHelmets.Count > 0)
+            {
+                var compatible = helmets
+                    .Where(h => MongoId.IsValidMongoId(h) && modCatalog.NvgCapableHelmets.Contains(new MongoId(h)))
+                    .ToList();
+                if (compatible.Count > 0)
+                {
+                    nvgHelmets = compatible;
+                }
+            }
+
+            if (nvgHelmets.Count > 0)
+            {
+                eq[EquipmentSlots.Headwear] = BuildEqualWeights(nvgHelmets);
+                eqChances["Headwear"] = 100;
+            }
+            else
+            {
+                // Fallback to NVG head mount / strap if archetype has no NVG helmets
+                eq[EquipmentSlots.Headwear] = new Dictionary<MongoId, double>
+                {
+                    [PmcModCatalog.HeadMountNvgStrap] = 1,
+                    [PmcModCatalog.HeadMountSkullLock] = 1
+                };
+                eqChances["Headwear"] = 100;
+            }
+
+            botTemplate.BotChances.EquipmentModsChances["mod_nvg"] = 100;
         }
         else
         {
-            eqChances["Headwear"] = 0;
+            var headRoll = rng.NextDouble() * 100.0;
+            if (helmets.Count > 0 && headRoll < arch.HelmetChancePercent)
+            {
+                eq[EquipmentSlots.Headwear] = BuildEqualWeights(helmets);
+                eqChances["Headwear"] = 100;
+            }
+            else if (fac.NonArmorHeadwear.Count > 0 && headRoll < arch.HelmetChancePercent + arch.NonArmorHeadwearChancePercent)
+            {
+                eq[EquipmentSlots.Headwear] = BuildEqualWeights(fac.NonArmorHeadwear);
+                eqChances["Headwear"] = 100;
+            }
+            else
+            {
+                eqChances["Headwear"] = 0;
+            }
+
+            // Never spawn bots wearing NVGs in broad daylight
+            botTemplate.BotChances.EquipmentModsChances["mod_nvg"] = effectiveNight ? 50 : 0;
         }
 
         // 5. Headsets, FaceCover, Backpack
@@ -632,7 +1016,7 @@ public static class PmcArchetypeEngine
             botTemplate.BotAppearance.Feet = BuildEqualWeights(feetClothing);
         }
 
-        // 7. Ammo tiers by caliber
+        // 7. Ammo tiers by caliber (weighted rarity takes precedence over equal-weight Ammo)
         if (fac.Ammo.Count > 0)
         {
             foreach (var (caliber, ammoIds) in fac.Ammo)
@@ -644,16 +1028,108 @@ public static class PmcArchetypeEngine
             }
         }
 
-        // 8. Weapon mod chances (suppressor, optics, tactical devices)
+        if (fac.AmmoWeights.Count > 0)
+        {
+            foreach (var (caliber, weighted) in fac.AmmoWeights)
+            {
+                var built = BuildWeightedPool(weighted);
+                if (built.Count > 0)
+                {
+                    botTemplate.BotInventory.Ammo[caliber] = built;
+                }
+            }
+        }
+
+        // 8. Weapon mod chances & CQB/Night mod filtering
+        var effectiveSuppressorChance = arch.SuppressorChancePercent;
+        if (isCqbMap && arch.CqbSuppressorChancePercent.HasValue)
+        {
+            effectiveSuppressorChance = Math.Max(effectiveSuppressorChance, arch.CqbSuppressorChancePercent.Value);
+        }
+        if (effectiveNight && arch.NightSuppressorChancePercent.HasValue)
+        {
+            effectiveSuppressorChance = Math.Max(effectiveSuppressorChance, arch.NightSuppressorChancePercent.Value);
+        }
+
+        var effectiveOpticChance = isCqbMap && arch.CqbOpticChancePercent.HasValue
+            ? arch.CqbOpticChancePercent.Value
+            : arch.OpticChancePercent;
+        if (wantThermal)
+        {
+            effectiveOpticChance = 100;
+        }
+
+        var effectiveTacticalChance = arch.TacticalDeviceChancePercent;
+        if (isCqbMap && arch.CqbTacticalDeviceChancePercent.HasValue)
+        {
+            effectiveTacticalChance = Math.Max(effectiveTacticalChance, arch.CqbTacticalDeviceChancePercent.Value);
+        }
+        if (effectiveNight && arch.NightTacticalDeviceChancePercent.HasValue)
+        {
+            effectiveTacticalChance = Math.Max(effectiveTacticalChance, arch.NightTacticalDeviceChancePercent.Value);
+        }
+
+        var wantSuppressor = RollPercent(effectiveSuppressorChance, rng);
+        var enforceOneXOnly = isCqbMap && arch.CqbOnlyOneXOptics && !wantThermal;
+        var wantFlashlight = (isCqbMap || effectiveNight) && !wantThermal && RollPercent(effectiveTacticalChance, rng);
+        var preferFlashlightLaser = (isCqbMap || effectiveNight) && !wantThermal && effectiveTacticalChance >= 70;
+
         var modChances = botTemplate.BotChances.WeaponModsChances;
-        modChances["mod_muzzle"] = ClampChance(Math.Max(arch.SuppressorChancePercent, 50));
-        modChances["mod_silencer"] = ClampChance(arch.SuppressorChancePercent);
-        modChances["mod_scope"] = ClampChance(arch.OpticChancePercent);
-        modChances["mod_scope_000"] = ClampChance(arch.OpticChancePercent);
-        modChances["mod_scope_001"] = ClampChance(arch.OpticChancePercent);
-        modChances["mod_tactical"] = ClampChance(arch.TacticalDeviceChancePercent);
-        modChances["mod_tactical_000"] = ClampChance(arch.TacticalDeviceChancePercent);
-        modChances["mod_tactical_001"] = ClampChance(arch.TacticalDeviceChancePercent);
+        modChances["mod_barrel"] = 100;
+        modChances["mod_gas_block"] = 100;
+        modChances["mod_handguard"] = 100;
+        modChances["mod_magazine"] = 100;
+        modChances["mod_muzzle"] = 100;
+        modChances["mod_muzzle_001"] = wantSuppressor ? 100 : ClampChance(effectiveSuppressorChance);
+        modChances["mod_pistol_grip"] = 100;
+        modChances["mod_pistolgrip"] = 100;
+        modChances["mod_pistol_grip_akms"] = 100;
+        modChances["mod_pistolgrip_000"] = 100;
+        modChances["mod_reciever"] = 100;
+        modChances["mod_stock"] = 100;
+        modChances["mod_stock_000"] = 100;
+        modChances["mod_stock_001"] = 100;
+        modChances["mod_stock_akms"] = 100;
+        modChances["mod_stock_axis"] = 100;
+        modChances["mod_charge"] = 100;
+        modChances["mod_silencer"] = wantSuppressor ? 100 : 0;
+        modChances["mod_scope"] = ClampChance(effectiveOpticChance);
+        modChances["mod_scope_000"] = ClampChance(effectiveOpticChance);
+        modChances["mod_scope_001"] = ClampChance(effectiveOpticChance);
+
+        var tacChanceClamped = wantThermal
+            ? Math.Min(35.0, ClampChance(effectiveTacticalChance))
+            : ClampChance(effectiveTacticalChance);
+        modChances["mod_tactical"] = tacChanceClamped;
+        modChances["mod_tactical_000"] = tacChanceClamped;
+        modChances["mod_tactical_001"] = tacChanceClamped;
+        modChances["mod_tactical_002"] = tacChanceClamped;
+        modChances["mod_tactical_003"] = tacChanceClamped;
+        modChances["mod_flashlight"] = wantThermal ? 0 : tacChanceClamped;
+
+        if (isCqbMap || effectiveNight)
+        {
+            modChances["mod_foregrip"] = 95;
+            if (!wantThermal)
+            {
+                modChances["mod_mount"] = 90;
+                modChances["mod_mount_000"] = 90;
+                modChances["mod_mount_001"] = 95;
+                modChances["mod_mount_002"] = 90;
+            }
+        }
+
+        if (modCatalog is not null && botTemplate.BotInventory.Mods.Count > 0)
+        {
+            botTemplate.BotInventory.Mods = BuildFilteredModPool(
+                botTemplate.BotInventory.Mods,
+                modCatalog,
+                wantSuppressor,
+                wantThermal,
+                enforceOneXOnly,
+                preferFlashlightLaser,
+                isCqbMap);
+        }
 
         // 9. Generation counts & strict zero-junk spawn loot
         var gen = botTemplate.BotGeneration.Items;
@@ -700,8 +1176,118 @@ public static class PmcArchetypeEngine
             ArchetypeKey = archetypeKey,
             Faction = faction,
             Profile = arch,
-            Loadout = fac
+            Loadout = fac,
+            IsCqbMap = isCqbMap,
+            IsNightRaid = effectiveNight,
+            WantNvg = wantNvg,
+            WantThermal = wantThermal,
+            WantSuppressor = wantSuppressor,
+            WantFlashlight = wantFlashlight
         };
+    }
+
+
+    /// <summary>
+    /// Copy-on-write filtering of BotInventory.Mods so shared BotTable mod pools are never mutated.
+    /// Enforces CQB 1x optics, night thermals, suppressor preference on mod_muzzle, and flashlight/laser preference.
+    /// </summary>
+    private static Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> BuildFilteredModPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> sourceMods,
+        PmcModCatalog catalog,
+        bool wantSuppressor,
+        bool wantThermal,
+        bool enforceOneXOnly,
+        bool preferFlashlightLaser,
+        bool isCqbMap)
+    {
+        var thermalSet = isCqbMap && catalog.CqbThermalScopes.Count > 0
+            ? catalog.CqbThermalScopes
+            : catalog.AllThermalScopes;
+
+        var result = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>(sourceMods.Count);
+        foreach (var (parentId, slotMap) in sourceMods)
+        {
+            Dictionary<string, HashSet<MongoId>>? clonedSlots = null;
+
+            foreach (var (slotName, allowed) in slotMap)
+            {
+                if (allowed is null || allowed.Count == 0) continue;
+
+                HashSet<MongoId>? replacement = null;
+
+                if (slotName.StartsWith("mod_scope", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (wantThermal)
+                    {
+                        var thermals = allowed
+                            .Where(id => thermalSet.Contains(id) || id == PmcModCatalog.ReapIrMount)
+                            .ToHashSet();
+                        if (thermals.Count > 0)
+                        {
+                            replacement = thermals;
+                        }
+                    }
+                    else if (enforceOneXOnly)
+                    {
+                        var oneX = allowed.Where(id => catalog.OneXOptics.Contains(id)).ToHashSet();
+                        if (oneX.Count > 0)
+                        {
+                            replacement = oneX;
+                        }
+                        else if (allowed.Any(id => catalog.MagnifiedOptics.Contains(id) || catalog.AllThermalScopes.Contains(id)))
+                        {
+                            // Strip magnified scopes from sniper-only rails/mounts on CQB maps
+                            var stripped = allowed
+                                .Where(id => !catalog.MagnifiedOptics.Contains(id) && !catalog.AllThermalScopes.Contains(id))
+                                .ToHashSet();
+                            replacement = stripped;
+                        }
+                    }
+                    else
+                    {
+                        // Daytime/non-thermal: don't randomly roll thermal scopes from our seeded night pool
+                        if (allowed.Any(id => catalog.AllThermalScopes.Contains(id)))
+                        {
+                            var nonThermal = allowed.Where(id => !catalog.AllThermalScopes.Contains(id)).ToHashSet();
+                            if (nonThermal.Count > 0)
+                            {
+                                replacement = nonThermal;
+                            }
+                        }
+                    }
+                }
+                else if (wantSuppressor
+                    && (slotName.StartsWith("mod_muzzle", StringComparison.OrdinalIgnoreCase)
+                        || slotName.Equals("mod_silencer", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var silencers = allowed
+                        .Where(id => catalog.Silencers.Contains(id) || catalog.SilencerAdapters.Contains(id))
+                        .ToHashSet();
+                    if (silencers.Count > 0)
+                    {
+                        replacement = silencers;
+                    }
+                }
+                else if (preferFlashlightLaser && slotName.StartsWith("mod_tactical", StringComparison.OrdinalIgnoreCase))
+                {
+                    var lights = allowed.Where(id => catalog.FlashlightAndLaserDevices.Contains(id)).ToHashSet();
+                    if (lights.Count > 0)
+                    {
+                        replacement = lights;
+                    }
+                }
+
+                if (replacement is not null)
+                {
+                    clonedSlots ??= new Dictionary<string, HashSet<MongoId>>(slotMap);
+                    clonedSlots[slotName] = replacement;
+                }
+            }
+
+            result[parentId] = clonedSlots ?? slotMap;
+        }
+
+        return result;
     }
 
     public static List<string> RollGuaranteedKitTpls(PmcRolledContext ctx, Random rng)
@@ -787,6 +1373,20 @@ public static class PmcArchetypeEngine
             if (MongoId.IsValidMongoId(id))
             {
                 dict[new MongoId(id)] = 1;
+            }
+        }
+
+        return dict;
+    }
+
+    private static Dictionary<MongoId, double> BuildWeightedPool(Dictionary<string, int> weights)
+    {
+        var dict = new Dictionary<MongoId, double>(weights.Count);
+        foreach (var (id, weight) in weights)
+        {
+            if (weight > 0 && MongoId.IsValidMongoId(id))
+            {
+                dict[new MongoId(id)] = weight;
             }
         }
 

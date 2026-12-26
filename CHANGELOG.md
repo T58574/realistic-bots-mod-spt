@@ -2,6 +2,22 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [1.1.0] - 2026-12-26 (SPT 4.1.7 Backport of v2.1.0)
+### Added
+- **Friendly-Fire Guard (`BotFriendlyFirePatch`, `EnableFriendlyFireGuard`):** stops squadmates and nearby friendly bots from shooting through each other in `ShootData.Shoot()` and mid-burst in `ShootData.ManualUpdate()`, with lateral NavMesh sidestepping when persistently blocked.
+- **Active-Threat Target Priority (`BotTargetPriorityPatch`, `EnableSmartTargetPriority`):** tracks live hits and nearby enemy gunfire so bots immediately drop passive observers and engage whoever is actively shooting or hitting them (`BotCalcGoal.CalcGoalForBot` + `1.6s` hysteresis).
+- **Night, Indoor Darkness & Bush/Foliage Vision (`BotNightAndFoliageVisionPatch`):** combines `TOD_Sky`/`HourServer`, `BotLight._isInDarkPlace`, `AIData.IsInside`, Unity `LightProbes` luminance, NVG/thermal/flashlight awareness, target giveaways (flashlight/flare/muzzle flash), and 4 Hz `LayersMaskController.Foliage` linecasts (`EnemyInfo.GetVisibilityChangeSpeedK`).
+- **Global No-Grass Vision (`DisableLookThroughGrassGlobally`):** sets `Look.LookThroughGrass = false` across all managed bot roles by default.
+- **CQB vs Open Map Loadouts & Night Gear Guarantor (`PmcModCatalog`):** splits PMC primary pools for CQB vs Open maps (1x collimators/holos only on CQB, higher suppressors & flashlights), detects live night raids (`NightMaps` + `RaidConfiguration.IsNightRaid` + `WeatherHelper`), un-blacklists REAP-IR/mount/FLIR on night rolls, sets `LightIsActiveNightChancePercent = 85` and `NvgIsActiveChanceNightPercent = 100`, and guarantees complete SPT 4.1.7 NVG chains (`Togglable.On = true`), thermal scopes (with NVG + flashlight fallback), and active flashlights (including side-rail mounts) via `EnsureNightAndCqbGearOnBot`.
+- **Strict BEAR vs USEC Faction Pools & Weighted Ammo Tiers:** splits all 4 archetypes (`Assault`, `Recon`, `Stranded`, `LonePro`) into BEAR vs USEC weapon pools with Russian LMGs (`PKM`, `PKP`, `RPK-16`, `RPD`, `RPDN`), leaner Assault loot (~20% fewer mags/grenades/consumables), and rarity-weighted `AmmoWeights` removing ultra-rare AP spam.
+- **Map PMC Wave Rebalance (`AdditionalPmcWavesByMap`):** trims Factory PMC wave density by ~20% (`MaxBotCap 16`, `BotMaxPvE 19`, 6 staggered waves) and adds staggered mid-raid PMC reinforcement waves (+25–30% PMCs) across all other major maps (preserving SPT 4.1.x `CustomPmcWaves` compatibility).
+- **Multi-Layer PMC Faction Hostility (`BotHostilityPatch` + Server):** enforces 100% opposing PMC faction (`BEAR <-> USEC`) and `PMC <-> Scav` hostility across `PmcConfig.HostilitySettings`, `BotGlobalsMindSettings`, every playable location's `BotLocationModifier.AdditionalHostilitySettings` (including `Sandbox` and Scav `Neutral -> AlwaysEnemies`), plus a client `BotsGroup.IsPlayerEnemy` safety net protecting own squadmates.
+
+### Fixed
+- **Stockless rifles & required weapon mod slots:** seeds required weapon mod trees via `BotEquipmentModPoolService.GetRequiredModsForWeaponSlot` and forces `100%` spawn chances on all stock/pistol-grip slot variants (`mod_stock`, `mod_stock_000`, `mod_stock_001`, `mod_stock_akms`, `mod_stock_axis`, `mod_pistol_grip_akms`, `mod_pistolgrip_000`).
+- **Magazine repack self-transfer & dry switch guard:** excludes cartridges inside `StackSlot`/magazines/weapons from `TryFindRepackPair`, `HasAmmoForWeapon`, and corpse scans, and skips redundant `TryChangeToSlot` calls when `HandsController` already holds the target firearm.
+- **Safe extract hold & `LookSensor` guard (`LookSensorSafetyPatch`):** replaces destructive `BotLeaveData.RemoveFromMap()` with safe low-profile extract hold and guards `LookSensor.UpdateLook` against destroyed `BifacialTransform` references.
+
 ## [1.0.0] - 2026-12-26
 ### Added
 - **Four Realistic PMC Archetypes (`pmc_archetypes.json`):** `Assault` (strict BEAR RF / USEC NATO gear split), `Recon` (open maps only, excluded on Factory/Labs/Labyrinth), `Stranded` (mixed battered gear), and `LonePro` (solo elite with suppressed rifles, top AP ammo, stims, and full med/food/water kit). Preserves native `pmcBEAR`/`pmcUSEC` roles for kill quests and dogtags, disables level-based gear scaling, and disables random junk spawn loot.

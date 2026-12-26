@@ -2,6 +2,7 @@ using System.Reflection;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.InRaid;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
@@ -9,6 +10,7 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Bot;
+using SPTarkov.Server.Core.Services.Profile;
 
 namespace RealisticBots.Server;
 
@@ -20,10 +22,13 @@ public class RealisticBotsPatcher(
     BotConfig botConfig,
     PmcConfig pmcConfig,
     LocationTable locationTable,
+    TemplateTable templateTable,
     ItemHelper itemHelper,
     PresetHelper presetHelper,
     BotInventoryContainerService containerService,
-    BotEquipmentModPoolService modPoolService) : IOnLoad
+    BotEquipmentModPoolService modPoolService,
+    ProfileActivityService profileActivityService,
+    WeatherHelper weatherHelper) : IOnLoad
 {
     private const string ConfigFileName = "config.json";
     private const string ArchetypesFileName = "pmc_archetypes.json";
@@ -88,7 +93,7 @@ public class RealisticBotsPatcher(
             logger.Warning($"[RealisticBots] {report.Warnings.Count} config warning(s) encountered. Set DebugLogging=true for details.");
         }
 
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.4.0";
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.1.0";
         var modeLabel = config.DryRun ? "DRY-RUN" : "APPLIED";
         logger.Success(
             $"[RealisticBots] v{version} {modeLabel}: {report.TouchedRoles.Count} bot roles " +
@@ -149,19 +154,40 @@ public class RealisticBotsPatcher(
         }
 
         var seededModLinks = 0;
+        var nightModLinks = 0;
         var mapsPatched = 0;
         var hostilePatched = 0;
         var responsivePatched = 0;
 
         if (!mainConfig.DryRun)
         {
-            if (archConfig.DisableLevelBasedEquipmentScaling
-                && botConfig.Equipment is not null
+            if (botConfig.Equipment is not null
                 && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
                 && pmcEquip is not null)
             {
-                pmcEquip.FilterPlatesByLevel = false;
-                pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+                if (archConfig.DisableLevelBasedEquipmentScaling)
+                {
+                    pmcEquip.FilterPlatesByLevel = false;
+                    pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+                }
+
+                // Ensure PMCs activate flashlights and lower NVGs during night raids.
+                pmcEquip.LightIsActiveNightChancePercent = 85;
+                pmcEquip.NvgIsActiveChanceNightPercent = 100;
+
+                // Allow thermal scopes (REAP-IR + mount, FLIR) to spawn on night raids (keep T-7 adapter blacklisted!).
+                if (pmcEquip.Blacklist is not null)
+                {
+                    foreach (var bl in pmcEquip.Blacklist)
+                    {
+                        if (bl?.Equipment is not null && bl.Equipment.TryGetValue("mod_scope", out var scopeBl) && scopeBl is not null)
+                        {
+                            scopeBl.Remove(PmcModCatalog.ReapIrScope);
+                            scopeBl.Remove(PmcModCatalog.ReapIrMount);
+                            scopeBl.Remove(PmcModCatalog.FlirScope);
+                        }
+                    }
+                }
             }
 
             if (archConfig.DisablePmcSpawnLoot)
@@ -173,7 +199,10 @@ public class RealisticBotsPatcher(
 
             if (archConfig.ForceAllPmcsHostile)
             {
-                hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(pmcConfig);
+                hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(
+                    pmcConfig,
+                    botTable.Types,
+                    locationTable.GetDictionary());
             }
 
             if (archConfig.TunePmcResponsiveness)
@@ -181,7 +210,9 @@ public class RealisticBotsPatcher(
                 responsivePatched = PmcArchetypeEngine.ApplyPmcResponsiveness(botTable.Types);
             }
 
+            var modCatalog = PmcModCatalog.BuildFromItems(templateTable.Items);
             seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
+            nightModLinks = SeedNightAndTacticalModsForPmcs(modCatalog);
             mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
 
             PmcArchetypeRuntime.Initialize(
@@ -189,20 +220,27 @@ public class RealisticBotsPatcher(
                 mainConfig.DebugLogging,
                 itemHelper,
                 containerService,
+                profileActivityService,
+                weatherHelper,
+                modCatalog,
+                templateTable.Items,
                 logger);
         }
 
-        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
     }
 
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
     {
         var weaponIds = PmcArchetypeEngine.CollectAllConfiguredWeaponIds(archConfig);
+        var validWeaponIds = new List<MongoId>();
         var presetTrees = new List<List<Item>>();
         foreach (var id in weaponIds)
         {
             if (!MongoId.IsValidMongoId(id)) continue;
-            var preset = presetHelper.GetDefaultPreset(new MongoId(id));
+            var tpl = new MongoId(id);
+            validWeaponIds.Add(tpl);
+            var preset = presetHelper.GetDefaultPreset(tpl);
             if (preset?.Items is { Count: > 0 })
             {
                 presetTrees.Add(preset.Items);
@@ -215,6 +253,24 @@ public class RealisticBotsPatcher(
             if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
             {
                 totalLinks += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
+                totalLinks += PmcArchetypeEngine.SeedRequiredModsIntoBotType(
+                    botType,
+                    validWeaponIds,
+                    tpl => modPoolService.GetRequiredModsForWeaponSlot(tpl));
+            }
+        }
+
+        return totalLinks;
+    }
+
+    private int SeedNightAndTacticalModsForPmcs(PmcModCatalog modCatalog)
+    {
+        var totalLinks = 0;
+        foreach (var (role, isBear) in new[] { ("pmcbear", true), ("pmcusec", false), ("bear", true), ("usec", false) })
+        {
+            if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
+            {
+                totalLinks += modCatalog.SeedNightAndTacticalModsIntoBotType(botType, templateTable.Items, isBear);
             }
         }
 
@@ -269,6 +325,33 @@ public class RealisticBotsPatcher(
             }
 
             touchedMaps.Add(mapId);
+        }
+
+        foreach (var (mapId, extraWaves) in archConfig.AdditionalPmcWavesByMap)
+        {
+            if (extraWaves is null || extraWaves.Count == 0) continue;
+
+            var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(extraWaves);
+
+            // In SPT 4.1.x, pmc.json has RemoveExistingPmcWaves=true and injects CustomPmcWaves[mapId].
+            // Append to CustomPmcWaves[mapId] when populated so waves survive RemoveExistingPmcWaves;
+            // otherwise append directly to LocationBase.BossLocationSpawn.
+            if (pmcConfig.CustomPmcWaves is not null
+                && pmcConfig.CustomPmcWaves.TryGetValue(mapId, out var existingCustom)
+                && existingCustom is { Count: > 0 })
+            {
+                existingCustom.AddRange(spawns);
+                touchedMaps.Add(mapId);
+            }
+            else
+            {
+                var loc = locationTable.GetLocation(mapId);
+                if (loc?.Base?.BossLocationSpawn is not null)
+                {
+                    loc.Base.BossLocationSpawn.AddRange(spawns);
+                    touchedMaps.Add(mapId);
+                }
+            }
         }
 
         return touchedMaps.Count;

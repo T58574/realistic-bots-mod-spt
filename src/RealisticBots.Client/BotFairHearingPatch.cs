@@ -32,6 +32,7 @@ public static class BotFairHearingPatch
         if (type is AISoundType.gun or AISoundType.silencedGun)
         {
             BotCombatSoundTracker.RecordGunshot(position, type == AISoundType.gun);
+            BotTargetPriorityTracker.RecordGlobalShot(player, type == AISoundType.gun);
         }
 
         if (!RealisticBotsClientPlugin.EnableFairHearing.Value)
@@ -67,6 +68,11 @@ public static class BotFairHearingPatch
         var headPos = bot.Position + Vector3.up * 1.45f;
         var soundPos = position + Vector3.up * 0.6f;
         var sqrDist = (soundPos - headPos).sqrMagnitude;
+
+        if (type is AISoundType.gun or AISoundType.silencedGun && player != null && !ReferenceEquals(player, bot.GetPlayer))
+        {
+            BotTargetPriorityTracker.RecordEnemyShotNearBot(bot, player, sqrDist);
+        }
 
         var occluded = false;
         // Skip CQB (<7.5m) and very distant (>90m) sounds so fences/railings/doorframes never deafen close bots.

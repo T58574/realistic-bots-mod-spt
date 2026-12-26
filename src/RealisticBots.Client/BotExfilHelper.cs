@@ -185,6 +185,11 @@ public static class BotExfilHelper
         }
     }
 
+    /// <summary>
+    /// Safely settles a dry or critically crippled bot into low-profile hold at the extract
+    /// instead of calling BotLeaveData.RemoveFromMap(), avoiding dangling LookSensor / AITaskManager
+    /// references and raid-end CleanUp exceptions.
+    /// </summary>
     public static bool TryCompleteExtraction(BotOwner bot, string exfilName)
     {
         if (bot == null || bot.IsDead)
@@ -194,21 +199,34 @@ public static class BotExfilHelper
 
         try
         {
-            var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
-            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            bot.Mover?.Sprint(false, false);
+            bot.Mover?.Stop();
+            bot.Mover?.SetPose(0f);
+
+            if (BotFleeController.IsDryDisengaged(bot))
             {
-                RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' extracted cleanly at '{exfilName}' (out of ammo).");
+                try
+                {
+                    bot.WeaponManager?.Selector?.ChangeToMelee();
+                }
+                catch
+                {
+                    // Ignore if melee switch is unavailable.
+                }
             }
 
-            if (bot.LeaveData != null)
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
             {
-                bot.LeaveData.RemoveFromMap();
-                return true;
+                var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"Bot '{role}' reached extract '{exfilName}' and is holding safely out of combat.");
             }
+
+            return true;
         }
         catch (Exception ex)
         {
-            RealisticBotsClientPlugin.Log.LogWarning($"Bot extraction despawn failed: {ex.Message}");
+            RealisticBotsClientPlugin.Log.LogWarning($"Bot extract hold setup failed: {ex.Message}");
         }
 
         return false;

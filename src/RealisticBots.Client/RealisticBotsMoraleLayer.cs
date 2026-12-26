@@ -75,6 +75,8 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
     private bool _surrenderInitialized;
     private float _scavengeArriveTime;
     private float _exfilArriveTime;
+    private bool _exfilHoldActive;
+    private float _nextExfilExtendTime;
     private float _lastProgressTime;
     private Vector3 _lastProgressPos;
     private float _nextOpportunisticScavengeTime;
@@ -98,6 +100,8 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         _surrenderInitialized = false;
         _scavengeArriveTime = -1f;
         _exfilArriveTime = -1f;
+        _exfilHoldActive = false;
+        _nextExfilExtendTime = 0f;
         _lastProgressTime = Time.time;
         _lastProgressPos = BotOwner != null ? BotOwner.Position : Vector3.zero;
         _nextOpportunisticScavengeTime = Time.time + 6f;
@@ -145,6 +149,8 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             _nextMoveTime = 0f;
             _scavengeArriveTime = -1f;
             _exfilArriveTime = -1f;
+            _exfilHoldActive = false;
+            _nextExfilExtendTime = 0f;
             _lastProgressTime = now;
             _lastProgressPos = BotOwner.Position;
             _healStarted = false;
@@ -507,6 +513,31 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             BotOwner.Mover?.Stop();
             BotOwner.Mover?.SetPose(0f);
 
+            if (_exfilHoldActive)
+            {
+                if (now >= _nextExfilExtendTime)
+                {
+                    _nextExfilExtendTime = now + 15f;
+                    BotFleeController.ExtendIntent(BotOwner, 30f);
+                }
+
+                // If dry and someone drops a loaded gun nearby, still allow rearming.
+                if (BotFleeController.IsDryDisengaged(BotOwner)
+                    && RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+                    && now >= _nextOpportunisticScavengeTime)
+                {
+                    _nextOpportunisticScavengeTime = now + 8.0f;
+                    var threatPos = BotFleeController.GetThreatPosition(BotOwner, BotOwner.Position);
+                    if (BotWeaponScavenger.TryFindWeaponOrAmmoTarget(BotOwner, threatPos, 22f, null, out _))
+                    {
+                        _exfilHoldActive = false;
+                        BotFleeController.ContinueDryBehavior(BotOwner);
+                    }
+                }
+
+                return;
+            }
+
             if (_exfilArriveTime < 0f)
             {
                 _exfilArriveTime = now;
@@ -516,7 +547,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             if (now - _exfilArriveTime >= 2.0f)
             {
                 var exfilName = BotFleeController.GetExfilName(BotOwner);
-                if (!BotExfilHelper.TryCompleteExtraction(BotOwner, exfilName))
+                if (BotExfilHelper.TryCompleteExtraction(BotOwner, exfilName))
+                {
+                    _exfilHoldActive = true;
+                    _nextExfilExtendTime = now + 15f;
+                    BotFleeController.ExtendIntent(BotOwner, 30f);
+                }
+                else
                 {
                     BotFleeController.MarkExfilFailed(BotOwner, exfilPos);
                     if (BotFleeController.IsDryDisengaged(BotOwner))
@@ -534,6 +571,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         }
 
         _exfilArriveTime = -1f;
+        _exfilHoldActive = false;
         BotOwner.Steering?.LookToMovingDirection();
 
         // While dry and heading to extract, opportunistically grab a loaded weapon passed en route!

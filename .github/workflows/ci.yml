@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "spt-4.1"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "spt-4.1"]
 
 jobs:
   server-build-and-test:

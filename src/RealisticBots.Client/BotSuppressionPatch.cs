@@ -38,6 +38,12 @@ public static class BotSuppressionPatch
             return;
         }
 
+        if (source != null)
+        {
+            BotTargetPriorityTracker.RecordGlobalShot(source, isUnsuppressed: false);
+            BotTargetPriorityTracker.RecordEnemyShotNearBot(bot, source, 0f);
+        }
+
         var now = Time.time;
         var state = States.GetOrCreateValue(bot);
         if (now < state.NextAllowedTime)
