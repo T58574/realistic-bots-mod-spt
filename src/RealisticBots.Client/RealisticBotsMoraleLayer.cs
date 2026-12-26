@@ -186,25 +186,6 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         }
     }
 
-    private bool IsThreatRushingCloseWithLOS(float maxDist)
-    {
-        var enemy = BotOwner?.Memory?.GoalEnemy;
-        if (enemy == null || enemy.CurrPosition == Vector3.zero)
-        {
-            return false;
-        }
-
-        var distSq = (BotOwner.Position - enemy.CurrPosition).sqrMagnitude;
-        if (distSq > maxDist * maxDist)
-        {
-            return false;
-        }
-
-        var headPos = BotOwner.Position + Vector3.up * 1.2f;
-        var enemyHead = enemy.CurrPosition + Vector3.up * 1.2f;
-        return !Physics.Linecast(headPos, enemyHead, LayersMaskController.HighPolyWithTerrainMask);
-    }
-
     private void UpdateSurrender(float now)
     {
         BotOwner.Mover?.Sprint(false, false);
@@ -325,6 +306,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
                 if (success && BotFleeController.HasAnyAmmoLeft(botRef, forceRefresh: true))
                 {
                     BotFleeController.ClearIntent(botRef, clearDryState: true);
+                    BotFleeController.ReengageRememberedThreat(botRef);
                     BotVoiceMap.TrySpeak(botRef, VoiceSituation.BackInFight, 4f, force: true);
                     return;
                 }
@@ -373,10 +355,12 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         }
 
         // If enemy pushes right into our face while we're armed and looking for meds, abort and fight!
-        if (!BotFleeController.IsDryDisengaged(BotOwner) && IsThreatRushingCloseWithLOS(9f))
+        if (!BotFleeController.IsDryDisengaged(BotOwner)
+            && BotFleeController.HasCloseVisibleEnemy(BotOwner, 10f, out _, out _))
         {
             BotOwner.Mover?.SetPose(1f);
             BotFleeController.ClearIntent(BotOwner);
+            BotFleeController.ReengageRememberedThreat(BotOwner);
             return;
         }
 
@@ -466,17 +450,24 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void UpdateRepackMags(float now)
     {
-        // Cancel immediately on ANY enemy contact!
-        if (BotOwner.Memory?.GoalEnemy != null)
+        // Cancel immediately on ANY enemy contact or close visible hostile!
+        if (BotOwner.Memory?.GoalEnemy != null
+            || BotFleeController.HasCloseVisibleEnemy(BotOwner, 16f, out _, out _))
         {
             BotOwner.Mover?.SetPose(1f);
             BotFleeController.ClearIntent(BotOwner);
+            BotFleeController.ReengageRememberedThreat(BotOwner);
             return;
         }
 
         BotOwner.Mover?.Sprint(false, false);
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
+
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 45f, out var watchPos))
+        {
+            BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
+        }
 
         if (now >= _nextRepackRoundTime)
         {
@@ -574,11 +565,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void UpdateRetreatHeal(float now)
     {
-        // FIX: Never sit AFK crouching if an armed threat walks right into our face!
-        if (IsThreatRushingCloseWithLOS(10f))
+        // FIX: Never sit crouching in front of a close enemy (scans BOTH GoalEnemy and live EnemiesController)!
+        if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 12f, out var closePos, out _))
         {
             _healStarted = false;
             BotOwner.Mover?.SetPose(1f);
+            BotFleeController.SetHealCooldown(BotOwner, 14f);
+            BotOwner.Steering?.LookToPoint(closePos + Vector3.up * 1.15f);
             if (BotFleeController.IsDryDisengaged(BotOwner))
             {
                 BotFleeController.ContinueDryBehavior(BotOwner);
@@ -586,6 +579,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             else
             {
                 BotFleeController.ClearIntent(BotOwner);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
             }
 
             return;
@@ -597,6 +591,12 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             BotOwner.Mover?.Stop();
             BotOwner.Mover?.SetPose(0f);
 
+            // Watch the last known threat angle while healing instead of staring into a wall.
+            if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 35f, out var watchPos))
+            {
+                BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
+            }
+
             var stillUsing = BotOwner.Medecine?.Using == true;
             var elapsed = now - _healStartTime;
 
@@ -605,7 +605,9 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             {
                 _healStarted = false;
                 BotOwner.Mover?.SetPose(1f);
+                BotFleeController.SetHealCooldown(BotOwner, 16f);
                 BotFleeController.ClearIntent(BotOwner, clearCrippledState: true);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
             }
 
             return;
@@ -646,6 +648,11 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
 
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 35f, out var watchPos))
+        {
+            BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
+        }
+
         if (BotFleeController.TryExecuteHealOrPainkiller(BotOwner))
         {
             _healStarted = true;
@@ -655,7 +662,9 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         else
         {
             BotOwner.Mover?.SetPose(1f);
+            BotFleeController.SetHealCooldown(BotOwner, 14f);
             BotFleeController.ClearIntent(BotOwner);
+            BotFleeController.ReengageRememberedThreat(BotOwner);
         }
     }
 
@@ -679,6 +688,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             else
             {
                 BotFleeController.ClearIntent(BotOwner);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
             }
 
             return;
@@ -707,6 +717,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             else
             {
                 BotFleeController.ClearIntent(BotOwner);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
             }
         }
     }

@@ -9,14 +9,22 @@ using UnityEngine;
 namespace RealisticBots.Client;
 
 /// <summary>
-/// Preserves sidearm switching when a bot still has compatible ammo in another weapon slot.
-/// When ALL firearms are completely dry, stops endless weapon swapping and hands off to
-/// BotFleeController.HandleDryNonMeleeBot (seek loaded weapon -> extract -> surrender -> cover flee),
+/// Directly switches bots to the exact equipped firearm slot that actually has ammo
+/// (FirstPrimary -> SecondPrimary -> Holster), eliminating vanilla EFT's dry rifle
+/// ping-pong loop when a loaded pistol is sitting in Holster.
+/// When ALL firearms are completely dry, hands off to BotFleeController.HandleDryNonMeleeBot
 /// or switches to melee + Berserk for Tagilla/Killa/Kolontay.
 /// </summary>
 [HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeWeaponCauseNoAmmo))]
 public static class BotNoAmmoSelectorPatch
 {
+    private sealed class SwitchState
+    {
+        public float NextAllowedSwitchTime;
+    }
+
+    private static readonly ConditionalWeakTable<BotOwner, SwitchState> SwitchStates = new();
+
     private static bool Prefix(BotWeaponSelector __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
@@ -30,15 +38,49 @@ public static class BotNoAmmoSelectorPatch
             return true;
         }
 
-        if (BotFleeController.HasAnyAmmoLeft(bot))
+        if (BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot))
         {
             BotFleeController.ResetEmptyHandled(bot);
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 4f);
-            return true;
+
+            // Already holding the loaded weapon slot -> do NOT ping-pong to another dry slot!
+            if (__instance.LastEquipmentSlot == loadedSlot || __instance.IsChanging)
+            {
+                return false;
+            }
+
+            var now = Time.time;
+            var swState = SwitchStates.GetOrCreateValue(bot);
+            if (now < swState.NextAllowedSwitchTime)
+            {
+                return false;
+            }
+
+            swState.NextAllowedSwitchTime = now + 2.5f;
+
+            try
+            {
+                bot.WeaponManager?.UpdateWeaponsList();
+                __instance.UpdateWeaponsList();
+                __instance.TryChangeToSlot(loadedSlot, loadedSlot == EquipmentSlot.FirstPrimaryWeapon, null);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                    RealisticBotsClientPlugin.Log.LogInfo(
+                        $"Smart dry switch on '{role}': {__instance.LastEquipmentSlot} -> {loadedSlot}.");
+                }
+            }
+            catch
+            {
+                return true;
+            }
+
+            return false;
         }
 
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
-        if (BotFleeController.IsMeleeRushRole(role))
+        var lowerRole = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        if (BotFleeController.IsMeleeRushRole(lowerRole))
         {
             if (BotFleeController.MarkEmptyHandled(bot))
             {
@@ -54,8 +96,53 @@ public static class BotNoAmmoSelectorPatch
             return false;
         }
 
-        BotFleeController.HandleDryNonMeleeBot(bot, role);
+        BotFleeController.HandleDryNonMeleeBot(bot, lowerRole);
         return false;
+    }
+}
+
+/// <summary>
+/// Prevents vanilla EFT from switching BACK to a completely dry firearm (0 ammo in gun and 0 compatible ammo
+/// in inventory) while the bot has another loaded weapon slot (e.g. prevents switching from loaded M9A3 back to dry AKMS/MP7).
+/// </summary>
+[HarmonyPatch(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeToSlot))]
+public static class BotPreventDrySlotSwitchPatch
+{
+    private static bool Prefix(BotWeaponSelector __instance, EquipmentSlot slot, ref bool __result)
+    {
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        {
+            return true;
+        }
+
+        if (slot is not (EquipmentSlot.FirstPrimaryWeapon or EquipmentSlot.SecondPrimaryWeapon or EquipmentSlot.Holster))
+        {
+            return true;
+        }
+
+        var bot = __instance?._owner;
+        if (bot == null || bot.IsDead)
+        {
+            return true;
+        }
+
+        var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment == null)
+        {
+            return true;
+        }
+
+        if (equipment.GetSlot(slot)?.ContainedItem is Weapon targetWeapon
+            && !BotWeaponScavenger.HasAmmoForWeapon(bot, targetWeapon)
+            && BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot)
+            && loadedSlot != slot)
+        {
+            // Block switching to a dry weapon when a loaded weapon exists in another slot.
+            __result = false;
+            return false;
+        }
+
+        return true;
     }
 }
 
@@ -82,7 +169,7 @@ public static class BotOutOfAmmoPatch
 
         if (BotFleeController.HasAnyAmmoLeft(bot))
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 4f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
             return;
         }
 

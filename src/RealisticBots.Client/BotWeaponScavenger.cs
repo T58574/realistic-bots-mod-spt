@@ -62,39 +62,36 @@ public static class BotWeaponScavenger
 
     public static bool HasCompatibleAmmo(BotOwner bot)
     {
-        var equipment = bot?.GetPlayer?.InventoryController?.Inventory?.Equipment;
-        if (equipment == null)
+        return TryFindBestLoadedWeaponSlot(bot, out _);
+    }
+
+    /// <summary>
+    /// Returns true if a specific equipped weapon has ammo in chamber/mag OR compatible ammo/mags in storage.
+    /// </summary>
+    public static bool HasAmmoForWeapon(BotOwner bot, Weapon weapon)
+    {
+        if (weapon == null)
+        {
+            return false;
+        }
+
+        if (IsWeaponLoaded(weapon))
         {
             return true;
         }
 
-        List<Weapon> equippedWeapons = null;
-        HashSet<string> calibers = null;
-
-        for (var i = 0; i < WeaponSlots.Length; i++)
-        {
-            if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon weapon)
-            {
-                if (IsWeaponLoaded(weapon))
-                {
-                    return true;
-                }
-
-                equippedWeapons ??= new List<Weapon>(3);
-                equippedWeapons.Add(weapon);
-
-                var cal = weapon.AmmoCaliber;
-                if (!string.IsNullOrEmpty(cal))
-                {
-                    calibers ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    calibers.Add(cal);
-                }
-            }
-        }
-
-        if (equippedWeapons == null || equippedWeapons.Count == 0)
+        var equipment = bot?.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment == null)
         {
             return false;
+        }
+
+        var singleList = new List<Weapon>(1) { weapon };
+        HashSet<string> calibers = null;
+        var cal = weapon.AmmoCaliber;
+        if (!string.IsNullOrEmpty(cal))
+        {
+            calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cal };
         }
 
         for (var i = 0; i < StorageSlots.Length; i++)
@@ -109,7 +106,7 @@ public static class BotWeaponScavenger
             {
                 if (item is Magazine mag && mag.Count > 0)
                 {
-                    if (IsMagazineCompatibleWithAny(mag, equippedWeapons, calibers))
+                    if (IsMagazineCompatibleWithAny(mag, singleList, calibers))
                     {
                         return true;
                     }
@@ -121,6 +118,43 @@ public static class BotWeaponScavenger
                         return true;
                     }
                 }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Finds the highest-priority equipped firearm slot (FirstPrimary -> SecondPrimary -> Holster)
+    /// that actually has ammo in the gun or compatible spare ammo/mags in storage.
+    /// Prefers immediately loaded weapons (chamber/mag > 0) over weapons that need a reload.
+    /// </summary>
+    public static bool TryFindBestLoadedWeaponSlot(BotOwner bot, out EquipmentSlot bestSlot)
+    {
+        bestSlot = EquipmentSlot.FirstPrimaryWeapon;
+        var equipment = bot?.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment == null)
+        {
+            return true;
+        }
+
+        // Pass 1: immediately loaded firearm (can shoot right now without reloading).
+        for (var i = 0; i < WeaponSlots.Length; i++)
+        {
+            if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w && IsWeaponLoaded(w))
+            {
+                bestSlot = WeaponSlots[i];
+                return true;
+            }
+        }
+
+        // Pass 2: firearm that has compatible spare mag or loose ammo in rig/pockets/backpack.
+        for (var i = 0; i < WeaponSlots.Length; i++)
+        {
+            if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w && HasAmmoForWeapon(bot, w))
+            {
+                bestSlot = WeaponSlots[i];
+                return true;
             }
         }
 

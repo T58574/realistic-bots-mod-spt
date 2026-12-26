@@ -48,6 +48,11 @@ public static class BotFleeController
         public float HoldLineUntil;
         public float NextCoverFireTime;
         public float NextPlayerPushTime;
+
+        // Short-term combat memory (prevents amnesia after fleeing/healing/scavenging)
+        public Vector3 LastKnownThreatPos;
+        public float LastKnownThreatTime = -999f;
+        public IPlayer LastKnownThreatPlayer;
     }
 
     private static float _nextGlobalPlayerPushTime;
@@ -481,6 +486,161 @@ public static class BotFleeController
         return !States.TryGetValue(bot, out var state) || Time.time >= state.NextHealTime;
     }
 
+    public static void SetHealCooldown(BotOwner bot, float seconds)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var state = States.GetOrCreateValue(bot);
+        state.NextHealTime = Mathf.Max(state.NextHealTime, Time.time + seconds);
+    }
+
+    public static void RecordCombatMemory(BotOwner bot, Vector3 threatPos, IPlayer threatPlayer = null)
+    {
+        if (bot == null || bot.IsDead || threatPos == Vector3.zero)
+        {
+            return;
+        }
+
+        var state = States.GetOrCreateValue(bot);
+        state.LastKnownThreatPos = threatPos;
+        state.LastKnownThreatTime = Time.time;
+        if (threatPlayer != null)
+        {
+            state.LastKnownThreatPlayer = threatPlayer;
+        }
+    }
+
+    public static bool TryGetRecentThreatPosition(BotOwner bot, float maxAgeSec, out Vector3 threatPos)
+    {
+        threatPos = Vector3.zero;
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        var goal = bot.Memory?.GoalEnemy;
+        if (goal != null && goal.CurrPosition != Vector3.zero)
+        {
+            threatPos = goal.CurrPosition;
+            RecordCombatMemory(bot, threatPos, goal.Person);
+            return true;
+        }
+
+        if (States.TryGetValue(bot, out var state)
+            && state.LastKnownThreatPos != Vector3.zero
+            && Time.time - state.LastKnownThreatTime <= maxAgeSec)
+        {
+            threatPos = state.LastKnownThreatPos;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Scans BOTH GoalEnemy and live EnemiesController.EnemyInfos for any hostile player/bot
+    /// within maxDist with unobstructed line-of-sight. Prevents bots from crouching passively
+    /// right in front of an attacker when vanilla GoalEnemy momentarily drops.
+    /// </summary>
+    public static bool HasCloseVisibleEnemy(BotOwner bot, float maxDist, out Vector3 enemyPos, out IPlayer enemyPlayer)
+    {
+        enemyPos = Vector3.zero;
+        enemyPlayer = null;
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        var maxDistSq = maxDist * maxDist;
+        var botPos = bot.Position;
+        var headPos = botPos + Vector3.up * 1.25f;
+
+        var goal = bot.Memory?.GoalEnemy;
+        if (goal != null && goal.Person != null && goal.Person.HealthController?.IsAlive == true)
+        {
+            var gp = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
+            if ((gp - botPos).sqrMagnitude <= maxDistSq
+                && !Physics.Linecast(headPos, gp + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
+            {
+                enemyPos = gp;
+                enemyPlayer = goal.Person;
+                RecordCombatMemory(bot, gp, goal.Person);
+                return true;
+            }
+        }
+
+        var infos = bot.EnemiesController?.EnemyInfos;
+        if (infos == null || infos.Count == 0)
+        {
+            return false;
+        }
+
+        var bestDistSq = maxDistSq;
+        foreach (var kv in infos)
+        {
+            var person = kv.Key;
+            if (person == null || person.HealthController?.IsAlive != true)
+            {
+                continue;
+            }
+
+            var p = person.Position;
+            var dSq = (p - botPos).sqrMagnitude;
+            if (dSq > bestDistSq)
+            {
+                continue;
+            }
+
+            if (!Physics.Linecast(headPos, p + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
+            {
+                bestDistSq = dSq;
+                enemyPos = p;
+                enemyPlayer = person;
+            }
+        }
+
+        if (enemyPlayer != null)
+        {
+            RecordCombatMemory(bot, enemyPos, enemyPlayer);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Restores short-term combat orientation after exiting cover/heal/scavenge so the bot
+    /// remembers where the firefight was instead of staring blankly at walls.
+    /// </summary>
+    public static void ReengageRememberedThreat(BotOwner bot)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        if (!TryGetRecentThreatPosition(bot, 35f, out var threatPos))
+        {
+            return;
+        }
+
+        try
+        {
+            bot.Steering?.LookToPoint(threatPos + Vector3.up * 1.15f);
+            if (bot.Memory != null && bot.Memory.GoalEnemy == null)
+            {
+                bot.Memory.SetPanicPoint(new PlaceForCheck(threatPos, PlaceForCheckType.danger), false);
+            }
+        }
+        catch
+        {
+            // Keep raid stable.
+        }
+    }
+
     public static bool IsHoldingLineForAlly(BotOwner bot)
     {
         return bot != null && States.TryGetValue(bot, out var state) && Time.time < state.HoldLineUntil;
@@ -869,6 +1029,11 @@ public static class BotFleeController
         if (hasEnemy)
         {
             state.LastCombatTime = now;
+            var goal = bot.Memory.GoalEnemy;
+            if (goal != null && goal.CurrPosition != Vector3.zero)
+            {
+                RecordCombatMemory(bot, goal.CurrPosition, goal.Person);
+            }
         }
 
         if (hasEnemy && !state.WasHasEnemy)
@@ -986,12 +1151,18 @@ public static class BotFleeController
         var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || med.HasLightBleed)
             && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
 
-        // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when heal cooldown is ready!
+        // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when safe enough and off cooldown!
         if (hasPainkiller || hasHealMed)
         {
             if (now < state.NextHealTime)
             {
-                // Still on heal cooldown — wait cleanly instead of spamming RetreatHeal every 4.5s!
+                return false;
+            }
+
+            // Never turn your back to heal when an enemy is right in your face (<14m with LOS), unless dying/heavy bleed.
+            var criticalUrgency = med.HpRatio < 0.28f || med.HasHeavyBleed;
+            if (!criticalUrgency && HasCloseVisibleEnemy(bot, 14f, out _, out _))
+            {
                 return false;
             }
 

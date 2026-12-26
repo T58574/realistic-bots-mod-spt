@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.8.0";
+    public const string PluginVersion = "0.9.0";
     public const int MoraleLayerPriority = 76;
 
     // Exact BaseBrain.ShortName() list verified against EFT 4.1.7.

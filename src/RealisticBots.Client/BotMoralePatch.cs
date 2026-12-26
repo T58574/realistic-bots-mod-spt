@@ -39,6 +39,7 @@ public static class BotMoralePatch
 
         var ahc = bot.HealthController as ActiveHealthController;
         var shooterPos = ResolveThreatOrigin(bot, damageInfo);
+        BotFleeController.RecordCombatMemory(bot, shooterPos, damageInfo.Player?.iPlayer);
 
         // Grenade / explosion contusion and shock (bypasses normal hit cooldown).
         if (RealisticBotsClientPlugin.EnableGrenadeShock.Value && IsExplosiveDamage(damageInfo.DamageType))
@@ -124,14 +125,17 @@ public static class BotMoralePatch
                 return;
             }
 
-            // Wounded tactical bots retreat to cover and heal when below 60% HP (respecting heal cooldown).
+            // Wounded tactical bots retreat to cover and heal when below 60% HP,
+            // ONLY if the attacker isn't already in CQB range (<13m) or the bot is critically wounded.
+            var shooterDistSq = (bot.Position - shooterPos).sqrMagnitude;
             if (RealisticBotsClientPlugin.EnableRetreatHeal.Value
                 && hpRatio < 0.60f
                 && BotFleeController.IsTacticalHealRole(lower)
                 && BotFleeController.CanAttemptHealNow(bot))
             {
                 var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
-                if (BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med))
+                var allowCqbRetreat = shooterDistSq >= 13f * 13f || hpRatio < 0.30f || med.HasHeavyBleed;
+                if (allowCqbRetreat && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med))
                 {
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
                     BotFleeController.TriggerFlee(bot, shooterPos, 8f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
