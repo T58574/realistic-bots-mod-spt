@@ -46,17 +46,21 @@ def load_bundle() -> dict:
 
 def fetch_and_cache_icon(item_id: str, variant: str) -> bytes | None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = CACHE_DIR / f"{item_id}-{variant}.webp"
-    if cache_file.is_file() and cache_file.stat().st_size > 0:
-        return cache_file.read_bytes()
+    # Serve any locally cached variant immediately (preferred variant first) to avoid slow CDN timeouts.
+    fallback_order = [variant] + [v for v in ("grid-image", "512", "icon") if v != variant]
+    for v in fallback_order:
+        cached = CACHE_DIR / f"{item_id}-{v}.webp"
+        if cached.is_file() and cached.stat().st_size > 128:
+            return cached.read_bytes()
 
+    cache_file = CACHE_DIR / f"{item_id}-{variant}.webp"
     url = f"https://assets.tarkov.dev/{item_id}-{variant}.webp"
     tmp_file = CACHE_DIR / f"{item_id}-{variant}.{os.getpid()}.tmp"
 
     try:
         if CURL_BIN:
             proc = subprocess.run(
-                [CURL_BIN, "-sSL", "--fail", "--max-time", "8", "-o", str(tmp_file), url],
+                [CURL_BIN, "-sSL", "--fail", "--max-time", "3", "-o", str(tmp_file), url],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
