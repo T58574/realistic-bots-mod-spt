@@ -5,6 +5,7 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Bot;
@@ -18,7 +19,9 @@ public class RealisticBotsPatcher(
     BotTable botTable,
     BotConfig botConfig,
     PmcConfig pmcConfig,
+    LocationTable locationTable,
     ItemHelper itemHelper,
+    PresetHelper presetHelper,
     BotInventoryContainerService containerService,
     BotEquipmentModPoolService modPoolService) : IOnLoad
 {
@@ -99,7 +102,7 @@ public class RealisticBotsPatcher(
 
     private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig)
     {
-        var filePath = Path.Combine(modPath, ArchetypesFileName);
+        var filePath = System.IO.Path.Combine(modPath, ArchetypesFileName);
         if (!File.Exists(filePath))
         {
             return "not-found";
@@ -145,6 +148,9 @@ public class RealisticBotsPatcher(
             logger.Warning($"[RealisticBots] {warn}");
         }
 
+        var seededModLinks = 0;
+        var mapsPatched = 0;
+
         if (!mainConfig.DryRun)
         {
             if (archConfig.DisableLevelBasedEquipmentScaling
@@ -163,6 +169,9 @@ public class RealisticBotsPatcher(
                 pmcConfig.ForceHealingItemsIntoSecure = false;
             }
 
+            seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
+            mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
+
             PmcArchetypeRuntime.Initialize(
                 archConfig,
                 mainConfig.DebugLogging,
@@ -171,6 +180,85 @@ public class RealisticBotsPatcher(
                 logger);
         }
 
-        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, waveMaps:{mapsPatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+    }
+
+    private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
+    {
+        var weaponIds = PmcArchetypeEngine.CollectAllConfiguredWeaponIds(archConfig);
+        var presetTrees = new List<List<Item>>();
+        foreach (var id in weaponIds)
+        {
+            if (!MongoId.IsValidMongoId(id)) continue;
+            var preset = presetHelper.GetDefaultPreset(new MongoId(id));
+            if (preset?.Items is { Count: > 0 })
+            {
+                presetTrees.Add(preset.Items);
+            }
+        }
+
+        var totalLinks = 0;
+        foreach (var role in new[] { "pmcbear", "pmcusec", "bear", "usec" })
+        {
+            if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
+            {
+                totalLinks += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
+            }
+        }
+
+        return totalLinks;
+    }
+
+    private int ApplyCustomMapWavesAndCaps(PmcArchetypesConfig archConfig)
+    {
+        var touchedMaps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (mapId, cap) in archConfig.MapBotCapOverrides)
+        {
+            if (cap.MaxBotCap.HasValue && botConfig.MaxBotCap is not null)
+            {
+                botConfig.MaxBotCap[mapId] = cap.MaxBotCap.Value;
+                touchedMaps.Add(mapId);
+            }
+
+            var loc = locationTable.GetLocation(mapId);
+            if (loc?.Base is not null)
+            {
+                if (cap.MaxBotPerZone.HasValue)
+                {
+                    loc.Base.MaxBotPerZone = cap.MaxBotPerZone.Value;
+                }
+                if (cap.BotMaxPvE.HasValue)
+                {
+                    loc.Base.BotMaxPvE = cap.BotMaxPvE.Value;
+                }
+                touchedMaps.Add(mapId);
+            }
+        }
+
+        foreach (var (mapId, waves) in archConfig.CustomPmcWavesByMap)
+        {
+            if (waves is null || waves.Count == 0) continue;
+
+            var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(waves);
+
+            if (pmcConfig.CustomPmcWaves is not null)
+            {
+                pmcConfig.CustomPmcWaves[mapId] = spawns;
+            }
+
+            var loc = locationTable.GetLocation(mapId);
+            if (loc?.Base?.BossLocationSpawn is not null)
+            {
+                loc.Base.BossLocationSpawn.RemoveAll(b =>
+                    string.Equals(b.BossName, "pmcBEAR", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(b.BossName, "pmcUSEC", StringComparison.OrdinalIgnoreCase));
+                loc.Base.BossLocationSpawn.AddRange(spawns);
+            }
+
+            touchedMaps.Add(mapId);
+        }
+
+        return touchedMaps.Count;
     }
 }

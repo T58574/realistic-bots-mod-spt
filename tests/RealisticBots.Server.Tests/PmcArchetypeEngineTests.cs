@@ -186,4 +186,45 @@ public sealed class PmcArchetypeEngineTests
         Assert.True(summary.WttItemsSkipped > 0);
         Assert.True(summary.BaseItemsValidated > 50);
     }
+
+    [Fact]
+    public void FactoryWavesAndCaps_BuildValidBossLocationSpawns()
+    {
+        var cfg = LoadBundledConfig();
+        Assert.True(cfg.MapBotCapOverrides.ContainsKey("factory4_day"));
+        Assert.True(cfg.MapBotCapOverrides["factory4_day"].MaxBotCap >= 18);
+        Assert.True(cfg.CustomPmcWavesByMap.ContainsKey("factory4_day"));
+
+        var spawns = PmcArchetypeEngine.BuildBossLocationSpawns(cfg.CustomPmcWavesByMap["factory4_day"]);
+        Assert.True(spawns.Count >= 6);
+        Assert.Contains(spawns, s => s.BossName == "pmcBEAR" && s.Time == -1 && s.BossChance == 100);
+        Assert.Contains(spawns, s => s.BossName == "pmcUSEC" && s.Time == -1 && s.BossChance == 100);
+        Assert.All(spawns, s => Assert.True(s.IgnoreMaxBots));
+    }
+
+    [Fact]
+    public void SeedPresetMods_PopulatesRequiredSlotsAndSkipsCartridges()
+    {
+        var botType = CreateEmptyBotType();
+        var weaponId = new MongoId("6671ebcdd32bd95eb398e920");
+        var gripTpl = new MongoId("55802f5d4bdc2dac148b458f");
+        var magTpl = new MongoId("55d4887d4bdc2d962f8b4570");
+        var ammoTpl = new MongoId("54527ac44bdc2d36668b4567");
+
+        var rootItemId = new MongoId();
+        var magItemId = new MongoId();
+        var presetTree = new List<Item>
+        {
+            new() { Id = rootItemId, Template = weaponId },
+            new() { Id = new MongoId(), Template = gripTpl, ParentId = rootItemId.ToString(), SlotId = "mod_pistol_grip" },
+            new() { Id = magItemId, Template = magTpl, ParentId = rootItemId.ToString(), SlotId = "mod_magazine" },
+            new() { Id = new MongoId(), Template = ammoTpl, ParentId = magItemId.ToString(), SlotId = "cartridges" }
+        };
+
+        var added = PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, [presetTree]);
+        Assert.Equal(2, added);
+        Assert.Contains(gripTpl, botType.BotInventory.Mods[weaponId]["mod_pistol_grip"]);
+        Assert.Contains(magTpl, botType.BotInventory.Mods[weaponId]["mod_magazine"]);
+        Assert.False(botType.BotInventory.Mods.ContainsKey(magTpl));
+    }
 }

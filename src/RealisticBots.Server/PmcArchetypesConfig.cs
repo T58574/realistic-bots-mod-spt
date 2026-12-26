@@ -11,7 +11,29 @@ public sealed class PmcArchetypesConfig
     public bool ValidateOptionalItemsOnStartup { get; set; } = true;
 
     public Dictionary<string, Dictionary<string, int>> ArchetypeSpawnWeightsByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, MapBotCapOverride> MapBotCapOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<CustomPmcWaveConfig>> CustomPmcWavesByMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, PmcArchetypeProfile> Archetypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed class MapBotCapOverride
+{
+    public int? MaxBotCap { get; set; }
+    public int? MaxBotPerZone { get; set; }
+    public int? BotMaxPvE { get; set; }
+}
+
+public sealed class CustomPmcWaveConfig
+{
+    public string Faction { get; set; } = "pmcUSEC";
+    public double Chance { get; set; } = 100;
+    public string Difficulty { get; set; } = "normal";
+    public string EscortAmount { get; set; } = "1,1,2,2";
+    public string Zone { get; set; } = string.Empty;
+    public double Time { get; set; } = -1;
+    public double Delay { get; set; } = 0;
+    public bool IgnoreMaxBots { get; set; } = true;
+    public bool RandomTimeSpawn { get; set; } = false;
 }
 
 public sealed class PmcArchetypeProfile

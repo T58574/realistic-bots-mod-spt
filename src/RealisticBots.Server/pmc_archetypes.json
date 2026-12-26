@@ -1,8 +1,203 @@
 {
   "Enabled": true,
   "DisableLevelBasedEquipmentScaling": true,
+  "DisablePmcSpawnLoot": true,
   "EnableOptionalWttPools": true,
   "ValidateOptionalItemsOnStartup": true,
+  "MapBotCapOverrides": {
+    "factory4_day": {
+      "MaxBotCap": 20,
+      "MaxBotPerZone": 8,
+      "BotMaxPvE": 24
+    },
+    "factory4_night": {
+      "MaxBotCap": 20,
+      "MaxBotPerZone": 8,
+      "BotMaxPvE": 24
+    }
+  },
+  "CustomPmcWavesByMap": {
+    "factory4_day": [
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 100,
+        "Difficulty": "normal",
+        "EscortAmount": "1,2,2,3",
+        "Zone": "",
+        "Time": -1,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 100,
+        "Difficulty": "normal",
+        "EscortAmount": "1,2,2,3",
+        "Zone": "",
+        "Time": -1,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 90,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,1,2",
+        "Zone": "",
+        "Time": 20,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 90,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,1,2",
+        "Zone": "",
+        "Time": 25,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 85,
+        "Difficulty": "normal",
+        "EscortAmount": "1,1,2",
+        "Zone": "",
+        "Time": 140,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 85,
+        "Difficulty": "normal",
+        "EscortAmount": "1,1,2",
+        "Zone": "",
+        "Time": 160,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 80,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,2",
+        "Zone": "",
+        "Time": 300,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 80,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,2",
+        "Zone": "",
+        "Time": 320,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      }
+    ],
+    "factory4_night": [
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 100,
+        "Difficulty": "normal",
+        "EscortAmount": "1,2,2,3",
+        "Zone": "",
+        "Time": -1,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 100,
+        "Difficulty": "normal",
+        "EscortAmount": "1,2,2,3",
+        "Zone": "",
+        "Time": -1,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 90,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,1,2",
+        "Zone": "",
+        "Time": 20,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 90,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,1,2",
+        "Zone": "",
+        "Time": 25,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 85,
+        "Difficulty": "normal",
+        "EscortAmount": "1,1,2",
+        "Zone": "",
+        "Time": 140,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 85,
+        "Difficulty": "normal",
+        "EscortAmount": "1,1,2",
+        "Zone": "",
+        "Time": 160,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcBEAR",
+        "Chance": 80,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,2",
+        "Zone": "",
+        "Time": 300,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      },
+      {
+        "Faction": "pmcUSEC",
+        "Chance": 80,
+        "Difficulty": "normal",
+        "EscortAmount": "0,1,2",
+        "Zone": "",
+        "Time": 320,
+        "Delay": 0,
+        "IgnoreMaxBots": true,
+        "RandomTimeSpawn": false
+      }
+    ]
+  },
   "ArchetypeSpawnWeightsByMap": {
     "factory4_day": {
       "Assault": 45,
@@ -1613,6 +1808,5 @@
         }
       }
     }
-  },
-  "DisablePmcSpawnLoot": true
+  }
 }

@@ -1,4 +1,5 @@
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 
@@ -6,6 +7,112 @@ namespace RealisticBots.Server;
 
 public static class PmcArchetypeEngine
 {
+    public static List<BossLocationSpawn> BuildBossLocationSpawns(IEnumerable<CustomPmcWaveConfig> waves)
+    {
+        var result = new List<BossLocationSpawn>();
+        foreach (var w in waves)
+        {
+            var role = string.IsNullOrWhiteSpace(w.Faction) ? "pmcUSEC" : w.Faction;
+            var diff = string.IsNullOrWhiteSpace(w.Difficulty) ? "normal" : w.Difficulty;
+            result.Add(new BossLocationSpawn
+            {
+                BossName = role,
+                BossChance = Math.Clamp(w.Chance, 0, 100),
+                BossDifficulty = diff,
+                BossEscortType = role,
+                BossEscortDifficulty = diff,
+                BossEscortAmount = string.IsNullOrWhiteSpace(w.EscortAmount) ? "1,2" : w.EscortAmount,
+                BossZone = w.Zone ?? string.Empty,
+                Time = w.Time,
+                Delay = w.Delay,
+                IgnoreMaxBots = w.IgnoreMaxBots,
+                IsRandomTimeSpawn = w.RandomTimeSpawn,
+                IsBossPlayer = false,
+                SpawnMode = ["pve", "regular"],
+                TriggerId = string.Empty,
+                TriggerName = string.Empty
+            });
+        }
+
+        return result;
+    }
+
+    public static HashSet<string> CollectAllConfiguredWeaponIds(PmcArchetypesConfig config)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var arch in config.Archetypes.Values)
+        {
+            foreach (var fac in arch.Factions.Values)
+            {
+                foreach (var id in fac.PrimaryWeapons) ids.Add(id);
+                foreach (var id in fac.OptionalWttPrimaryWeapons) ids.Add(id);
+                foreach (var id in fac.SecondarySmgs) ids.Add(id);
+                foreach (var id in fac.Sidearms) ids.Add(id);
+                foreach (var id in fac.OptionalWttSidearms) ids.Add(id);
+            }
+        }
+
+        return ids;
+    }
+
+    public static int SeedPresetModsIntoBotType(
+        BotType botType,
+        IEnumerable<List<Item>> presetItemTrees)
+    {
+        var mods = botType.BotInventory.Mods;
+        var addedLinks = 0;
+
+        foreach (var items in presetItemTrees)
+        {
+            if (items.Count == 0) continue;
+
+            var byId = new Dictionary<string, Item>(items.Count, StringComparer.Ordinal);
+            foreach (var it in items)
+            {
+                byId[it.Id.ToString()] = it;
+            }
+
+            foreach (var child in items)
+            {
+                if (string.IsNullOrEmpty(child.ParentId) || string.IsNullOrEmpty(child.SlotId))
+                {
+                    continue;
+                }
+
+                // Skip ammo inside magazines/chambers; BotWeaponGenerator fills cartridges from BotInventory.Ammo.
+                if (child.SlotId.Equals("cartridges", StringComparison.OrdinalIgnoreCase)
+                    || child.SlotId.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase)
+                    || child.SlotId.StartsWith("camora_", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!byId.TryGetValue(child.ParentId, out var parent))
+                {
+                    continue;
+                }
+
+                if (!mods.TryGetValue(parent.Template, out var slotMap))
+                {
+                    slotMap = new Dictionary<string, HashSet<MongoId>>();
+                    mods[parent.Template] = slotMap;
+                }
+
+                if (!slotMap.TryGetValue(child.SlotId, out var allowed))
+                {
+                    allowed = [];
+                    slotMap[child.SlotId] = allowed;
+                }
+
+                if (allowed.Add(child.Template))
+                {
+                    addedLinks++;
+                }
+            }
+        }
+
+        return addedLinks;
+    }
     public static PmcValidationSummary SanitizeAndValidatePools(
         PmcArchetypesConfig config,
         Func<string, bool> isItemInDb,
