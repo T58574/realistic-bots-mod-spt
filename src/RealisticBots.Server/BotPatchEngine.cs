@@ -498,6 +498,97 @@ public static class BotPatchEngine
         return changed;
     }
 
+    /// <summary>
+    /// Clamps per-role/per-weapon <c>BotGeneration.Items.SecureAmmoStacks</c> introduced in SPT 5.0,
+    /// which otherwise overrides <c>BotConfig.SecureContainerAmmoStackCount</c> with 10-27 hidden ammo stacks.
+    /// </summary>
+    public static int ApplySecureAmmoStacks(
+        IDictionary<string, BotType?> botTypes,
+        int targetStacks,
+        bool capOnly,
+        bool dryRun,
+        IEnumerable<string>? excludedRoles = null)
+    {
+        var clampedTarget = Math.Max(0, targetStacks);
+        var excluded = excludedRoles is not null
+            ? new HashSet<string>(excludedRoles, StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var updatedRoles = 0;
+
+        foreach (var (roleName, botType) in botTypes)
+        {
+            if (botType is null || excluded.Contains(roleName))
+            {
+                continue;
+            }
+
+            if (ApplyRoleSecureAmmoStacks(botType, clampedTarget, capOnly, dryRun))
+            {
+                updatedRoles++;
+            }
+        }
+
+        return updatedRoles;
+    }
+
+    public static bool ApplyRoleSecureAmmoStacks(
+        BotType botType,
+        int targetStacks,
+        bool capOnly,
+        bool dryRun)
+    {
+        var secureStacks = botType.BotGeneration?.Items?.SecureAmmoStacks;
+        if (secureStacks is null || secureStacks.Count == 0)
+        {
+            return false;
+        }
+
+        var target = (double)Math.Max(0, targetStacks);
+        var roleChanged = false;
+
+        foreach (var genData in secureStacks.Values)
+        {
+            var weights = genData?.Weights;
+            if (weights is null || weights.Count == 0)
+            {
+                continue;
+            }
+
+            var entryChanged = false;
+            var nextWeights = new Dictionary<double, double>(weights.Count);
+
+            foreach (var (count, weight) in weights)
+            {
+                var nextCount = capOnly ? Math.Min(count, target) : target;
+                if (Math.Abs(nextCount - count) >= 0.001)
+                {
+                    entryChanged = true;
+                }
+
+                if (nextWeights.TryGetValue(nextCount, out var existingWeight))
+                {
+                    nextWeights[nextCount] = existingWeight + weight;
+                }
+                else
+                {
+                    nextWeights[nextCount] = weight;
+                }
+            }
+
+            if (entryChanged)
+            {
+                roleChanged = true;
+                if (!dryRun)
+                {
+                    genData!.Weights = nextWeights;
+                }
+            }
+        }
+
+        return roleChanged;
+    }
+
     public static BodyPartsConfig? MergeBodyParts(BodyPartsConfig? baseCfg, BodyPartsConfig? overrideCfg)
     {
         if (baseCfg is null && overrideCfg is null)

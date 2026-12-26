@@ -239,3 +239,59 @@ public sealed class BotGearVisionPatch : ModulePatch
         }
     }
 }
+
+/// <summary>
+/// Guards LookSensor.UpdateLook against destroyed/disposed bot transforms in EFT 1.3.5.1 / SPT 5.0,
+/// preventing thousands of per-frame BifacialTransform.get_position NullReferenceExceptions and
+/// unregistering orphaned sensors from AITaskManager.
+/// </summary>
+public sealed class LookSensorSafetyPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(LookSensor), nameof(LookSensor.UpdateLook));
+    }
+
+    [PatchPrefix]
+    private static bool Prefix(LookSensor __instance)
+    {
+        if (__instance == null)
+        {
+            return false;
+        }
+
+        var bot = __instance._botOwner;
+        if (bot == null
+            || bot.IsDead
+            || IsTransformDestroyed(__instance._ownerTransform)
+            || IsTransformDestroyed(__instance._weaponRootTransform))
+        {
+            try
+            {
+                var task = __instance.TryCast<IAITaskUpdatable>();
+                if (task != null)
+                {
+                    __instance._taskManager?.UnregisterRegularTask(task);
+                }
+            }
+            catch
+            {
+                // Keep AI update loop clean.
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsTransformDestroyed(BifacialTransform bt)
+    {
+        if (bt == null)
+        {
+            return true;
+        }
+
+        return !bt.UseImitation && bt.Original == null;
+    }
+}

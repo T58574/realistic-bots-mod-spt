@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.0.0";
+    public const string PluginVersion = "2.0.1";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -199,6 +199,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 
         EnablePatch(new BotRaidResetPatch());
         EnablePatch(new DisableKollontayMisfirePatch());
+        EnablePatch(new LookSensorSafetyPatch());
         EnablePatch(new BotGearVisionPatch());
         EnablePatch(new BotFairHearingPatch());
         EnablePatch(new BotMoralePatch());

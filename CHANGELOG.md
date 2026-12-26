@@ -2,6 +2,13 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.0.1] - 2026-12-26
+### Fixed
+- **Finite Bot Ammo on SPT 5.0 (`RealisticBots.Server`):** SPT 5.0 introduced per-role/per-weapon `BotGeneration.Items.SecureAmmoStacks` (10–27 hidden stacks in `SecuredContainer` across 61/72 bot types) which bypassed `BotConfig.SecureContainerAmmoStackCount = 0`. `BotPatchEngine.ApplySecureAmmoStacks` now clamps `SecureAmmoStacks` across all non-excluded roles while respecting `CapOnly` and `DryRun`.
+- **Per-frame `LookSensor.UpdateLook` NRE spam & raid-end `BaseLocalGame.CleanUp` NREs (`RealisticBots.Client`):** replaced unsafe `BotLeaveData.RemoveFromMap()` calls in `BotExfilHelper` (which destroyed bot `GameObject`s asynchronously without cleaning up `BaseLocalGame._players` or active `LookSensor` tasks in SPT 5.0 LocalGame) with safe low-profile extract hold, and added `LookSensorSafetyPatch` to guard `LookSensor.UpdateLook` against destroyed `BifacialTransform`s and unregister orphaned sensors from `AITaskManager`.
+- **Tactical mag-repack self-transfer error spam (`LoadMagOperation: Error: Cannot transfer`):** `BotWeaponScavenger.TryFindRepackPair` now excludes cartridges seated inside `StackSlot`/`Magazine`/`Weapon` containers returned recursively by `GetAllItems()` and skips magazines seated inside stashed weapons.
+- **Strict compatible ammo detection & duplicate weapon-switch guard:** `HasAmmoForWeapon`, `TryInspectCorpse`, and `DropUselessEmptyMags` no longer treat incompatible same-caliber magazines (e.g. 9x19 pistol mags for an UZI) or rounds inside them as usable ammo for another firearm; `BotNoAmmoSelectorPatch` and `RefreshAndSwitchWeapon` also skip redundant `TryChangeToSlot` calls when `HandsController.Item` already holds that weapon (eliminating `OnWeaponTaken fail` log errors).
+
 ## [2.0.0] - 2026-12-26
 ### Changed (SPT 5.0.0 / Unity 6 / IL2CPP Port)
 - **Server (`SPTushonka.Server.Core 5.0.0`, `~5.0.0`):** updated packages and metadata to SPT `5.0.0`, dropped legacy `bear`/`usec` bot types (keeping `pmcbear`/`pmcusec`), removed deprecated `PmcConfig.CustomPmcWaves` assignment (writing directly to `Location.Base.BossLocationSpawn`), added SPT 5.0 map support (`icebreaker`, `sandbox_start`, `lighthouse2`, `terminal`, `factory_event`, `laboratory_dark`, `laboratory_event`), and added recursive required-mod seeding + `100%` structural `WeaponModsChances` guarantees so SPT 5.0 `BotWeaponGenerator` builds all archetype weapons with zero missing-slot warnings.

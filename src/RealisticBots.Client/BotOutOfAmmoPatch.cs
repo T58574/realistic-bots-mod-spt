@@ -54,6 +54,15 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
                 return false;
             }
 
+            // Also guard against stale LastEquipmentSlot when HandsController already holds that exact item
+            // (prevents EFT OnWeaponTaken fail: _player._handsController != null && ReferenceEquals).
+            var handsItem = bot.GetPlayer?.HandsController?.Item;
+            var targetItem = bot.GetPlayer?.InventoryController?.Inventory?.Equipment?.GetSlot(loadedSlot)?.ContainedItem;
+            if (handsItem != null && targetItem != null && handsItem.Id == targetItem.Id)
+            {
+                return false;
+            }
+
             var now = Time.time;
             var swState = SwitchStates.GetOrCreate(bot);
             if (now < swState.NextAllowedSwitchTime)

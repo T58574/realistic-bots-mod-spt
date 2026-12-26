@@ -66,7 +66,14 @@ public class RealisticBotsPatcher(
                 botConfig.SecureContainerAmmoStackCount = nextStacks;
             }
 
-            finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks";
+            var roleStacksUpdated = BotPatchEngine.ApplySecureAmmoStacks(
+                botTable.Types,
+                nextStacks,
+                config.CapOnly,
+                config.DryRun,
+                config.ExcludedRoles);
+
+            finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks ({roleStacksUpdated} role tables)";
         }
 
         var archetypeSummary = ApplyPmcArchetypes(modPath, config);

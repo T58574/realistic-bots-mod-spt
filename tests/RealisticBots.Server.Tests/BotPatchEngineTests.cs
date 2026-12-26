@@ -337,4 +337,69 @@ public class BotPatchEngineTests
         Assert.Equal(1, report.RandomDropDisabled);
         Assert.False(bots["bear"]!.BotDifficulty["normal"].Patrol.DoRandomDropItem);
     }
+
+    [Fact]
+    public void ApplySecureAmmoStacks_ClampsSpt5PerRoleSecureAmmoStacksAndRespectsExclusions()
+    {
+        var pmc = MakeBot();
+        pmc.BotGeneration = new Generation
+        {
+            Items = new GenerationWeightingItems
+            {
+                SecureAmmoStacks = new Dictionary<string, GenerationData>
+                {
+                    ["FirstPrimaryWeapon"] = new GenerationData
+                    {
+                        Weights = new Dictionary<double, double> { [25] = 36786, [27] = 633 }
+                    },
+                    ["Holster"] = new GenerationData
+                    {
+                        Weights = new Dictionary<double, double> { [10] = 500 }
+                    }
+                }
+            }
+        };
+
+        var excluded = MakeBot();
+        excluded.BotGeneration = new Generation
+        {
+            Items = new GenerationWeightingItems
+            {
+                SecureAmmoStacks = new Dictionary<string, GenerationData>
+                {
+                    ["FirstPrimaryWeapon"] = new GenerationData
+                    {
+                        Weights = new Dictionary<double, double> { [20] = 100 }
+                    }
+                }
+            }
+        };
+
+        var bots = new Dictionary<string, BotType?>
+        {
+            ["pmcbear"] = pmc,
+            ["shooterbtr"] = excluded
+        };
+
+        var dryCount = BotPatchEngine.ApplySecureAmmoStacks(bots, targetStacks: 0, capOnly: true, dryRun: true, excludedRoles: ["shooterbtr"]);
+        Assert.Equal(1, dryCount);
+        Assert.True(pmc.BotGeneration.Items.SecureAmmoStacks["FirstPrimaryWeapon"].Weights.ContainsKey(25));
+
+        var appliedCount = BotPatchEngine.ApplySecureAmmoStacks(bots, targetStacks: 0, capOnly: true, dryRun: false, excludedRoles: ["shooterbtr"]);
+        Assert.Equal(1, appliedCount);
+
+        var primaryWeights = pmc.BotGeneration.Items.SecureAmmoStacks["FirstPrimaryWeapon"].Weights;
+        Assert.Single(primaryWeights);
+        Assert.Equal(37419, primaryWeights[0]);
+        Assert.Single(pmc.BotGeneration.Items.SecureAmmoStacks["Holster"].Weights);
+        Assert.Equal(500, pmc.BotGeneration.Items.SecureAmmoStacks["Holster"].Weights[0]);
+
+        // Excluded role untouched.
+        Assert.True(excluded.BotGeneration.Items.SecureAmmoStacks["FirstPrimaryWeapon"].Weights.ContainsKey(20));
+
+        // CapOnly never buffs lower stack counts upward.
+        var capOnlyNoBuff = BotPatchEngine.ApplySecureAmmoStacks(bots, targetStacks: 3, capOnly: true, dryRun: false, excludedRoles: ["shooterbtr"]);
+        Assert.Equal(0, capOnlyNoBuff);
+        Assert.True(pmc.BotGeneration.Items.SecureAmmoStacks["FirstPrimaryWeapon"].Weights.ContainsKey(0));
+    }
 }
