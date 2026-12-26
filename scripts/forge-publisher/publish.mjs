@@ -199,8 +199,16 @@ async function resolveReleaseData(opts) {
 }
 
 async function getPublishedForgeVersions(modId) {
-  const data = await fetchJson(`https://sp-mod.com/api/v0/mod/${modId}/versions`);
-  return (data.data ?? []).map((v) => String(v.version));
+  try {
+    const data = await fetchJson(`https://sp-mod.com/api/v0/mod/${modId}/versions`);
+    return (data.data ?? []).map((v) => String(v.version));
+  } catch (err) {
+    // Brand-new or unpublished mods return 404 from /api/v0 until their first version goes live.
+    if (err?.status === 404) {
+      return [];
+    }
+    throw err;
+  }
 }
 
 async function launchBrowser(opts) {
