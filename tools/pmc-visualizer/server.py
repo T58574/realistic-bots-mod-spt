@@ -7,7 +7,11 @@ import argparse
 import json
 import mimetypes
 import os
+import re
+import shutil
+import subprocess
 import sys
+import urllib.request
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,6 +23,11 @@ REPO_ROOT = SCRIPT_DIR.parent.parent
 ARCHETYPES_PATH = REPO_ROOT / "src" / "RealisticBots.Server" / "pmc_archetypes.json"
 CATALOG_PATH = REPO_ROOT / "docs" / "spt-catalog" / "catalog.json"
 EXTRA_PATH = REPO_ROOT / "docs" / "spt-catalog" / "extra.json"
+CACHE_DIR = SCRIPT_DIR / ".cache"
+
+MONGO_ID_RE = re.compile(r"^[a-f0-9]{24}$")
+ALLOWED_VARIANTS = {"512", "grid-image", "icon"}
+CURL_BIN = shutil.which("curl.exe") or shutil.which("curl")
 
 
 def load_bundle() -> dict:
@@ -33,6 +42,44 @@ def load_bundle() -> dict:
         "catalog": catalog,
         "extra": extra,
     }
+
+
+def fetch_and_cache_icon(item_id: str, variant: str) -> bytes | None:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = CACHE_DIR / f"{item_id}-{variant}.webp"
+    if cache_file.is_file() and cache_file.stat().st_size > 0:
+        return cache_file.read_bytes()
+
+    url = f"https://assets.tarkov.dev/{item_id}-{variant}.webp"
+    tmp_file = CACHE_DIR / f"{item_id}-{variant}.{os.getpid()}.tmp"
+
+    try:
+        if CURL_BIN:
+            proc = subprocess.run(
+                [CURL_BIN, "-sSL", "--fail", "--max-time", "8", "-o", str(tmp_file), url],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if proc.returncode == 0 and tmp_file.is_file() and tmp_file.stat().st_size > 128:
+                data = tmp_file.read_bytes()
+                os.replace(tmp_file, cache_file)
+                return data
+            if tmp_file.exists():
+                tmp_file.unlink(missing_ok=True)
+            return None
+
+        req = urllib.request.Request(url, headers={"User-Agent": "RealisticBots-Visualizer/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status == 200:
+                data = resp.read()
+                if len(data) > 128:
+                    cache_file.write_bytes(data)
+                    return data
+    except Exception:
+        if tmp_file.exists():
+            tmp_file.unlink(missing_ok=True)
+    return None
 
 
 class VisualizerHandler(BaseHTTPRequestHandler):
@@ -68,6 +115,21 @@ class VisualizerHandler(BaseHTTPRequestHandler):
                 self._send_json(load_bundle())
             except Exception as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
+        if parsed.path.startswith("/api/icon/"):
+            parts = parsed.path[len("/api/icon/"):].split("/")
+            if len(parts) == 2 and MONGO_ID_RE.match(parts[0]) and parts[1] in ALLOWED_VARIANTS:
+                data = fetch_and_cache_icon(parts[0], parts[1])
+                if data:
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "image/webp")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=604800")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+            self.send_error(HTTPStatus.NOT_FOUND, "Icon not found")
             return
 
         rel = "index.html" if parsed.path in ("/", "") else parsed.path.lstrip("/")

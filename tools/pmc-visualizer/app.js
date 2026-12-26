@@ -85,9 +85,9 @@
     if (!item || item.source !== "base") return [];
     const id = item.id;
     return [
-      `https://assets.tarkov.dev/${id}-512.webp`,
-      `https://assets.tarkov.dev/${id}-grid-image.webp`,
-      `https://assets.tarkov.dev/${id}-icon.webp`
+      `/api/icon/${id}/512`,
+      `/api/icon/${id}/grid-image`,
+      `/api/icon/${id}/icon`
     ];
   }
 
@@ -699,7 +699,7 @@
     chip.className = "mini-item";
     if (item && item.source === "base") {
       const img = document.createElement("img");
-      img.src = `https://assets.tarkov.dev/${item.id}-icon.webp`;
+      img.src = `/api/icon/${item.id}/icon`;
       img.alt = item.short_en;
       img.onerror = () => img.remove();
       chip.appendChild(img);
@@ -880,7 +880,7 @@
       thumb.className = "pool-thumb";
       if (item.source === "base") {
         const img = document.createElement("img");
-        img.src = `https://assets.tarkov.dev/${item.id}-icon.webp`;
+        img.src = `/api/icon/${item.id}/icon`;
         img.loading = "lazy";
         img.alt = item.short_en;
         img.onerror = () => { thumb.innerHTML = `<span class="pool-thumb-wtt">IMG</span>`; };
@@ -1005,7 +1005,7 @@
         const row = document.createElement("div");
         row.className = `pool-item ${f.primaryAmmo?.id === a.id ? "is-equipped" : ""}`;
         row.innerHTML = `
-          <div class="pool-thumb"><img src="https://assets.tarkov.dev/${a.id}-icon.webp" alt="" onerror="this.remove()" /></div>
+          <div class="pool-thumb"><img src="/api/icon/${a.id}/icon" alt="" onerror="this.remove()" /></div>
           <div class="pool-info">
             <div class="pool-name">${escapeHtml(a.short_en)}</div>
             <div class="pool-meta">Пробитие ${a.pen} · Урон ${a.dmg}${a.tracer ? " · трассер" : ""}</div>
