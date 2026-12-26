@@ -187,11 +187,24 @@ public static class BotGearVisionPatch
     private sealed class BaseVisionState
     {
         public float BaseVisibleAngle;
+        public float LastAppliedAngleMult = 1f;
         public bool Captured;
     }
 
     private static readonly ConditionalWeakTable<LookSensor, BaseVisionState> BaseStates = new();
-    private static readonly FieldInfo VisibleAngleField = AccessTools.Field(typeof(LookSensor), nameof(LookSensor.VISIBLE_ANGLE));
+    private static readonly AccessTools.FieldRef<LookSensor, float> VisibleAngleRef = CreateVisibleAngleRef();
+
+    private static AccessTools.FieldRef<LookSensor, float> CreateVisibleAngleRef()
+    {
+        try
+        {
+            return AccessTools.FieldRefAccess<LookSensor, float>(nameof(LookSensor.VISIBLE_ANGLE));
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     private static void Postfix(LookSensor __instance)
     {
@@ -209,7 +222,12 @@ public static class BotGearVisionPatch
 
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value)
         {
-            VisibleAngleField?.SetValue(__instance, state.BaseVisibleAngle);
+            if (VisibleAngleRef != null && Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
+            {
+                VisibleAngleRef(__instance) = state.BaseVisibleAngle;
+                state.LastAppliedAngleMult = 1f;
+            }
+
             return;
         }
 
@@ -221,7 +239,11 @@ public static class BotGearVisionPatch
             __instance.ClearVisibleDist *= distMult;
         }
 
-        // Always compute from saved base angle so raising/removing a visor restores full FOV cleanly.
-        VisibleAngleField?.SetValue(__instance, state.BaseVisibleAngle * angleMult);
+        // Direct zero-alloc field write, only when angle multiplier actually changes.
+        if (VisibleAngleRef != null && Mathf.Abs(angleMult - state.LastAppliedAngleMult) > 0.001f)
+        {
+            VisibleAngleRef(__instance) = state.BaseVisibleAngle * angleMult;
+            state.LastAppliedAngleMult = angleMult;
+        }
     }
 }

@@ -14,6 +14,7 @@ public static class BotFleeController
     private sealed class BotRuntimeState
     {
         public BotMoraleIntent Intent;
+        public string CachedLowerRole;
         public float IntentUntil;
         public Vector3 TargetPos;
         public float NextTickTime;
@@ -80,6 +81,23 @@ public static class BotFleeController
             or "bosssanitar" or "followersanitar" or "bossknight" or "followerbigpipe" or "followerbirdeye"
             or "followergluharassault" or "followergluharscout" or "followergluharsecurity"
             or "followerbully" or "followerkojaniy" or "followerkolontayassault" or "followerkolontaysecurity";
+
+    public static string GetLowerRole(BotOwner bot)
+    {
+        if (bot == null)
+        {
+            return string.Empty;
+        }
+
+        var state = States.GetOrCreateValue(bot);
+        if (state.CachedLowerRole != null)
+        {
+            return state.CachedLowerRole;
+        }
+
+        state.CachedLowerRole = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        return state.CachedLowerRole;
+    }
 
     public static float GetCalmDuration(BotOwner bot)
     {
@@ -1033,7 +1051,7 @@ public static class BotFleeController
         state.NextTickTime = now + 1.5f;
         RegisterBot(bot);
 
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
 
         if (hasEnemy)

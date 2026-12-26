@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
@@ -37,12 +38,28 @@ public sealed class MedScavengeTarget
 /// </summary>
 public static class BotMedSurvivalHelper
 {
+    private sealed class MedCache
+    {
+        public float ExpiresAt;
+        public BotMedicalStatus Status;
+    }
+
+    private static readonly ConditionalWeakTable<BotOwner, MedCache> MedCaches = new();
+
     private static readonly EquipmentSlot[] StorageSlots =
     [
         EquipmentSlot.Pockets,
         EquipmentSlot.TacticalVest,
         EquipmentSlot.Backpack
     ];
+
+    public static void InvalidateMedicalCache(BotOwner bot)
+    {
+        if (bot != null && MedCaches.TryGetValue(bot, out var cache))
+        {
+            cache.ExpiresAt = 0f;
+        }
+    }
 
     public static BotMedicalStatus EvaluateMedicalState(BotOwner bot)
     {
@@ -51,6 +68,13 @@ public static class BotMedSurvivalHelper
         if (hc == null)
         {
             return status;
+        }
+
+        var now = Time.time;
+        var cache = MedCaches.GetOrCreateValue(bot);
+        if (now < cache.ExpiresAt)
+        {
+            return cache.Status;
         }
 
         try
@@ -94,6 +118,8 @@ public static class BotMedSurvivalHelper
             // Keep default status on any health controller quirk.
         }
 
+        cache.Status = status;
+        cache.ExpiresAt = now + 0.6f;
         return status;
     }
 
@@ -286,7 +312,12 @@ public static class BotMedSurvivalHelper
                 continue;
             }
 
-            if (loot == null || loot.gameObject == null || !loot.gameObject.activeInHierarchy)
+            if (loot == null || (loot is not Corpse && loot.Item is not Meds))
+            {
+                continue;
+            }
+
+            if (loot.gameObject == null || !loot.gameObject.activeInHierarchy)
             {
                 continue;
             }
@@ -300,6 +331,13 @@ public static class BotMedSurvivalHelper
             var pos = loot.transform.position;
             var dSq = (pos - botPos).sqrMagnitude;
             if (dSq > maxDistSq)
+            {
+                continue;
+            }
+
+            // Skip items that cannot possibly beat our current bestScore before inspecting corpse/NavMesh.
+            var dist = Mathf.Sqrt(dSq);
+            if (-dist + 20f <= bestScore)
             {
                 continue;
             }
@@ -337,29 +375,31 @@ public static class BotMedSurvivalHelper
                 continue;
             }
 
-            if (!NavMesh.SamplePosition(pos, out var navHit, 4.5f, NavMesh.AllAreas))
-            {
-                continue;
-            }
-
-            var score = -Mathf.Sqrt(dSq) + (isPk && needPainkiller ? 12f : 0f);
+            var score = -dist + (isPk && needPainkiller ? 12f : 0f);
             if (threatDistSq > 100f)
             {
                 score += 8f;
             }
 
-            if (score > bestScore)
+            if (score <= bestScore)
             {
-                bestScore = score;
-                bestTarget = new MedScavengeTarget
-                {
-                    Id = itemId,
-                    NavPos = navHit.position,
-                    SourceLoot = loot,
-                    MedItem = foundMed,
-                    IsPainkiller = isPk
-                };
+                continue;
             }
+
+            if (!NavMesh.SamplePosition(pos, out var navHit, 4.5f, NavMesh.AllAreas))
+            {
+                continue;
+            }
+
+            bestScore = score;
+            bestTarget = new MedScavengeTarget
+            {
+                Id = itemId,
+                NavPos = navHit.position,
+                SourceLoot = loot,
+                MedItem = foundMed,
+                IsPainkiller = isPk
+            };
         }
 
         return bestTarget != null;

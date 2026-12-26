@@ -64,9 +64,9 @@ public static class PmcArchetypeEngine
     public static int ApplyPmcResponsiveness(IDictionary<string, BotType?> botTypes)
     {
         var touched = 0;
-        var pmcRoles = new[] { "pmcbear", "pmcusec", "bear", "usec" };
+        var tacticalRoles = new[] { "pmcbear", "pmcusec", "bear", "usec", "pmcbot", "exusec" };
 
-        foreach (var role in pmcRoles)
+        foreach (var role in tacticalRoles)
         {
             var botType = FindBotTypeIgnoreCase(botTypes, role);
             if (botType?.BotDifficulty is null || botType.BotDifficulty.Count == 0)

@@ -39,6 +39,7 @@ public static class BotMoralePatch
         }
 
         var ahc = bot.HealthController as ActiveHealthController;
+        BotMedSurvivalHelper.InvalidateMedicalCache(bot);
         var shooterPos = ResolveThreatOrigin(bot, damageInfo);
         BotFleeController.RecordCombatMemory(bot, shooterPos, damageInfo.Player?.iPlayer);
 

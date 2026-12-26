@@ -119,6 +119,8 @@ public static class BotRoamController
         public Vector3 AnchorPos;
         public float StationarySince;
         public bool Initialized;
+        public bool IsPmcOrElite;
+        public float NextEvalTime;
 
         public bool IsRoaming;
         public float RoamUntil;
@@ -160,6 +162,7 @@ public static class BotRoamController
             state.AnchorPos = bot.Position;
             state.StationarySince = now;
             state.CooldownUntil = now + 2.5f + (float)(Rng.NextDouble() * 3.0);
+            state.IsPmcOrElite = IsPmcOrEliteRole(BotFleeController.GetLowerRole(bot));
         }
 
         if (state.IsRoaming)
@@ -172,6 +175,14 @@ public static class BotRoamController
             StopRoam(bot, 6f + (float)(Rng.NextDouble() * 5.0));
             return false;
         }
+
+        // Throttle idle roam evaluation to 2 Hz (BigBrain polls IsActive() every frame).
+        if (now < state.NextEvalTime)
+        {
+            return false;
+        }
+
+        state.NextEvalTime = now + 0.5f;
 
         // Only roam when reasonably out of combat.
         if (bot.Memory != null && !bot.Memory.IsPeace && BotFleeController.GetCalmDuration(bot) < 7.0f)
@@ -193,8 +204,7 @@ public static class BotRoamController
             state.StationarySince = now;
         }
 
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
-        var isPmc = IsPmcOrEliteRole(role);
+        var isPmc = state.IsPmcOrElite;
 
         // Squad followers mirror their leader's roam destination with a tactical spread so squads move together.
         if (TryFollowSquadLeader(bot, state, now))
@@ -213,6 +223,9 @@ public static class BotRoamController
                     StartRoam(bot, state, approachPos, gunshotPos, isGunfire: true, now);
                     return true;
                 }
+
+                // Back off briefly if approach NavMesh probe failed so we don't retry immediately.
+                state.NextGunfireInvestigateTime = now + 4f;
             }
         }
 
@@ -482,6 +495,7 @@ public sealed class RealisticBotsTacticalRoamLayer : CustomLayer
 public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
 {
     private float _nextMoveTime;
+    private float _nextThreatScanTime;
     private float _arriveTime;
     private float _lastProgressTime;
     private Vector3 _lastProgressPos;
@@ -493,6 +507,7 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
     public override void Start()
     {
         _nextMoveTime = 0f;
+        _nextThreatScanTime = 0f;
         _arriveTime = -1f;
         _lastProgressTime = Time.time;
         _lastProgressPos = BotOwner != null ? BotOwner.Position : Vector3.zero;
@@ -521,7 +536,9 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
             return;
         }
 
-        // Instant yield to combat on any sighted or close visible hostile!
+        var now = Time.time;
+
+        // Instant yield to combat on any sighted or close visible hostile (raycast throttled to 4 Hz).
         if (BotOwner.Memory?.GoalEnemy != null)
         {
             BotOwner.Mover?.Sprint(false, false);
@@ -529,16 +546,20 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
             return;
         }
 
-        if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 18f, out var closePos, out _))
+        if (now >= _nextThreatScanTime)
         {
-            if (closePos != Vector3.zero)
+            _nextThreatScanTime = now + 0.25f;
+            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 18f, out var closePos, out _))
             {
-                BotOwner.Steering?.LookToPoint(closePos + Vector3.up * 1.15f);
-            }
+                if (closePos != Vector3.zero)
+                {
+                    BotOwner.Steering?.LookToPoint(closePos + Vector3.up * 1.15f);
+                }
 
-            BotOwner.Mover?.Sprint(false, false);
-            BotRoamController.StopRoam(BotOwner, 5f);
-            return;
+                BotOwner.Mover?.Sprint(false, false);
+                BotRoamController.StopRoam(BotOwner, 5f);
+                return;
+            }
         }
 
         if (!BotRoamController.TryGetActiveRoam(BotOwner, out var dest, out var focusPos, out var isGunfire))
@@ -546,7 +567,6 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
             return;
         }
 
-        var now = Time.time;
         var distSq = (BotOwner.Position - dest).sqrMagnitude;
 
         if (distSq <= 6.25f) // Within 2.5m of waypoint -> pause briefly and scan the angle.

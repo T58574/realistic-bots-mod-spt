@@ -301,16 +301,27 @@ public sealed class PmcArchetypeEngineTests
         var scav = CreateEmptyBotType();
         scav.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = scavNorm };
 
-        var dict = new Dictionary<string, BotType?> { ["pmcbear"] = bear, ["assault"] = scav };
+        var raiderNorm = (DifficultyCategories)RuntimeHelpers.GetUninitializedObject(typeof(DifficultyCategories));
+        raiderNorm.Look = new BotGlobalLookData { WaitNewLookSensor = 7.8f };
+        raiderNorm.Hearing = new BotGlobalsHearingSettings { BotClosePanicDist = 1.0f };
+        raiderNorm.Patrol = new BotGlobalPatrolSettings { ReserveTimeStay = 72f };
+
+        var raider = CreateEmptyBotType();
+        raider.BotDifficulty = new Dictionary<string, DifficultyCategories> { ["normal"] = raiderNorm };
+
+        var dict = new Dictionary<string, BotType?> { ["pmcbear"] = bear, ["pmcbot"] = raider, ["assault"] = scav };
         var touched = PmcArchetypeEngine.ApplyPmcResponsiveness(dict);
 
-        Assert.Equal(2, touched);
+        Assert.Equal(3, touched);
         Assert.True(bearNorm.Look.WaitNewLookSensor <= 1.0f);
         Assert.True(bearNorm.Look.VisibilityChangeSpeed >= 2.2f);
         Assert.True(bearNorm.Hearing.BotClosePanicDist >= 10.0f);
         Assert.True(bearNorm.Patrol.ReserveTimeStay <= 10.0f);
         Assert.True(bearNorm.Patrol.ChangeWayTime <= 40.0f);
         Assert.False(bearNorm.Patrol.TryChooseReserveWayOnStart);
+        Assert.True(raiderNorm.Look.WaitNewLookSensor <= 1.0f);
+        Assert.True(raiderNorm.Hearing.BotClosePanicDist >= 10.0f);
+        Assert.True(raiderNorm.Patrol.ReserveTimeStay <= 10.0f);
         Assert.True(scavNorm.Hearing.BotClosePanicDist >= 7.0f);
     }
 }

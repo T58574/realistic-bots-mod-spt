@@ -249,7 +249,12 @@ public static class BotWeaponScavenger
                 continue;
             }
 
-            if (loot == null || loot.gameObject == null || !loot.gameObject.activeInHierarchy)
+            if (loot == null || (loot is not Corpse && loot.Item is not (Weapon or Magazine or Ammo)))
+            {
+                continue;
+            }
+
+            if (loot.gameObject == null || !loot.gameObject.activeInHierarchy)
             {
                 continue;
             }
@@ -263,6 +268,13 @@ public static class BotWeaponScavenger
             var pos = loot.transform.position;
             var dSq = (pos - botPos).sqrMagnitude;
             if (dSq > maxDistSq)
+            {
+                continue;
+            }
+
+            // Skip items that cannot beat bestScore before corpse inspection or NavMesh queries.
+            var dist = Mathf.Sqrt(dSq);
+            if (-dist + 30f <= bestScore)
             {
                 continue;
             }
@@ -307,12 +319,6 @@ public static class BotWeaponScavenger
                 continue;
             }
 
-            if (!NavMesh.SamplePosition(pos, out var navHit, 4.5f, NavMesh.AllAreas))
-            {
-                continue;
-            }
-
-            var dist = Mathf.Sqrt(dSq);
             var score = -dist;
             if (kind is ScavengeKind.CorpseWeapon or ScavengeKind.LooseWeapon)
             {
@@ -324,20 +330,27 @@ public static class BotWeaponScavenger
                 score += 10f;
             }
 
-            if (score > bestScore)
+            if (score <= bestScore)
             {
-                bestScore = score;
-                bestTarget = new ScavengeTarget
-                {
-                    Id = itemId,
-                    Kind = kind,
-                    NavPos = navHit.position,
-                    Corpse = foundCorpse,
-                    LooseLoot = loot,
-                    TargetWeapon = foundWeapon,
-                    TargetAmmoOrMag = foundAmmo
-                };
+                continue;
             }
+
+            if (!NavMesh.SamplePosition(pos, out var navHit, 4.5f, NavMesh.AllAreas))
+            {
+                continue;
+            }
+
+            bestScore = score;
+            bestTarget = new ScavengeTarget
+            {
+                Id = itemId,
+                Kind = kind,
+                NavPos = navHit.position,
+                Corpse = foundCorpse,
+                LooseLoot = loot,
+                TargetWeapon = foundWeapon,
+                TargetAmmoOrMag = foundAmmo
+            };
         }
 
         return bestTarget != null;
