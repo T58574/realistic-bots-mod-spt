@@ -27,15 +27,25 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Resolve release version and tag
+      - name: Resolve and verify release version matches project files
         shell: pwsh
         run: |
           $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } else { $env:GITHUB_REF_NAME }
           if (-not $tag.StartsWith("v")) { $tag = "v$tag" }
           $ver = $tag.TrimStart("v")
+
+          $metaVer = (Select-String -Path src/RealisticBots.Server/ModMetadata.cs -Pattern 'Version.*=\s*new\("([^"]+)"\)' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $srvProj = (Select-String -Path src/RealisticBots.Server/RealisticBots.Server.csproj -Pattern '<Version>([^<]+)</Version>' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $cliVer = (Select-String -Path src/RealisticBots.Client/RealisticBotsClientPlugin.cs -Pattern 'PluginVersion\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $cliProj = (Select-String -Path src/RealisticBots.Client/RealisticBots.Client.csproj -Pattern '<Version>([^<]+)</Version>' | Select-Object -First 1).Matches[0].Groups[1].Value
+
+          if ($metaVer -ne $ver -or $srvProj -ne $ver -or $cliVer -ne $ver -or $cliProj -ne $ver) {
+            throw "Version mismatch: tag=$ver ModMetadata=$metaVer Server.csproj=$srvProj ClientPlugin=$cliVer Client.csproj=$cliProj"
+          }
+
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
           "VERSION=$ver" >> $env:GITHUB_ENV
-          Write-Host "Release tag: $tag (version $ver)"
+          Write-Host "Verified release tag: $tag (version $ver)"
 
       - name: Build and test RealisticBots.Server
         shell: pwsh

@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realisticbots.client";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "0.10.1";
+    public const string PluginVersion = "1.0.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="img/main-ico.png" width="240" alt="Realistic Bots for SPT 4.1.x" />
+</p>
+
 # Realistic Bots for SPT 4.1.x
 
 Realistic bot health, PMC archetypes, finite ammo, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 4.1.x`)**.
