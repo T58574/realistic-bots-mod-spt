@@ -64,7 +64,7 @@ public static class PmcArchetypeEngine
     public static int ApplyPmcResponsiveness(IDictionary<string, BotType?> botTypes)
     {
         var touched = 0;
-        var tacticalRoles = new[] { "pmcbear", "pmcusec", "bear", "usec", "pmcbot", "exusec" };
+        var tacticalRoles = new[] { "pmcbear", "pmcusec", "pmcbot", "exusec" };
 
         foreach (var role in tacticalRoles)
         {
@@ -274,6 +274,76 @@ public static class PmcArchetypeEngine
                 if (allowed.Add(child.Template))
                 {
                     addedLinks++;
+                }
+            }
+        }
+
+        return addedLinks;
+    }
+
+    public static int SeedRequiredModsIntoBotType(
+        BotType botType,
+        IEnumerable<MongoId> rootWeaponIds,
+        Func<MongoId, Dictionary<string, HashSet<MongoId>>?> getRequiredMods)
+    {
+        var mods = botType.BotInventory.Mods;
+        var addedLinks = 0;
+        var visited = new HashSet<MongoId>();
+        var queue = new Queue<MongoId>();
+
+        foreach (var root in rootWeaponIds)
+        {
+            if (visited.Add(root))
+            {
+                queue.Enqueue(root);
+            }
+        }
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            var requiredBySlot = getRequiredMods(current);
+            if (requiredBySlot is null || requiredBySlot.Count == 0)
+            {
+                continue;
+            }
+
+            if (!mods.TryGetValue(current, out var slotMap))
+            {
+                slotMap = new Dictionary<string, HashSet<MongoId>>();
+                mods[current] = slotMap;
+            }
+
+            foreach (var (slotName, candidates) in requiredBySlot)
+            {
+                if (candidates is null || candidates.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!slotMap.TryGetValue(slotName, out var allowed))
+                {
+                    allowed = [];
+                    slotMap[slotName] = allowed;
+                }
+
+                if (allowed.Count == 0)
+                {
+                    foreach (var modTpl in candidates)
+                    {
+                        if (allowed.Add(modTpl))
+                        {
+                            addedLinks++;
+                        }
+                    }
+                }
+
+                foreach (var modTpl in allowed)
+                {
+                    if (visited.Add(modTpl))
+                    {
+                        queue.Enqueue(modTpl);
+                    }
                 }
             }
         }
@@ -644,9 +714,18 @@ public static class PmcArchetypeEngine
             }
         }
 
-        // 8. Weapon mod chances (suppressor, optics, tactical devices)
+        // 8. Weapon mod chances (ensure required structural slots never roll empty on SPT 5.0 templates, plus archetype attachments)
         var modChances = botTemplate.BotChances.WeaponModsChances;
-        modChances["mod_muzzle"] = ClampChance(Math.Max(arch.SuppressorChancePercent, 50));
+        modChances["mod_barrel"] = 100;
+        modChances["mod_gas_block"] = 100;
+        modChances["mod_handguard"] = 100;
+        modChances["mod_magazine"] = 100;
+        modChances["mod_muzzle"] = 100;
+        modChances["mod_pistol_grip"] = 100;
+        modChances["mod_pistolgrip"] = 100;
+        modChances["mod_reciever"] = 100;
+        modChances["mod_stock"] = 100;
+        modChances["mod_charge"] = 100;
         modChances["mod_silencer"] = ClampChance(arch.SuppressorChancePercent);
         modChances["mod_scope"] = ClampChance(arch.OpticChancePercent);
         modChances["mod_scope_000"] = ClampChance(arch.OpticChancePercent);

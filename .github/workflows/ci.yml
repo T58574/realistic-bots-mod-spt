@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "spt-5.0"]
   pull_request:
     branches: ["main"]
 
 jobs:
-  server-build-and-test:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -18,11 +18,37 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore server and tests (NuGet fallback)
-        run: dotnet restore tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj
+      - name: Build and test RealisticBots.Server (SPT 5.0.0)
+        run: |
+          dotnet restore tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj
+          dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release --no-restore
+          dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release --no-restore --verbosity normal
 
-      - name: Build RealisticBots.Server (Release)
-        run: dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release --no-restore
+      - name: Fetch DrakiaXYZ-BigBrain 2.0.0 reference DLL
+        run: |
+          mkdir -p .libs /tmp/bb2
+          curl -fsSL "https://sp-mod.com/mod/download/902/bigbrain/2.0.0" -o /tmp/bb2/bigbrain.zip
+          unzip -o /tmp/bb2/bigbrain.zip -d /tmp/bb2/out
+          cp /tmp/bb2/out/BepInEx/plugins/DrakiaXYZ-BigBrain.dll .libs/DrakiaXYZ-BigBrain.dll
 
-      - name: Run xUnit tests
-        run: dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release --no-restore --verbosity normal
+      - name: Build RealisticBots.Client (SPT 5.0.0 / BepInEx 6 / IL2CPP)
+        run: |
+          dotnet restore src/RealisticBots.Client/RealisticBots.Client.csproj
+          dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release --no-restore
+
+      - name: Package test archive artifact (SPT 5.0 layout)
+        run: |
+          mkdir -p dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server
+          mkdir -p dist-ci/stage/BepInEx/plugins/RealisticBots.Client
+          cp src/RealisticBots.Server/bin/Release/RealisticBots.Server/RealisticBots.Server.dll dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Server/config.json dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Server/pmc_archetypes.json dist-ci/stage/SPT_Runtime/user/mods/RealisticBots.Server/
+          cp src/RealisticBots.Client/bin/Release/RealisticBots.Client/RealisticBots.Client.dll dist-ci/stage/BepInEx/plugins/RealisticBots.Client/
+          (cd dist-ci/stage && zip -r ../RealisticBots-spt5-build.zip .)
+
+      - name: Upload CI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RealisticBots-spt5-build
+          path: dist-ci/RealisticBots-spt5-build.zip
+          retention-days: 14

@@ -75,7 +75,7 @@
     },
     "pmc": {
       "Enabled": true,
-      "Roles": ["pmcbear", "pmcusec", "bear", "usec"],
+      "Roles": ["pmcbear", "pmcusec"],
       "BodyParts": {
         "Head": 35,
         "Chest": 85,

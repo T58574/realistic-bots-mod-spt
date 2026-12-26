@@ -5,6 +5,7 @@ dist/
 dist-release/
 node_modules/
 .playwright-mcp/
+.libs/
 *.user
 *.suo
 *.cache

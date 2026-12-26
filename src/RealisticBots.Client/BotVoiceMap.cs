@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 using EFT;
 using UnityEngine;
 
@@ -40,7 +39,7 @@ public static class BotVoiceMap
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, VoiceState> States = new();
+    private static readonly BotIdStateStore<VoiceState> States = new();
 
     private static readonly EPhraseTrigger[] ScavFirstContact =
     [
@@ -286,7 +285,7 @@ public static class BotVoiceMap
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (!force && now < state.NextAllowedTime)
         {
             return false;

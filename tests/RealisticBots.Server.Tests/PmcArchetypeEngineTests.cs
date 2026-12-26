@@ -324,4 +324,73 @@ public sealed class PmcArchetypeEngineTests
         Assert.True(raiderNorm.Patrol.ReserveTimeStay <= 10.0f);
         Assert.True(scavNorm.Hearing.BotClosePanicDist >= 7.0f);
     }
+
+    [Fact]
+    public void SeedRequiredModsAndStructuralModChancesPreventEmptyRequiredSlots()
+    {
+        var bot = CreateEmptyBotType();
+        bot.BotChances.WeaponModsChances["mod_pistol_grip"] = 0;
+        bot.BotChances.WeaponModsChances["mod_stock"] = 76;
+
+        var weaponTpl = new MongoId("5cc82d76e24e8d00134b4b83");
+        var barrelTpl = new MongoId("5cc82796e24e8d000f5859a8");
+        var muzzleTpl = new MongoId("5cc82d76e24e8d00134b4b84");
+
+        var added = PmcArchetypeEngine.SeedRequiredModsIntoBotType(
+            bot,
+            [weaponTpl],
+            tpl =>
+            {
+                if (tpl == weaponTpl)
+                {
+                    return new Dictionary<string, HashSet<MongoId>>
+                    {
+                        ["mod_barrel"] = [barrelTpl]
+                    };
+                }
+
+                if (tpl == barrelTpl)
+                {
+                    return new Dictionary<string, HashSet<MongoId>>
+                    {
+                        ["mod_muzzle"] = [muzzleTpl]
+                    };
+                }
+
+                return null;
+            });
+
+        Assert.Equal(2, added);
+        Assert.Contains(barrelTpl, bot.BotInventory.Mods[weaponTpl]["mod_barrel"]);
+        Assert.Contains(muzzleTpl, bot.BotInventory.Mods[barrelTpl]["mod_muzzle"]);
+
+        var cfg = new PmcArchetypesConfig
+        {
+            Enabled = true,
+            Archetypes = new Dictionary<string, PmcArchetypeProfile>
+            {
+                ["assault"] = new()
+                {
+                    SuppressorChancePercent = 20,
+                    Factions = new Dictionary<string, PmcFactionLoadout>
+                    {
+                        ["BEAR"] = new() { PrimaryWeapons = [weaponTpl.ToString()] }
+                    }
+                }
+            },
+            ArchetypeSpawnWeightsByMap = new Dictionary<string, Dictionary<string, int>>
+            {
+                ["bigmap"] = new() { ["assault"] = 100 }
+            }
+        };
+
+        PmcArchetypeEngine.ApplyArchetypeToBotTemplate(bot, cfg, "bigmap", "Bear", "pmcbear", new Random(1));
+
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_pistol_grip"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_barrel"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_gas_block"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_stock"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_reciever"]);
+        Assert.Equal(100, bot.BotChances.WeaponModsChances["mod_muzzle"]);
+    }
 }

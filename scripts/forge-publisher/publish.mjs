@@ -19,10 +19,10 @@ import { chromium } from "playwright-core";
 const DEFAULT_REPO = "T58574/realistic-bots-mod-spt";
 const DEFAULT_MOD_ID = process.env.FORGE_MOD_ID || "3754";
 const DEFAULT_MOD_SLUG = process.env.FORGE_MOD_SLUG || "realistic-bots";
-const DEFAULT_SPT_CONSTRAINT = "~4.1.0";
+const DEFAULT_SPT_CONSTRAINT = "~5.0.0";
 const DEFAULT_FIKA = "Compatibility Unknown";
 const DEFAULT_DEPENDENCIES = [
-  { modId: "902", search: "BigBrain", constraint: "~1.5.0" },
+  { modId: "902", search: "BigBrain", constraint: "~2.0.0" },
 ];
 
 function parseArgs(argv) {

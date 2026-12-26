@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Text;
 using DrakiaXYZ.BigBrain.Brains;
 using EFT;
@@ -26,6 +25,14 @@ public static class BotCombatSoundTracker
     private const float EventLifetimeSec = 24f;
     private static readonly List<SoundEvent> Events = new(MaxEvents);
     private static readonly object LockObj = new();
+
+    public static void Clear()
+    {
+        lock (LockObj)
+        {
+            Events.Clear();
+        }
+    }
 
     public static void RecordGunshot(Vector3 position, bool isLoud)
     {
@@ -133,7 +140,7 @@ public static class BotRoamController
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, RoamState> States = new();
+    private static readonly BotIdStateStore<RoamState> States = new();
 
     private static bool IsPmcOrEliteRole(string lowerRole) =>
         lowerRole is "pmcbear" or "pmcusec" or "exusec" or "pmcbot" or "arenafighterevent";
@@ -155,7 +162,7 @@ public static class BotRoamController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (!state.Initialized)
         {
             state.Initialized = true;
@@ -254,7 +261,7 @@ public static class BotRoamController
         focusPos = Vector3.zero;
         isGunfire = false;
 
-        if (bot != null && States.TryGetValue(bot, out var state) && state.IsRoaming)
+        if (bot != null && States.TryGet(bot, out var state) && state.IsRoaming)
         {
             destination = state.Destination;
             focusPos = state.FocusPos;
@@ -267,7 +274,7 @@ public static class BotRoamController
 
     public static void StopRoam(BotOwner bot, float cooldownSec)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -313,13 +320,12 @@ public static class BotRoamController
             return false;
         }
 
-        var leader = group.Member(0);
-        if (leader == null || leader.IsDead || ReferenceEquals(leader, bot))
+        if (group.Member(0) is not BotOwner leader || leader.IsDead || ReferenceEquals(leader, bot))
         {
             return false;
         }
 
-        if (!States.TryGetValue(leader, out var leaderState) || !leaderState.IsRoaming)
+        if (!States.TryGet(leader, out var leaderState) || !leaderState.IsRoaming)
         {
             return false;
         }

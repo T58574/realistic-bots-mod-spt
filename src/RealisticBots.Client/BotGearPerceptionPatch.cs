@@ -1,9 +1,9 @@
 using System;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace RealisticBots.Client;
@@ -25,7 +25,7 @@ public static class BotGearPerception
         public float GeneralHearingMult = 1f;
     }
 
-    private static readonly ConditionalWeakTable<BotOwner, PerceptionCache> Caches = new();
+    private static readonly BotIdStateStore<PerceptionCache> Caches = new();
 
     private static readonly EquipmentSlot[] HeadgearSlots =
     [
@@ -67,7 +67,7 @@ public static class BotGearPerception
 
     private static PerceptionCache GetOrRefresh(BotOwner bot)
     {
-        var cache = Caches.GetOrCreateValue(bot);
+        var cache = Caches.GetOrCreate(bot);
         var now = Time.time;
         if (now < cache.NextScanTime)
         {
@@ -181,8 +181,7 @@ public static class BotGearPerception
     }
 }
 
-[HarmonyPatch(typeof(LookSensor), nameof(LookSensor.CalcVisibleDistance))]
-public static class BotGearVisionPatch
+public sealed class BotGearVisionPatch : ModulePatch
 {
     private sealed class BaseVisionState
     {
@@ -191,21 +190,14 @@ public static class BotGearVisionPatch
         public bool Captured;
     }
 
-    private static readonly ConditionalWeakTable<LookSensor, BaseVisionState> BaseStates = new();
-    private static readonly AccessTools.FieldRef<LookSensor, float> VisibleAngleRef = CreateVisibleAngleRef();
+    private static readonly BotPtrStateStore<BaseVisionState> BaseStates = new();
 
-    private static AccessTools.FieldRef<LookSensor, float> CreateVisibleAngleRef()
+    protected override MethodBase GetTargetMethod()
     {
-        try
-        {
-            return AccessTools.FieldRefAccess<LookSensor, float>(nameof(LookSensor.VISIBLE_ANGLE));
-        }
-        catch
-        {
-            return null;
-        }
+        return AccessTools.Method(typeof(LookSensor), nameof(LookSensor.CalcVisibleDistance));
     }
 
+    [PatchPostfix]
     private static void Postfix(LookSensor __instance)
     {
         if (__instance == null || __instance._botOwner == null || __instance._botOwner.IsDead)
@@ -213,7 +205,7 @@ public static class BotGearVisionPatch
             return;
         }
 
-        var state = BaseStates.GetOrCreateValue(__instance);
+        var state = BaseStates.GetOrCreate(__instance.Pointer);
         if (!state.Captured)
         {
             state.BaseVisibleAngle = __instance.VISIBLE_ANGLE;
@@ -222,9 +214,9 @@ public static class BotGearVisionPatch
 
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value)
         {
-            if (VisibleAngleRef != null && Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
+            if (Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
             {
-                VisibleAngleRef(__instance) = state.BaseVisibleAngle;
+                __instance.VISIBLE_ANGLE = state.BaseVisibleAngle;
                 state.LastAppliedAngleMult = 1f;
             }
 
@@ -239,10 +231,10 @@ public static class BotGearVisionPatch
             __instance.ClearVisibleDist *= distMult;
         }
 
-        // Direct zero-alloc field write, only when angle multiplier actually changes.
-        if (VisibleAngleRef != null && Mathf.Abs(angleMult - state.LastAppliedAngleMult) > 0.001f)
+        // Direct IL2CPP property write (all game fields are public properties in interop).
+        if (Mathf.Abs(angleMult - state.LastAppliedAngleMult) > 0.001f)
         {
-            VisibleAngleRef(__instance) = state.BaseVisibleAngle * angleMult;
+            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * angleMult;
             state.LastAppliedAngleMult = angleMult;
         }
     }

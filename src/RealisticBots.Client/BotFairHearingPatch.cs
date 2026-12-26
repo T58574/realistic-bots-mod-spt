@@ -1,6 +1,7 @@
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace RealisticBots.Client;
@@ -12,16 +13,21 @@ namespace RealisticBots.Client;
 /// tracks global gunfire hotspots for tactical roaming, and pivots tunnel-visioned bots
 /// when an enemy sprints or shoots right behind them.
 /// </summary>
-[HarmonyPatch(typeof(BotHearingSensor), nameof(BotHearingSensor.OnSoundPlayed))]
-public static class BotFairHearingPatch
+public sealed class BotFairHearingPatch : ModulePatch
 {
     private sealed class SoundAlertState
     {
         public float NextAlertTime;
     }
 
-    private static readonly ConditionalWeakTable<BotOwner, SoundAlertState> AlertStates = new();
+    private static readonly BotIdStateStore<SoundAlertState> AlertStates = new();
 
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotHearingSensor), nameof(BotHearingSensor.OnSoundPlayed));
+    }
+
+    [PatchPrefix]
     private static void Prefix(BotHearingSensor __instance, IPlayer player, Vector3 position, ref float power, AISoundType type)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value)
@@ -117,7 +123,7 @@ public static class BotFairHearingPatch
         }
 
         var now = Time.time;
-        var state = AlertStates.GetOrCreateValue(bot);
+        var state = AlertStates.GetOrCreate(bot);
         if (now < state.NextAlertTime)
         {
             return;
@@ -167,7 +173,10 @@ public static class BotFairHearingPatch
             }
 
             BotFleeController.RecordCombatMemory(bot, soundPos, sourcePlayer);
-            bot.BotsGroup?.SetEnemyPos(sourcePlayer, soundPos, soundPos + Vector3.up * 1.15f, EEnemyPartVisibleType.Sence);
+            if (bot.Memory != null)
+            {
+                bot.Memory.SetPanicPoint(new PlaceForCheck(soundPos, PlaceForCheckType.danger), false);
+            }
 
             if (enemies.EnemyInfos != null
                 && enemies.EnemyInfos.TryGetValue(sourcePlayer, out var newInfo)

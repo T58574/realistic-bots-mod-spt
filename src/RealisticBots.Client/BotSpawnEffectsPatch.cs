@@ -1,45 +1,52 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using EFT;
 using EFT.HealthSystem;
-using HarmonyLib;
 
 namespace RealisticBots.Client;
 
-[HarmonyPatch(typeof(BotOwner), nameof(BotOwner.PostActivate))]
-public static class BotSpawnEffectsPatch
+/// <summary>
+/// Applies randomized realistic spawn effects once per bot on its first UpdateManual tick.
+/// Invoked from BotFleeController.TickBot instead of patching BotOwner.PostActivate
+/// (which IL2CPP inlines/elides in EFT 1.3.5.1, SPT0001).
+/// </summary>
+public static class BotSpawnEffectsHelper
 {
-    private static readonly Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, object> AppliedBots = new();
-    private static readonly object Marker = new();
+    private sealed class AppliedMarker
+    {
+        public bool Applied;
+    }
 
-    private static void Postfix(BotOwner __instance)
+    private static readonly Random Rng = new();
+    private static readonly BotIdStateStore<AppliedMarker> AppliedBots = new();
+
+    public static void TryApplyOnce(BotOwner bot)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
         {
             return;
         }
 
-        if (__instance == null || __instance.IsDead)
+        if (bot == null || bot.IsDead)
         {
             return;
         }
 
-        if (AppliedBots.TryGetValue(__instance, out _))
+        var marker = AppliedBots.GetOrCreate(bot);
+        if (marker.Applied)
         {
             return;
         }
 
-        AppliedBots.Add(__instance, Marker);
+        marker.Applied = true;
 
-        var ahc = __instance.HealthController as ActiveHealthController;
+        var ahc = bot.HealthController as ActiveHealthController;
         if (ahc == null)
         {
             return;
         }
 
-        var role = __instance.Profile?.Info?.Settings?.Role.ToString();
+        var role = bot.Profile?.Info?.Settings?.Role.ToString();
         if (string.IsNullOrEmpty(role))
         {
             return;

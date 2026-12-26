@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -59,9 +60,18 @@ public static class BotFleeController
     private static float _nextGlobalPlayerPushTime;
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, BotRuntimeState> States = new();
+    private static readonly BotIdStateStore<BotRuntimeState> States = new();
     private static readonly List<WeakReference<BotOwner>> ActiveBots = new();
     private static readonly object ActiveBotsLock = new();
+
+    public static void ResetRaid()
+    {
+        _nextGlobalPlayerPushTime = 0f;
+        lock (ActiveBotsLock)
+        {
+            ActiveBots.Clear();
+        }
+    }
 
     [ThreadStatic]
     private static bool _inAmmoCheck;
@@ -89,7 +99,7 @@ public static class BotFleeController
             return string.Empty;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (state.CachedLowerRole != null)
         {
             return state.CachedLowerRole;
@@ -101,7 +111,7 @@ public static class BotFleeController
 
     public static float GetCalmDuration(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return 999f;
         }
@@ -111,17 +121,17 @@ public static class BotFleeController
 
     public static bool IsDryDisengaged(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && state.IsDryDisengaged;
+        return bot != null && States.TryGet(bot, out var state) && state.IsDryDisengaged;
     }
 
     public static bool IsCrippledDisengaged(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && state.IsCrippledDisengaged;
+        return bot != null && States.TryGet(bot, out var state) && state.IsCrippledDisengaged;
     }
 
     public static bool HasActiveIntent(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return false;
         }
@@ -153,7 +163,7 @@ public static class BotFleeController
 
     public static BotMoraleIntent GetActiveIntent(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return BotMoraleIntent.None;
         }
@@ -168,7 +178,7 @@ public static class BotFleeController
 
     public static Vector3 GetTargetPosition(BotOwner bot)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             return state.TargetPos;
         }
@@ -178,22 +188,22 @@ public static class BotFleeController
 
     public static ScavengeTarget GetScavengeTarget(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? state.ScavengeTarget : null;
+        return bot != null && States.TryGet(bot, out var state) ? state.ScavengeTarget : null;
     }
 
     public static MedScavengeTarget GetMedTarget(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? state.MedTarget : null;
+        return bot != null && States.TryGet(bot, out var state) ? state.MedTarget : null;
     }
 
     public static string GetExfilName(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? (state.ExfilName ?? string.Empty) : string.Empty;
+        return bot != null && States.TryGet(bot, out var state) ? (state.ExfilName ?? string.Empty) : string.Empty;
     }
 
     public static void MarkScavengeFailed(BotOwner bot, string targetId)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -211,7 +221,7 @@ public static class BotFleeController
 
     public static void MarkMedFailed(BotOwner bot, string targetId)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -229,7 +239,7 @@ public static class BotFleeController
 
     public static void MarkExfilFailed(BotOwner bot, Vector3 exfilPos)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -242,7 +252,7 @@ public static class BotFleeController
 
     public static void ExtendIntent(BotOwner bot, float extraSeconds)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             state.IntentUntil = Mathf.Max(state.IntentUntil, Time.time + extraSeconds);
         }
@@ -250,7 +260,7 @@ public static class BotFleeController
 
     public static void ClearIntent(BotOwner bot, bool clearDryState = false, bool clearCrippledState = false)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             state.Intent = BotMoraleIntent.None;
             state.IntentUntil = 0f;
@@ -309,7 +319,7 @@ public static class BotFleeController
             return true;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         var now = Time.time;
         if (!forceRefresh && now - state.LastAmmoCheckTime < 2.0f)
         {
@@ -483,8 +493,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, bot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
             {
                 continue;
             }
@@ -494,7 +503,7 @@ public static class BotFleeController
                 return true;
             }
 
-            if (States.TryGetValue(member, out var mState) && mState.Intent != BotMoraleIntent.None
+            if (States.TryGet(member, out var mState) && mState.Intent != BotMoraleIntent.None
                 && (mState.TargetPos - point).sqrMagnitude < minDistSq)
             {
                 return true;
@@ -511,7 +520,7 @@ public static class BotFleeController
             return false;
         }
 
-        return !States.TryGetValue(bot, out var state) || Time.time >= state.NextHealTime;
+        return !States.TryGet(bot, out var state) || Time.time >= state.NextHealTime;
     }
 
     public static void SetHealCooldown(BotOwner bot, float seconds)
@@ -521,7 +530,7 @@ public static class BotFleeController
             return;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.NextHealTime = Mathf.Max(state.NextHealTime, Time.time + seconds);
     }
 
@@ -532,7 +541,7 @@ public static class BotFleeController
             return;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.LastKnownThreatPos = threatPos;
         state.LastKnownThreatTime = Time.time;
         if (threatPlayer != null)
@@ -557,7 +566,7 @@ public static class BotFleeController
             return true;
         }
 
-        if (States.TryGetValue(bot, out var state)
+        if (States.TryGet(bot, out var state)
             && state.LastKnownThreatPos != Vector3.zero
             && Time.time - state.LastKnownThreatTime <= maxAgeSec)
         {
@@ -671,7 +680,7 @@ public static class BotFleeController
 
     public static bool IsHoldingLineForAlly(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && Time.time < state.HoldLineUntil;
+        return bot != null && States.TryGet(bot, out var state) && Time.time < state.HoldLineUntil;
     }
 
     public static bool TriggerFlee(BotOwner bot, Vector3 threatPos, float durationSec, string reason, bool healAfter = false)
@@ -682,7 +691,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
 
         // If this bot is actively covering a retreating squadmate, don't panic-flee unless forced to heal.
         if (!healAfter && !state.IsDryDisengaged && now < state.HoldLineUntil)
@@ -739,8 +748,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, retreatingBot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, retreatingBot))
             {
                 continue;
             }
@@ -751,7 +759,7 @@ public static class BotFleeController
                 continue;
             }
 
-            var mState = States.GetOrCreateValue(member);
+            var mState = States.GetOrCreate(member);
             if (mState.IsDryDisengaged || mState.IsCrippledDisengaged || now < mState.NextCoverFireTime)
             {
                 continue;
@@ -786,7 +794,7 @@ public static class BotFleeController
 
         try
         {
-            var allyState = States.GetOrCreateValue(bestAlly);
+            var allyState = States.GetOrCreate(bestAlly);
             allyState.HoldLineUntil = now + 7.5f;
             allyState.NextCoverFireTime = now + 15f;
 
@@ -867,7 +875,7 @@ public static class BotFleeController
                 continue;
             }
 
-            var bState = States.GetOrCreateValue(bot);
+            var bState = States.GetOrCreate(bot);
             if (bState.IsDryDisengaged || bState.IsCrippledDisengaged || now < bState.NextPlayerPushTime)
             {
                 continue;
@@ -1011,7 +1019,7 @@ public static class BotFleeController
 
     public static bool MarkEmptyHandled(BotOwner bot)
     {
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (state.HandledEmpty)
         {
             return false;
@@ -1023,7 +1031,7 @@ public static class BotFleeController
 
     public static void ResetEmptyHandled(BotOwner bot)
     {
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.HandledEmpty = false;
         state.IsDryDisengaged = false;
         state.ScavengeTarget = null;
@@ -1042,7 +1050,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextTickTime)
         {
             return;
@@ -1050,6 +1058,7 @@ public static class BotFleeController
 
         state.NextTickTime = now + 1.5f;
         RegisterBot(bot);
+        BotSpawnEffectsHelper.TryApplyOnce(bot);
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
@@ -1330,7 +1339,7 @@ public static class BotFleeController
             return false;
         }
 
-        return ContinueCrippledBehaviorInternal(bot, States.GetOrCreateValue(bot));
+        return ContinueCrippledBehaviorInternal(bot, States.GetOrCreate(bot));
     }
 
     private static bool ContinueCrippledBehaviorInternal(BotOwner bot, BotRuntimeState state)
@@ -1382,7 +1391,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.IsDryDisengaged = true;
 
         if (state.Intent is BotMoraleIntent.SeekWeapon or BotMoraleIntent.Extract or BotMoraleIntent.Surrender
@@ -1413,7 +1422,7 @@ public static class BotFleeController
             return false;
         }
 
-        return ContinueDryBehaviorInternal(bot, States.GetOrCreateValue(bot), null);
+        return ContinueDryBehaviorInternal(bot, States.GetOrCreate(bot), null);
     }
 
     private static bool ContinueDryBehaviorInternal(BotOwner bot, BotRuntimeState state, string lowerRole)
@@ -1532,7 +1541,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextHealTime)
         {
             return false;
@@ -1569,9 +1578,14 @@ public static class BotFleeController
     }
 }
 
-[HarmonyPatch(typeof(BotOwner), nameof(BotOwner.UpdateManual))]
-public static class BotTickPatch
+public sealed class BotTickPatch : ModulePatch
 {
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.UpdateManual));
+    }
+
+    [PatchPostfix]
     private static void Postfix(BotOwner __instance)
     {
         if (!RealisticBotsClientPlugin.EnablePlugin.Value)

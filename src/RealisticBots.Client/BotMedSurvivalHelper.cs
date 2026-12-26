@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -44,7 +44,7 @@ public static class BotMedSurvivalHelper
         public BotMedicalStatus Status;
     }
 
-    private static readonly ConditionalWeakTable<BotOwner, MedCache> MedCaches = new();
+    private static readonly BotIdStateStore<MedCache> MedCaches = new();
 
     private static readonly EquipmentSlot[] StorageSlots =
     [
@@ -55,7 +55,7 @@ public static class BotMedSurvivalHelper
 
     public static void InvalidateMedicalCache(BotOwner bot)
     {
-        if (bot != null && MedCaches.TryGetValue(bot, out var cache))
+        if (bot != null && MedCaches.TryGet(bot, out var cache))
         {
             cache.ExpiresAt = 0f;
         }
@@ -71,7 +71,7 @@ public static class BotMedSurvivalHelper
         }
 
         var now = Time.time;
-        var cache = MedCaches.GetOrCreateValue(bot);
+        var cache = MedCaches.GetOrCreate(bot);
         if (now < cache.ExpiresAt)
         {
             return cache.Status;
@@ -494,10 +494,11 @@ public static class BotMedSurvivalHelper
         try
         {
             // ALWAYS simulate: true before TryRunNetworkTransaction!
+            var il2CppContainers = containers.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<CompoundItem>>();
             var op = ItemManipulator.QuickFindAppropriatePlace(
                 target.MedItem,
                 invController,
-                containers,
+                il2CppContainers,
                 ItemManipulator.EMoveItemOrder.PickUp,
                 true);
 
