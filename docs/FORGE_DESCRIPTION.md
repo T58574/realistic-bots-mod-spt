@@ -1,10 +1,10 @@
-# Realistic Bots (SPT 4.1.x) — Forge Mod Page Description
+# Realistic Bots (SPT 5.0 / 4.1) — Forge Mod Page Description
 
 > Copy-paste ready Markdown for The Forge (`sp-mod.com`).
 
 ## Overview
 
-**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 4.1.x** designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, move, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**.
+**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.0.0`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.0.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, move, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**.
 
 Instead of inflated boss HP pools, infinite hidden reserve ammo, and bots camping in spawn rooms for 5 minutes, Realistic Bots rebuilds bot survivability, PMC gear archetypes, situational awareness, and tactical combat survival from the ground up.
 
@@ -48,7 +48,7 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, and bots campin
 
 ## Requirements & Compatibility
 
-- **Required:** `SPT 4.1.x`, **DrakiaXYZ-BigBrain** (`>= 1.5.0`).
+- **Required:** `SPT 5.0.x` + **DrakiaXYZ-BigBrain** (`>= 2.0.0`) for `v2.0.0`, or `SPT 4.1.x` + **DrakiaXYZ-BigBrain** (`>= 1.5.0`) for `v1.0.0`.
 - **Recommended:** **DrakiaXYZ-Waypoints**.
 - **WTT-Armory / WTT-ContentBackport:** natively supported (optional).
 - **Looting Bots:** compatible (recommended: set `"PmcSpawnWithLoot": false` in Looting Bots server config).

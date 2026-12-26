@@ -1,12 +1,14 @@
 <p align="center">
-  <img src="img/main-ico.png" width="240" alt="Realistic Bots for SPT 4.1.x" />
+  <img src="img/main-ico.png" width="240" alt="Realistic Bots for SPT 5.0" />
 </p>
 
-# Realistic Bots for SPT 4.1.x
+# Realistic Bots for SPT 5.0
 
-Realistic bot health, PMC archetypes, finite ammo, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 4.1.x`)**.
+Realistic bot health, PMC archetypes, finite ammo, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 5.0.x` / Unity 6 / IL2CPP)**.
 
-Built as a clean two-layer architecture (`.NET 10` Server Mod + `DrakiaXYZ-BigBrain` BepInEx Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while staying modular and configurable.
+> Looking for **SPT `4.1.x`**? Use release **`v1.0.0`** from branch `spt-4.1`.
+
+Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2CPP / `DrakiaXYZ-BigBrain 2.0` Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while staying modular and configurable.
 
 ---
 
@@ -90,8 +92,8 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path throttling (2 Hz roam c
 
 | Mod | Status | Notes |
 |---|---|---|
-| **SPT `4.1.x`** | Required | Built and verified on SPT `4.1.7` (`.NET 10`). |
-| **DrakiaXYZ-BigBrain** (`>= 1.5.0`) | Required | Hard dependency for `RealisticBots.Client`. |
+| **SPT `5.0.x`** | Required | Built and live-verified on SPT `5.0.0` (EFT `1.3.5.1`, Unity 6, IL2CPP, `.NET 10`). For SPT `4.1.x`, use `v1.0.0`. |
+| **DrakiaXYZ-BigBrain** (`>= 2.0.0`) | Required | Hard dependency for `RealisticBots.Client` on SPT 5.0. |
 | **DrakiaXYZ-Waypoints** | Recommended | Improves NavMesh coverage for roaming, flanking, and extraction. |
 | **WTT-Armory / WTT-ContentBackport** | Optional (Supported) | Automatically detected and validated on startup; safely skipped if absent. |
 | **Looting Bots** | Compatible | Set `"PmcSpawnWithLoot": false` in `LootingBots` server config so PMCs don't drop loot on spawn. |
@@ -110,7 +112,7 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path throttling (2 Hz roam c
    - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`)
    - `<SPT>/BepInEx/plugins/RealisticBots.Client/` (`RealisticBots.Client.dll`)
 4. Start the SPT server and verify the startup log prints:
-   `[RealisticBots] vX.Y.Z APPLIED: 44 bot roles (...)`
+   `[RealisticBots] v2.0.0 APPLIED: 42 bot roles (...)`
 
 ---
 

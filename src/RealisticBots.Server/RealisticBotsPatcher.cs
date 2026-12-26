@@ -198,11 +198,14 @@ public class RealisticBotsPatcher(
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
     {
         var weaponIds = PmcArchetypeEngine.CollectAllConfiguredWeaponIds(archConfig);
+        var validWeaponIds = new List<MongoId>();
         var presetTrees = new List<List<Item>>();
         foreach (var id in weaponIds)
         {
             if (!MongoId.IsValidMongoId(id)) continue;
-            var preset = presetHelper.GetDefaultPreset(new MongoId(id));
+            var tpl = new MongoId(id);
+            validWeaponIds.Add(tpl);
+            var preset = presetHelper.GetDefaultPreset(tpl);
             if (preset?.Items is { Count: > 0 })
             {
                 presetTrees.Add(preset.Items);
@@ -215,6 +218,10 @@ public class RealisticBotsPatcher(
             if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
             {
                 totalLinks += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
+                totalLinks += PmcArchetypeEngine.SeedRequiredModsIntoBotType(
+                    botType,
+                    validWeaponIds,
+                    tpl => modPoolService.GetRequiredModsForWeaponSlot(tpl));
             }
         }
 
