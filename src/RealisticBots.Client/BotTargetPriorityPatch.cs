@@ -29,6 +29,7 @@ public static class BotTargetPriorityTracker
         public int ForcedTargetId = -1;
         public float ForcedUntil;
         public float LastSwitchTime = -999f;
+        public float NextEvalTime;
     }
 
     private sealed class GlobalShotRecord
@@ -226,10 +227,16 @@ public static class BotTargetPriorityTracker
         var now = Time.time;
         var state = BotStates.GetOrCreate(bot);
         var current = memory.GoalEnemy;
+        var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
 
         // 1. Honor recent hit-retaliation lock so vanilla CalcGoal doesn't snap back to a passive player on the next frame.
         if (state.ForcedTargetId >= 0 && now < state.ForcedUntil)
         {
+            if (currentAlive && current.Person.Id == state.ForcedTargetId)
+            {
+                return;
+            }
+
             EnemyInfo forcedInfo = null;
             foreach (var kv in infos)
             {
@@ -242,11 +249,7 @@ public static class BotTargetPriorityTracker
 
             if (forcedInfo != null)
             {
-                if (current == null || current.Person == null || current.Person.Id != state.ForcedTargetId)
-                {
-                    memory.GoalEnemy = forcedInfo;
-                }
-
+                memory.GoalEnemy = forcedInfo;
                 return;
             }
 
@@ -254,14 +257,21 @@ public static class BotTargetPriorityTracker
             state.ForcedUntil = 0f;
         }
 
-        // 2. Hysteresis cooldown between voluntary switches (unless current target died or vanished).
-        var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
-        if (currentAlive && now - state.LastSwitchTime < 1.6f)
+        // Throttle full EnemyInfos scoring to ~3 Hz when current goal is alive to eliminate per-frame IL2CPP dictionary churn.
+        if (currentAlive && now < state.NextEvalTime)
         {
             return;
         }
 
-        // Check whether ANY known alive enemy is actively shooting/hitting us right now.
+        state.NextEvalTime = now + 0.35f;
+
+        // 2. Hysteresis cooldown between voluntary switches (unless current target died or vanished).
+        if (currentAlive && now - state.LastSwitchTime < 1.8f)
+        {
+            return;
+        }
+
+        // Check whether ANY known alive, seen/visible (or directly hitting us) enemy is actively threatening us.
         var hasAnyActiveAttacker = false;
         foreach (var kv in infos)
         {
@@ -297,16 +307,22 @@ public static class BotTargetPriorityTracker
                 continue;
             }
 
+            var pid = person.Id;
+            state.Threats.TryGetValue(pid, out var rec);
+            var hitAge = rec != null ? now - rec.LastHitUsTime : 999f;
+
+            // Never lock GoalEnemy onto an unseen target behind walls unless they literally just hit us!
+            if (!info.IsVisible && !info.HaveSeen && hitAge > 5.5f)
+            {
+                continue;
+            }
+
             var dist = info.Distance > 0.1f ? info.Distance : Vector3.Distance(bot.Position, person.Position);
             if (dist > 140f && !info.IsVisible)
             {
                 continue;
             }
 
-            var pid = person.Id;
-            state.Threats.TryGetValue(pid, out var rec);
-
-            var hitAge = rec != null ? now - rec.LastHitUsTime : 999f;
             var shotAge = rec != null ? now - rec.LastShotNearUsTime : 999f;
             var globalShot = FiredRecently(pid, 3.5f, unsuppressedOnly: false);
 
@@ -363,13 +379,18 @@ public static class BotTargetPriorityTracker
     {
         if (state.Threats.TryGetValue(enemyId, out var rec))
         {
-            if (now - rec.LastHitUsTime <= 5.5f || now - rec.LastShotNearUsTime <= 3.5f)
+            if (now - rec.LastHitUsTime <= 5.5f)
+            {
+                return true;
+            }
+
+            if ((info.IsVisible || info.HaveSeen) && now - rec.LastShotNearUsTime <= 3.5f)
             {
                 return true;
             }
         }
 
-        return info.Distance <= 45f && FiredRecently(enemyId, 3.5f, unsuppressedOnly: false);
+        return (info.IsVisible || info.HaveSeen) && info.Distance <= 45f && FiredRecently(enemyId, 3.5f, unsuppressedOnly: false);
     }
 
     private static ThreatRecord GetOrCreateThreat(BotPriorityState state, int enemyId)

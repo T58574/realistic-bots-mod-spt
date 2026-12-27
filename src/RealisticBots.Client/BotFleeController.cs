@@ -62,14 +62,37 @@ public static class BotFleeController
     private static readonly System.Random Rng = new();
     private static readonly BotIdStateStore<BotRuntimeState> States = new();
     private static readonly List<WeakReference<BotOwner>> ActiveBots = new();
+    private static readonly List<BotOwner> CachedActiveBots = new(40);
     private static readonly object ActiveBotsLock = new();
+    private static float _nextActiveBotsCacheTime;
 
     public static void ResetRaid()
     {
         _nextGlobalPlayerPushTime = 0f;
+        _nextActiveBotsCacheTime = 0f;
+        CachedActiveBots.Clear();
         lock (ActiveBotsLock)
         {
             ActiveBots.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Ensures a bot that went prone during combat (BotLay.IsLay) stands up cleanly
+    /// before moving or handing control back to vanilla BigBrain layers.
+    /// </summary>
+    public static void EnsureStandingUp(BotOwner bot)
+    {
+        try
+        {
+            if (bot?.BotLay != null && bot.BotLay.IsLay)
+            {
+                bot.BotLay.GetUp(false);
+            }
+        }
+        catch
+        {
+            // Keep locomotion resilient.
         }
     }
 
@@ -329,6 +352,37 @@ public static class BotFleeController
     }
 
     /// <summary>
+    /// Zero-allocation cached list of alive bots refreshed at most every 0.25s on the Unity main thread.
+    /// Used by hot paths like ShootData friendly-fire checks to avoid per-shot GC allocations.
+    /// </summary>
+    public static IReadOnlyList<BotOwner> GetCachedActiveBots()
+    {
+        var now = Time.time;
+        if (now < _nextActiveBotsCacheTime)
+        {
+            return CachedActiveBots;
+        }
+
+        _nextActiveBotsCacheTime = now + 0.25f;
+        CachedActiveBots.Clear();
+        lock (ActiveBotsLock)
+        {
+            for (var i = ActiveBots.Count - 1; i >= 0; i--)
+            {
+                if (!ActiveBots[i].TryGetTarget(out var existing) || existing == null || existing.IsDead)
+                {
+                    ActiveBots.RemoveAt(i);
+                    continue;
+                }
+
+                CachedActiveBots.Add(existing);
+            }
+        }
+
+        return CachedActiveBots;
+    }
+
+    /// <summary>
     /// Cached, pure, recursion-free compatible-ammo check over bot equipment slots.
     /// NEVER calls BotReload.CanReload or BotWeaponInfo.CheckHaveAmmoForReload.
     /// </summary>
@@ -579,7 +633,7 @@ public static class BotFleeController
         }
 
         var goal = bot.Memory?.GoalEnemy;
-        if (goal != null && goal.CurrPosition != Vector3.zero)
+        if (goal != null && goal.Person != null && goal.Person.HealthController?.IsAlive == true && goal.CurrPosition != Vector3.zero)
         {
             threatPos = goal.CurrPosition;
             RecordCombatMemory(bot, threatPos, goal.Person);
@@ -590,6 +644,15 @@ public static class BotFleeController
             && state.LastKnownThreatPos != Vector3.zero
             && Time.time - state.LastKnownThreatTime <= maxAgeSec)
         {
+            // Never keep staring at or setting danger points on an enemy we already killed!
+            if (state.LastKnownThreatPlayer != null && state.LastKnownThreatPlayer.HealthController?.IsAlive != true)
+            {
+                state.LastKnownThreatPos = Vector3.zero;
+                state.LastKnownThreatPlayer = null;
+                state.LastKnownThreatTime = -999f;
+                return false;
+            }
+
             threatPos = state.LastKnownThreatPos;
             return true;
         }
@@ -599,8 +662,8 @@ public static class BotFleeController
 
     /// <summary>
     /// Scans BOTH GoalEnemy and live EnemiesController.EnemyInfos for any hostile player/bot
-    /// within maxDist with unobstructed line-of-sight. Prevents bots from crouching passively
-    /// right in front of an attacker when vanilla GoalEnemy momentarily drops.
+    /// within maxDist with unobstructed line-of-sight. Checks distance before IL2CPP HealthController
+    /// queries to minimize interop overhead.
     /// </summary>
     public static bool HasCloseVisibleEnemy(BotOwner bot, float maxDist, out Vector3 enemyPos, out IPlayer enemyPlayer)
     {
@@ -616,10 +679,11 @@ public static class BotFleeController
         var headPos = botPos + Vector3.up * 1.25f;
 
         var goal = bot.Memory?.GoalEnemy;
-        if (goal != null && goal.Person != null && goal.Person.HealthController?.IsAlive == true)
+        if (goal != null && goal.Person != null)
         {
             var gp = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
             if ((gp - botPos).sqrMagnitude <= maxDistSq
+                && goal.Person.HealthController?.IsAlive == true
                 && !Physics.Linecast(headPos, gp + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
             {
                 enemyPos = gp;
@@ -639,7 +703,7 @@ public static class BotFleeController
         foreach (var kv in infos)
         {
             var person = kv.Key;
-            if (person == null || person.HealthController?.IsAlive != true)
+            if (person == null)
             {
                 continue;
             }
@@ -647,6 +711,11 @@ public static class BotFleeController
             var p = person.Position;
             var dSq = (p - botPos).sqrMagnitude;
             if (dSq > bestDistSq)
+            {
+                continue;
+            }
+
+            if (person.HealthController?.IsAlive != true)
             {
                 continue;
             }
@@ -1078,6 +1147,7 @@ public static class BotFleeController
 
         state.NextTickTime = now + 1.5f;
         RegisterBot(bot);
+        BotLootIndex.TickIncremental();
         BotSpawnEffectsHelper.TryApplyOnce(bot);
 
         var role = GetLowerRole(bot);
@@ -1158,18 +1228,20 @@ public static class BotFleeController
             }
         }
 
-        // Calm post-combat behaviors (only when out of combat >10s, healthy, and armed).
+        // Calm post-combat behaviors (only when genuinely out of combat, healthy, and armed).
         var calmDuration = now - state.LastCombatTime;
-        if (!hasEnemy && calmDuration >= 10f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
+        if (!hasEnemy && calmDuration >= 15f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
         {
-            // 1. Tactical magazine repacking in cover.
+            // 1. Tactical magazine repacking (only when truly calm >=18s and no enemies nearby; short 6s cap).
             if (RealisticBotsClientPlugin.EnableTacticalMagRepack.Value
+                && calmDuration >= 18f
                 && now >= state.NextRepackCheckTime
-                && BotWeaponScavenger.CanRepackAnyMag(bot))
+                && BotWeaponScavenger.CanRepackAnyMag(bot)
+                && !HasCloseVisibleEnemy(bot, 22f, out _, out _))
             {
-                state.NextRepackCheckTime = now + 22f;
+                state.NextRepackCheckTime = now + 35f;
                 state.Intent = BotMoraleIntent.RepackMags;
-                state.IntentUntil = now + 11f;
+                state.IntentUntil = now + 6.0f;
                 state.TargetPos = bot.Position;
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
@@ -1184,7 +1256,7 @@ public static class BotFleeController
                 && now >= state.NextUpgradeCheckTime
                 && BotWeaponScavenger.TryFindCombatUpgradeTarget(bot, 18f, state.FailedScavengeIds, out var upgradeTarget))
             {
-                state.NextUpgradeCheckTime = now + 35f;
+                state.NextUpgradeCheckTime = now + 45f;
                 state.ScavengeTarget = upgradeTarget;
                 state.Intent = BotMoraleIntent.CombatUpgrade;
                 state.IntentUntil = now + 16f;
@@ -1263,8 +1335,12 @@ public static class BotFleeController
 
             if (bestInfo != null && bot.Memory != null)
             {
-                bot.Memory.GoalEnemy = bestInfo;
                 var targetPos = bestInfo.Person != null ? bestInfo.Person.Position : bestInfo.CurrPosition;
+                if (bestInfo.IsVisible || bestInfo.HaveSeen)
+                {
+                    bot.Memory.GoalEnemy = bestInfo;
+                }
+
                 if (targetPos != Vector3.zero)
                 {
                     RecordCombatMemory(bot, targetPos, bestInfo.Person);
@@ -1291,8 +1367,8 @@ public static class BotFleeController
 
         var calmDuration = Mathf.Max(0f, now - state.LastCombatTime);
         var hasPainkiller = med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _);
-        var needsLightBleedNow = med.HasLightBleed && (med.HpRatio < 0.72f || calmDuration >= 6f);
-        var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || needsLightBleedNow)
+        var needsLightBleedNow = med.HasLightBleed && calmDuration >= 8f && med.HpRatio < 0.70f;
+        var hasHealMed = (med.HpRatio < 0.45f || med.HasHeavyBleed || needsLightBleedNow)
             && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
 
         // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when safe enough and off cooldown!
@@ -1303,33 +1379,38 @@ public static class BotFleeController
                 return false;
             }
 
-            // Never turn your back to heal when an enemy is right in your face (<14m with LOS), unless dying/heavy bleed.
-            var criticalUrgency = med.HpRatio < 0.28f || med.HasHeavyBleed;
-            if (!criticalUrgency && HasCloseVisibleEnemy(bot, 14f, out _, out _))
+            // Never turn your back to heal when an enemy is within 18m with LOS, unless critically dying or heavy bleed.
+            var criticalUrgency = med.HpRatio < 0.25f || med.HasHeavyBleed;
+            if (!criticalUrgency && HasCloseVisibleEnemy(bot, 18f, out _, out _))
             {
                 return false;
             }
 
             var reason = hasPainkiller ? "blacked leg painkiller retreat" : $"wounded heal ({med.HpRatio:P0})";
-            TriggerFlee(bot, threatPos, 8f, reason, healAfter: true);
+            TriggerFlee(bot, threatPos, 6.5f, reason, healAfter: true);
             return true;
         }
 
-        // 2. Bot genuinely LACKS the needed med/painkiller! Search nearby corpses for meds before giving up.
-        if (med.IsCriticallyCrippled || med.NeedsPainkiller || med.HasHeavyBleed)
+        // 2. Bot genuinely LACKS the needed med/painkiller!
+        //    Only search nearby corpses when critically wounded/bleeding, OR when calm with a blacked leg within 16m.
+        var shouldSearchMeds = med.IsCriticallyCrippled || (med.NeedsPainkiller && calmDuration >= 8f);
+        if (shouldSearchMeds)
         {
+            var searchRadius = med.IsCriticallyCrippled
+                ? Mathf.Min(30f, RealisticBotsClientPlugin.ScavengeSearchRadiusMeters.Value)
+                : 16f;
             if (BotMedSurvivalHelper.TryFindCorpseOrLooseMeds(
                 bot,
                 threatPos,
-                Mathf.Min(35f, RealisticBotsClientPlugin.ScavengeSearchRadiusMeters.Value),
+                searchRadius,
                 med.NeedsPainkiller,
-                med.HpRatio < 0.60f || med.HasHeavyBleed || med.HasLightBleed,
+                med.HpRatio < 0.50f || med.HasHeavyBleed || med.HasLightBleed,
                 state.FailedMedIds,
                 out var medTarget))
             {
                 state.MedTarget = medTarget;
                 state.Intent = BotMoraleIntent.SeekMeds;
-                state.IntentUntil = now + 22f;
+                state.IntentUntil = now + 20f;
                 state.TargetPos = medTarget.NavPos;
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 8f);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
@@ -1341,7 +1422,8 @@ public static class BotFleeController
                 return true;
             }
 
-            // 3. Critically crippled (<30% HP, heavy bleed, or blacked leg) AND zero usable meds nearby -> Extract!
+            // 3. Critically crippled (<25% HP or heavy bleed) AND zero usable meds nearby -> Extract!
+            //    (Healthy armed PMCs with a blacked leg stay in combat / cover instead of limping across the map!)
             if (med.IsCriticallyCrippled)
             {
                 state.IsCrippledDisengaged = true;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
@@ -8,19 +9,37 @@ namespace RealisticBots.Client;
 
 /// <summary>
 /// Scales incoming sound power in BotHearingSensor.OnSoundPlayed by sound type
-/// (footsteps/doors vs silenced vs loud gunshots), applies solid-wall occlusion
-/// attenuation (skipping point-blank CQB < 7.5m so railings/crates never deafen bots),
+/// (footsteps/doors vs silenced vs loud gunshots), applies cached solid-wall occlusion
+/// attenuation (skipping point-blank CQB &lt; 7.5m so railings/crates never deafen bots),
 /// tracks global gunfire hotspots for tactical roaming, and pivots tunnel-visioned bots
-/// when an enemy sprints or shoots right behind them.
+/// when an enemy sprints or shoots right behind them without forcing unseen GoalEnemy locks.
 /// </summary>
 public sealed class BotFairHearingPatch : ModulePatch
 {
     private sealed class SoundAlertState
     {
         public float NextAlertTime;
+        public readonly Dictionary<int, OcclusionEntry> OcclusionCache = new(8);
+    }
+
+    private struct OcclusionEntry
+    {
+        public float ExpiresAt;
+        public bool Occluded;
     }
 
     private static readonly BotIdStateStore<SoundAlertState> AlertStates = new();
+    private static int _lastGlobalShotFrame = -1;
+    private static int _lastGlobalShooterId = -1;
+
+    static BotFairHearingPatch()
+    {
+        BotStateRegistry.RegisterClearAction(() =>
+        {
+            _lastGlobalShotFrame = -1;
+            _lastGlobalShooterId = -1;
+        });
+    }
 
     protected override MethodBase GetTargetMethod()
     {
@@ -37,8 +56,15 @@ public sealed class BotFairHearingPatch : ModulePatch
 
         if (type is AISoundType.gun or AISoundType.silencedGun)
         {
-            BotCombatSoundTracker.RecordGunshot(position, type == AISoundType.gun);
-            BotTargetPriorityTracker.RecordGlobalShot(player, type == AISoundType.gun);
+            var frame = Time.frameCount;
+            var shooterId = player != null ? player.Id : -1;
+            if (frame != _lastGlobalShotFrame || shooterId != _lastGlobalShooterId)
+            {
+                _lastGlobalShotFrame = frame;
+                _lastGlobalShooterId = shooterId;
+                BotCombatSoundTracker.RecordGunshot(position, type == AISoundType.gun);
+                BotTargetPriorityTracker.RecordGlobalShot(player, type == AISoundType.gun);
+            }
         }
 
         if (!RealisticBotsClientPlugin.EnableFairHearing.Value)
@@ -81,17 +107,43 @@ public sealed class BotFairHearingPatch : ModulePatch
         }
 
         var occluded = false;
-        // Skip CQB (<7.5m) and very distant (>90m) sounds so fences/railings/doorframes never deafen close bots.
-        if (RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value && sqrDist >= 56.25f && sqrDist <= 8100f)
+        var maxRaycastDistSq = type == AISoundType.gun ? 4624f : 2500f; // 68m guns, 50m steps/silenced
+        // Skip CQB (<7.5m) and very distant sounds so fences/railings never deafen close bots and distant sounds skip raycasts.
+        if (RealisticBotsClientPlugin.EnableWallOcclusionHearing.Value && sqrDist >= 56.25f && sqrDist <= maxRaycastDistSq)
         {
-            occluded = Physics.Linecast(headPos, soundPos, LayersMaskController.HighPolyWithTerrainMask);
+            var state = AlertStates.GetOrCreate(bot);
+            var now = Time.time;
+            var srcId = player != null ? player.Id : -1;
+
+            if (srcId >= 0 && state.OcclusionCache.TryGetValue(srcId, out var occ) && now < occ.ExpiresAt)
+            {
+                occluded = occ.Occluded;
+            }
+            else
+            {
+                occluded = Physics.Linecast(headPos, soundPos, LayersMaskController.HighPolyWithTerrainMask);
+                if (srcId >= 0)
+                {
+                    if (state.OcclusionCache.Count >= 16)
+                    {
+                        state.OcclusionCache.Clear();
+                    }
+
+                    state.OcclusionCache[srcId] = new OcclusionEntry
+                    {
+                        ExpiresAt = now + 0.45f,
+                        Occluded = occluded
+                    };
+                }
+            }
+
             if (occluded)
             {
                 power *= RealisticBotsClientPlugin.WallOcclusionMultiplier.Value;
             }
         }
 
-        // Active rear/flank awareness: break vanilla tunnel vision when a closer hostile shoots or steps right behind us!
+        // Active rear/flank awareness: pivot toward closer hostile sounds without corrupting GoalEnemy with unseen targets.
         if (RealisticBotsClientPlugin.EnableActiveTargetSwitching.Value
             && player != null
             && !ReferenceEquals(player, bot.GetPlayer)
@@ -112,9 +164,9 @@ public sealed class BotFairHearingPatch : ModulePatch
     {
         var baseRange = type switch
         {
-            AISoundType.gun => 26f,
-            AISoundType.silencedGun => 18f,
-            _ => 11.5f
+            AISoundType.gun => 24f,
+            AISoundType.silencedGun => 16f,
+            _ => 10.5f
         };
 
         var effectiveRange = baseRange * Mathf.Clamp(gearMult, 0.55f, 1.25f);
@@ -143,7 +195,7 @@ public sealed class BotFairHearingPatch : ModulePatch
                 return;
             }
 
-            state.NextAlertTime = now + 0.85f;
+            state.NextAlertTime = now + 1.25f;
             var newDist = Mathf.Sqrt(sqrDist);
             var goal = bot.Memory?.GoalEnemy;
 
@@ -154,44 +206,46 @@ public sealed class BotFairHearingPatch : ModulePatch
                 return;
             }
 
-            var shouldSwitch = goal == null;
-            if (!shouldSwitch && goal != null)
+            var shouldTurn = goal == null;
+            if (!shouldTurn && goal != null)
             {
                 var goalPos = goal.CurrPosition != Vector3.zero
                     ? goal.CurrPosition
                     : (goal.Person != null ? goal.Person.Position : Vector3.zero);
                 var goalDist = goalPos != Vector3.zero ? Vector3.Distance(bot.Position, goalPos) : 999f;
 
-                // Switch if current target isn't visible and new sound is closer, OR if someone is right behind us (<9m) while current target is farther.
-                if (!goal.IsVisible && newDist + 3.0f < goalDist)
+                if (!goal.IsVisible && newDist + 3.5f < goalDist)
                 {
-                    shouldSwitch = true;
+                    shouldTurn = true;
                 }
-                else if (newDist < 9.0f && goalDist > newDist + 3.5f)
+                else if (newDist < 8.5f && goalDist > newDist + 4.0f)
                 {
-                    shouldSwitch = true;
+                    shouldTurn = true;
                 }
             }
 
-            if (!shouldSwitch)
+            if (!shouldTurn)
             {
                 return;
             }
 
             BotFleeController.RecordCombatMemory(bot, soundPos, sourcePlayer);
-            if (bot.Memory != null)
-            {
-                bot.Memory.SetPanicPoint(new PlaceForCheck(soundPos, PlaceForCheckType.danger), false);
-            }
 
+            // Only switch GoalEnemy if the bot has ACTUALLY seen/sensed this enemy before;
+            // otherwise just turn head/body to look at the sound so vanilla combat layers never stall on an unseen GoalEnemy!
             if (enemies.EnemyInfos != null
                 && enemies.EnemyInfos.TryGetValue(sourcePlayer, out var newInfo)
-                && newInfo != null)
+                && newInfo != null
+                && (newInfo.IsVisible || newInfo.HaveSeen))
             {
                 if (bot.Memory != null)
                 {
                     bot.Memory.GoalEnemy = newInfo;
                 }
+            }
+            else if (goal == null && bot.Memory != null)
+            {
+                bot.Memory.SetPanicPoint(new PlaceForCheck(soundPos, PlaceForCheckType.danger), false);
             }
 
             bot.Steering?.LookToPoint(soundPos + Vector3.up * 1.15f);

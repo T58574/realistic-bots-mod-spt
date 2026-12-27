@@ -117,8 +117,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             if (BotOwner != null && !BotOwner.IsDead)
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.Sprint(false, false);
                 BotOwner.Mover?.SetPose(1f);
+                BotOwner.MovementResume();
             }
         }
         catch
@@ -332,6 +334,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.0f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(target.NavPos, false, 1.5f, true, false, false, false);
             BotOwner.Mover?.Sprint(!isCalmUpgrade, false);
@@ -440,6 +443,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.0f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(target.NavPos, false, 1.5f, true, false, false, false);
             // Don't sprint on blacked legs unless on painkillers.
@@ -461,9 +465,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void UpdateRepackMags(float now)
     {
-        // Cancel immediately on ANY enemy contact or close visible hostile (4 Hz raycast)!
+        // Cancel immediately on ANY enemy contact or close visible hostile (~2 Hz raycast)!
         if (BotOwner.Memory?.GoalEnemy != null)
         {
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotFleeController.ClearIntent(BotOwner);
             BotFleeController.ReengageRememberedThreat(BotOwner);
@@ -472,9 +477,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         if (now >= _nextThreatScanTime)
         {
-            _nextThreatScanTime = now + 0.25f;
-            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 16f, out _, out _))
+            _nextThreatScanTime = now + 0.50f;
+            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 22f, out _, out _))
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
                 BotFleeController.ClearIntent(BotOwner);
                 BotFleeController.ReengageRememberedThreat(BotOwner);
@@ -482,21 +488,23 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             }
         }
 
+        BotFleeController.EnsureStandingUp(BotOwner);
         BotOwner.Mover?.Sprint(false, false);
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
 
-        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 45f, out var watchPos))
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 30f, out var watchPos))
         {
             BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
         }
 
         if (now >= _nextRepackRoundTime)
         {
-            _nextRepackRoundTime = now + 0.65f;
+            _nextRepackRoundTime = now + 0.45f;
             if (!BotWeaponScavenger.TryRepackOneRound(BotOwner))
             {
                 BotOwner.Mover?.SetPose(1f);
+                BotOwner.MovementResume();
                 BotFleeController.ClearIntent(BotOwner);
             }
         }
@@ -591,6 +599,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.5f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(exfilPos, false, 2.5f, true, false, false, false);
             var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
@@ -658,12 +667,14 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             var stillUsing = BotOwner.Medecine?.Using == true;
             var elapsed = now - _healStartTime;
 
-            // Abort promptly if heal never actually started (fixes 9s AFK crouch freeze!) or after 6.5s max.
-            if ((!stillUsing && elapsed >= 1.1f) || elapsed >= 6.5f)
+            // Abort promptly if heal never actually started (prevents post-kill AFK crouch freeze!) or after 5.0s max.
+            if ((!stillUsing && elapsed >= 0.95f) || elapsed >= 5.0f)
             {
                 _healStarted = false;
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
-                BotFleeController.SetHealCooldown(BotOwner, 16f);
+                BotOwner.MovementResume();
+                BotFleeController.SetHealCooldown(BotOwner, 18f);
                 BotFleeController.ClearIntent(BotOwner, clearCrippledState: true);
                 BotFleeController.ReengageRememberedThreat(BotOwner);
             }
@@ -673,7 +684,11 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         var threatPos = BotFleeController.GetTargetPosition(BotOwner);
         var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
-        var farEnough = (BotOwner.Position - threatPos).sqrMagnitude >= fleeDist * fleeDist * 0.55f;
+        var isAlreadyCalm = BotFleeController.GetCalmDuration(BotOwner) >= 4.0f;
+        var medStatus = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
+        var farEnough = isAlreadyCalm
+            || medStatus.NeedsPainkiller
+            || (BotOwner.Position - threatPos).sqrMagnitude >= fleeDist * fleeDist * 0.35f;
 
         if (farEnough)
         {
@@ -685,13 +700,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         if (now >= _nextMoveTime)
         {
-            _nextMoveTime = now + 2.5f;
-            if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, fleeDist * 0.75f, out var coverPos))
+            _nextMoveTime = now + 2.2f;
+            if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, Mathf.Max(10f, fleeDist * 0.50f), out var coverPos))
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
                 BotOwner.Mover?.GoToPoint(coverPos, false, 2.0f, true, false, false, false);
-                var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
-                BotOwner.Mover?.Sprint(!med.NeedsPainkiller, false);
+                BotOwner.Mover?.Sprint(!medStatus.NeedsPainkiller, false);
             }
             else
             {
@@ -702,11 +717,12 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void BeginHealInCover(float now)
     {
+        BotFleeController.EnsureStandingUp(BotOwner);
         BotOwner.Mover?.Sprint(false, false);
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
 
-        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 35f, out var watchPos))
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 30f, out var watchPos))
         {
             BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
         }
@@ -715,12 +731,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             _healStarted = true;
             _healStartTime = now;
-            BotFleeController.ExtendIntent(BotOwner, 7.0f);
+            BotFleeController.ExtendIntent(BotOwner, 5.5f);
         }
         else
         {
             BotOwner.Mover?.SetPose(1f);
-            BotFleeController.SetHealCooldown(BotOwner, 14f);
+            BotOwner.MovementResume();
+            BotFleeController.SetHealCooldown(BotOwner, 16f);
             BotFleeController.ClearIntent(BotOwner);
             BotFleeController.ReengageRememberedThreat(BotOwner);
         }
@@ -756,9 +773,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         if (now >= _nextMoveTime)
         {
-            _nextMoveTime = now + 2.5f;
+            _nextMoveTime = now + 2.2f;
             if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, fleeDist, out var coverPos))
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
                 BotOwner.Mover?.GoToPoint(coverPos, false, 2.5f, true, false, false, false);
                 var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);

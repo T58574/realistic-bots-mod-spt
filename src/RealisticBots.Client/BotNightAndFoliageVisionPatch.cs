@@ -26,6 +26,14 @@ public static class BotNightAndFoliageVision
         public readonly Dictionary<int, PairEntry> Entries = new(8);
     }
 
+    private sealed class BotDarknessCache
+    {
+        public float NextEvalTime;
+        public float DistMult = 1f;
+        public float AngleMult = 1f;
+        public float MaxDistCap = float.PositiveInfinity;
+    }
+
     private struct PairEntry
     {
         public float NextScanTime;
@@ -34,6 +42,19 @@ public static class BotNightAndFoliageVision
     }
 
     private static readonly BotIdStateStore<PairVisionCache> PairCaches = new();
+    private static readonly BotIdStateStore<BotDarknessCache> DarknessCaches = new();
+
+    private static float _cachedOutdoorLight = 1f;
+    private static float _nextOutdoorLightTime;
+
+    static BotNightAndFoliageVision()
+    {
+        BotStateRegistry.RegisterClearAction(() =>
+        {
+            _cachedOutdoorLight = 1f;
+            _nextOutdoorLightTime = 0f;
+        });
+    }
 
     private static bool IsNightSpecialistRole(string lowerRole) =>
         lowerRole is "sectantwarrior" or "sectantpriest" or "sectantoni" or "sectantpredvestnik"
@@ -61,6 +82,21 @@ public static class BotNightAndFoliageVision
             return;
         }
 
+        var now = Time.time;
+        var darkCache = DarknessCaches.GetOrCreate(bot);
+        if (now < darkCache.NextEvalTime)
+        {
+            distMult = darkCache.DistMult;
+            angleMult = darkCache.AngleMult;
+            maxDistCap = darkCache.MaxDistCap;
+            return;
+        }
+
+        darkCache.NextEvalTime = now + 1.2f;
+        darkCache.DistMult = 1f;
+        darkCache.AngleMult = 1f;
+        darkCache.MaxDistCap = float.PositiveInfinity;
+
         // Thermal optics see heat signatures regardless of darkness.
         if (BotGearPerception.HasThermalOptic(bot))
         {
@@ -86,25 +122,25 @@ public static class BotNightAndFoliageVision
             lightLevel = Mathf.Min(lightLevel, outdoorLight < 0.35f ? 0.18f : 0.70f);
         }
 
-        // Blend with real baked scene LightProbes luminance at the bot's eye position when available.
-        var botProbeLum = SampleLightProbeLuminance(bot.Position + Vector3.up * 1.35f);
-        if (botProbeLum >= 0f && (isInside || isInDarkPlace || outdoorLight < 0.6f))
+        // Only sample LightProbes when indoors, in dark place, or dusk/night (skip expensive probe in bright outdoor daylight).
+        if (isInside || isInDarkPlace || outdoorLight < 0.6f)
         {
-            var probeNorm = Mathf.Clamp01(botProbeLum / 0.35f);
-            // Dark unlit corners pull lightLevel down; bright indoor lamps (e.g. lit Labs hallways) lift it back up.
-            lightLevel = isInDarkPlace
-                ? Mathf.Lerp(lightLevel, probeNorm, 0.55f)
-                : (isInside ? Mathf.Lerp(lightLevel, probeNorm, 0.65f) : Mathf.Min(lightLevel, Mathf.Max(0.10f, probeNorm)));
+            var botProbeLum = SampleLightProbeLuminance(bot.Position + Vector3.up * 1.35f);
+            if (botProbeLum >= 0f)
+            {
+                var probeNorm = Mathf.Clamp01(botProbeLum / 0.35f);
+                lightLevel = isInDarkPlace
+                    ? Mathf.Lerp(lightLevel, probeNorm, 0.55f)
+                    : (isInside ? Mathf.Lerp(lightLevel, probeNorm, 0.65f) : Mathf.Min(lightLevel, Mathf.Max(0.10f, probeNorm)));
+            }
         }
 
         if (hasActiveNvg)
         {
-            // Active NVG restores nearly full night/indoor vision.
             lightLevel = Mathf.Max(lightLevel, 0.88f);
         }
         else if (hasFlashlight)
         {
-            // Tactical flashlight lights up medium range (~42m max effective beam).
             lightLevel = Mathf.Max(lightLevel, 0.56f);
             if (outdoorLight < 0.35f || isInDarkPlace)
             {
@@ -121,14 +157,16 @@ public static class BotNightAndFoliageVision
         }
 
         lightLevel = Mathf.Clamp01(lightLevel);
-        if (lightLevel >= 0.96f)
+        if (lightLevel < 0.96f)
         {
-            return;
+            var minMult = Mathf.Clamp(RealisticBotsClientPlugin.DarknessMinVisionMultiplier.Value, 0.15f, 0.80f);
+            distMult = Mathf.Lerp(minMult, 1.0f, lightLevel);
+            angleMult = Mathf.Lerp(0.80f, 1.0f, lightLevel);
         }
 
-        var minMult = Mathf.Clamp(RealisticBotsClientPlugin.DarknessMinVisionMultiplier.Value, 0.15f, 0.80f);
-        distMult = Mathf.Lerp(minMult, 1.0f, lightLevel);
-        angleMult = Mathf.Lerp(0.80f, 1.0f, lightLevel);
+        darkCache.DistMult = distMult;
+        darkCache.AngleMult = angleMult;
+        darkCache.MaxDistCap = maxDistCap;
     }
 
     /// <summary>
@@ -167,22 +205,27 @@ public static class BotNightAndFoliageVision
         var targetJustFiredLoud = BotTargetPriorityTracker.FiredRecently(targetId, 2.5f, unsuppressedOnly: true);
         var targetJustFiredAny = targetJustFiredLoud || BotTargetPriorityTracker.FiredRecently(targetId, 1.8f, unsuppressedOnly: false);
 
-        // Refresh cached 4 Hz foliage linecast + LightProbe luminance for this (bot, target) pair.
-        var pair = GetOrRefreshPairCache(bot, targetId, targetPos, clampedDistance);
+        var outdoorLight = GetOutdoorLightLevel(bot.LookSensor);
+        var targetInside = enemyAiData != null && enemyAiData.IsInside;
+
+        // Refresh cached (~1.5 Hz) foliage linecast + LightProbe luminance for this (bot, target) pair.
+        var needTargetProbe = RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
+            && clampedDistance > 6.0f
+            && (targetInside || outdoorLight < 0.55f);
+        var pair = GetOrRefreshPairCache(bot, targetId, targetPos, clampedDistance, needTargetProbe);
 
         // 1. Target-side darkness (covers bot looking from a lit hallway/outdoors INTO a pitch-black room/corner).
         if (RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
             && !targetHasLight
             && !targetJustFiredLoud
-            && clampedDistance > 6.0f)
+            && clampedDistance > 6.0f
+            && (targetInside || outdoorLight < 0.55f))
         {
             var hasActiveNvg = bot.NightVision != null && bot.NightVision.UsingNow;
             var hasFlashlight = bot.BotLight != null && bot.BotLight.IsEnable;
 
             if (!hasActiveNvg && !(hasFlashlight && clampedDistance <= 32f))
             {
-                var outdoorLight = GetOutdoorLightLevel(bot.LookSensor);
-                var targetInside = enemyAiData != null && enemyAiData.IsInside;
                 var targetLight = outdoorLight;
 
                 if (targetInside)
@@ -263,7 +306,7 @@ public static class BotNightAndFoliageVision
         return mult;
     }
 
-    private static PairEntry GetOrRefreshPairCache(BotOwner bot, int targetId, Vector3 targetPos, float dist)
+    private static PairEntry GetOrRefreshPairCache(BotOwner bot, int targetId, Vector3 targetPos, float dist, bool needTargetProbe)
     {
         var cache = PairCaches.GetOrCreate(bot);
         var now = Time.time;
@@ -273,20 +316,20 @@ public static class BotNightAndFoliageVision
             return entry;
         }
 
-        entry.NextScanTime = now + 0.25f;
+        entry.NextScanTime = now + 0.65f;
         entry.FoliageBlocked = false;
         entry.TargetProbeLum = -1f;
 
         try
         {
-            if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && dist > 4.5f && dist <= 120f)
+            if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && dist > 4.5f && dist <= 75f)
             {
                 var botEye = bot.Position + Vector3.up * 1.45f;
                 var targetChest = targetPos + Vector3.up * 1.05f;
                 entry.FoliageBlocked = Physics.Linecast(botEye, targetChest, LayersMaskController.Foliage);
             }
 
-            if (RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value && dist > 6.0f)
+            if (needTargetProbe)
             {
                 entry.TargetProbeLum = SampleLightProbeLuminance(targetPos + Vector3.up * 1.15f);
             }
@@ -301,23 +344,29 @@ public static class BotNightAndFoliageVision
     }
 
     /// <summary>
-    /// Returns outdoor daylight level in [0.06, 1.0] using TOD_Sky (preferred) with HourServer fallback.
+    /// Returns outdoor daylight level in [0.08, 1.0] using TOD_Sky (preferred) with HourServer fallback,
+    /// globally cached for 2.5 seconds to avoid per-bot IL2CPP singleton overhead.
     /// </summary>
     private static float GetOutdoorLightLevel(LookSensor lookSensor)
     {
+        var now = Time.time;
+        if (now < _nextOutdoorLightTime)
+        {
+            return _cachedOutdoorLight;
+        }
+
+        _nextOutdoorLightTime = now + 2.5f;
+
         try
         {
             var sky = MonoBehaviourSingleton<TOD_Sky>.Instance;
             if (sky != null)
             {
-                // SunVisibility is 0 at night, smoothly ramps 0..1 through sunrise/sunset, 1 in full day.
                 var sunVis = Mathf.Clamp01(sky.SunVisibility);
-                if (sky.IsNight && sunVis < 0.05f)
-                {
-                    return 0.08f;
-                }
-
-                return Mathf.Lerp(0.08f, 1.0f, sunVis);
+                _cachedOutdoorLight = (sky.IsNight && sunVis < 0.05f)
+                    ? 0.08f
+                    : Mathf.Lerp(0.08f, 1.0f, sunVis);
+                return _cachedOutdoorLight;
             }
         }
         catch
@@ -330,16 +379,19 @@ public static class BotNightAndFoliageVision
             var hour = lookSensor.HourServer;
             if (hour >= 22 || hour <= 4)
             {
-                return 0.08f;
+                _cachedOutdoorLight = 0.08f;
+                return _cachedOutdoorLight;
             }
 
             if (hour is 5 or 6 or 20 or 21)
             {
-                return 0.48f;
+                _cachedOutdoorLight = 0.48f;
+                return _cachedOutdoorLight;
             }
         }
 
-        return 1.0f;
+        _cachedOutdoorLight = 1.0f;
+        return _cachedOutdoorLight;
     }
 
     /// <summary>

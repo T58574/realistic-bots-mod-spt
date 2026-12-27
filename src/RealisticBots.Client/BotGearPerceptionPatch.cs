@@ -76,6 +76,14 @@ public static class BotGearPerception
         return GetOrRefresh(bot).HasThermalOptic;
     }
 
+    public static void Invalidate(BotOwner bot)
+    {
+        if (bot != null && Caches.TryGet(bot, out var cache))
+        {
+            cache.NextScanTime = 0f;
+        }
+    }
+
     private static PerceptionCache GetOrRefresh(BotOwner bot)
     {
         var cache = Caches.GetOrCreate(bot);
@@ -85,7 +93,7 @@ public static class BotGearPerception
             return cache;
         }
 
-        cache.NextScanTime = now + 3.0f;
+        cache.NextScanTime = now + 12.0f;
         Compute(bot, cache);
         return cache;
     }

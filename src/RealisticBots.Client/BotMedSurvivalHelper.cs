@@ -19,8 +19,8 @@ public struct BotMedicalStatus
     public bool HasHeavyBleed;
     public bool HasLightBleed;
     public bool NeedsPainkiller => HasBlackedLeg && !HasPainkiller;
-    public bool IsCriticallyCrippled => HpRatio < 0.30f || HasHeavyBleed || (HasBlackedLeg && !HasPainkiller);
-    public bool NeedsMedicalAttention => HpRatio < 0.55f || HasHeavyBleed || HasLightBleed || NeedsPainkiller;
+    public bool IsCriticallyCrippled => HpRatio < 0.25f || HasHeavyBleed;
+    public bool NeedsMedicalAttention => HpRatio < 0.48f || HasHeavyBleed || HasLightBleed || NeedsPainkiller;
 }
 
 public sealed class MedScavengeTarget
@@ -289,8 +289,9 @@ public static class BotMedSurvivalHelper
             return false;
         }
 
-        var lootItems = Singleton<GameWorld>.Instance?.LootItems;
-        if (lootItems == null || lootItems.Count == 0)
+        var corpses = BotLootIndex.GetCorpses();
+        var looseMeds = BotLootIndex.GetLooseMeds();
+        if (corpses.Count == 0 && looseMeds.Count == 0)
         {
             return false;
         }
@@ -298,37 +299,33 @@ public static class BotMedSurvivalHelper
         var botPos = bot.Position;
         var maxDistSq = maxRadius * maxRadius;
         var bestScore = float.NegativeInfinity;
-        var count = lootItems.Count;
 
-        for (var i = 0; i < count; i++)
+        EvaluateMedCandidates(corpses, botPos, threatPos, maxDistSq, needPainkiller, needHeal, failedIds, ref bestScore, ref bestTarget);
+        EvaluateMedCandidates(looseMeds, botPos, threatPos, maxDistSq, needPainkiller, needHeal, failedIds, ref bestScore, ref bestTarget);
+
+        return bestTarget != null;
+    }
+
+    private static void EvaluateMedCandidates(
+        IReadOnlyList<BotLootIndex.Entry> entries,
+        Vector3 botPos,
+        Vector3 threatPos,
+        float maxDistSq,
+        bool needPainkiller,
+        bool needHeal,
+        HashSet<string> failedIds,
+        ref float bestScore,
+        ref MedScavengeTarget bestTarget)
+    {
+        for (var i = 0; i < entries.Count; i++)
         {
-            LootItem loot;
-            try
-            {
-                loot = lootItems.GetByIndex(i);
-            }
-            catch
+            var entry = entries[i];
+            if (failedIds != null && failedIds.Contains(entry.Id))
             {
                 continue;
             }
 
-            if (loot == null || (loot is not Corpse && loot.Item is not Meds))
-            {
-                continue;
-            }
-
-            if (loot.gameObject == null || !loot.gameObject.activeInHierarchy)
-            {
-                continue;
-            }
-
-            var itemId = loot.ItemId ?? loot.name;
-            if (failedIds != null && failedIds.Contains(itemId))
-            {
-                continue;
-            }
-
-            var pos = loot.transform.position;
+            var pos = entry.Position;
             var dSq = (pos - botPos).sqrMagnitude;
             if (dSq > maxDistSq)
             {
@@ -349,12 +346,18 @@ public static class BotMedSurvivalHelper
                 continue;
             }
 
+            var loot = entry.Loot;
+            if (loot == null || loot.gameObject == null || !loot.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
             Meds foundMed = null;
             var isPk = false;
 
-            if (loot is Corpse corpse)
+            if (entry.Corpse != null)
             {
-                foundMed = FindMedOnCorpse(corpse, needPainkiller, needHeal, out isPk);
+                foundMed = FindMedOnCorpse(entry.Corpse, needPainkiller, needHeal, out isPk);
             }
             else if (loot.Item is Meds looseMed)
             {
@@ -394,15 +397,13 @@ public static class BotMedSurvivalHelper
             bestScore = score;
             bestTarget = new MedScavengeTarget
             {
-                Id = itemId,
+                Id = entry.Id,
                 NavPos = navHit.position,
                 SourceLoot = loot,
                 MedItem = foundMed,
                 IsPainkiller = isPk
             };
         }
-
-        return bestTarget != null;
     }
 
     private static Meds FindMedOnCorpse(Corpse corpse, bool needPainkiller, bool needHeal, out bool isPainkiller)

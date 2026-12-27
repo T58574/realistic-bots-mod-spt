@@ -23,7 +23,14 @@ public sealed class BotSquadMoralePatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(Player __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
+        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        {
+            return;
+        }
+
+        BotLootIndex.NotifyDeathOccurred();
+
+        if (!RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
         {
             return;
         }

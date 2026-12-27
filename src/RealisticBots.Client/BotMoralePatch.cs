@@ -142,43 +142,43 @@ public sealed class BotMoralePatch : ModulePatch
                 return;
             }
 
-            // Wounded tactical bots retreat to cover and heal when below 60% HP,
-            // ONLY if the attacker isn't already in CQB range (<13m) or the bot is critically wounded.
+            // Wounded tactical bots retreat to cover and heal when badly wounded (<48% HP or heavy bleed),
+            // ONLY if the attacker isn't within 18m CQB range (so PMCs finish close/mid fights instead of turning their backs!).
             var shooterDistSq = (bot.Position - shooterPos).sqrMagnitude;
             if (RealisticBotsClientPlugin.EnableRetreatHeal.Value
-                && hpRatio < 0.60f
+                && hpRatio < 0.48f
                 && BotFleeController.IsTacticalHealRole(lower)
                 && BotFleeController.CanAttemptHealNow(bot))
             {
                 var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
-                var allowCqbRetreat = shooterDistSq >= 13f * 13f || hpRatio < 0.30f || med.HasHeavyBleed;
+                var allowCqbRetreat = shooterDistSq >= 18f * 18f || hpRatio < 0.25f || med.HasHeavyBleed;
                 if (allowCqbRetreat && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med))
                 {
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
-                    BotFleeController.TriggerFlee(bot, shooterPos, 8f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
+                    BotFleeController.TriggerFlee(bot, shooterPos, 6.5f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
                     return;
                 }
             }
 
             if (BotFleeController.IsCowardRole(lower))
             {
-                // Don't send scavs fleeing on a 1-HP graze/scratch at 99% HP.
-                if (hpRatio >= 0.88f && damageInfo.Damage < 12f)
+                // Scavs stay in the fight while mostly healthy; only panic-flee once genuinely hurt (<70% HP).
+                if (hpRatio >= 0.70f)
                 {
                     return;
                 }
 
                 var panicChance = RealisticBotsClientPlugin.ScavHitPanicChance.Value;
-                if (hpRatio < 0.5f)
+                if (hpRatio < 0.40f)
                 {
-                    panicChance = Mathf.Min(0.95f, panicChance + 0.30f);
+                    panicChance = Mathf.Min(0.65f, panicChance + 0.25f);
                 }
 
                 if (Roll(panicChance))
                 {
-                    ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 35f, 5f, 1f, null);
+                    ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 30f, 5f, 1f, null);
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.PanicFlee, 2.5f, force: true);
-                    BotFleeController.TriggerFlee(bot, shooterPos, 9f, $"hit panic (hp {hpRatio:P0})");
+                    BotFleeController.TriggerFlee(bot, shooterPos, 5.5f, $"hit panic (hp {hpRatio:P0})");
                 }
                 else if (ahc != null && lower != "bossbully" && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
                 {
@@ -206,11 +206,6 @@ public sealed class BotMoralePatch : ModulePatch
                 {
                     ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
-                }
-                else if (hpRatio < 0.4f && Roll(0.45f))
-                {
-                    BotVoiceMap.TrySpeak(bot, VoiceSituation.PanicFlee, 3f, force: true);
-                    BotFleeController.TriggerFlee(bot, shooterPos, 7f, "pmc wounded retreat");
                 }
             }
         }
