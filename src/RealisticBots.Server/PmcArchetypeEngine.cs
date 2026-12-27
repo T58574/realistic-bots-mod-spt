@@ -11,6 +11,28 @@ public static class PmcArchetypeEngine
 {
     private static readonly string[] ScavAndRaiderEnemies = ["assault", "assaultGroup", "pmcBot"];
 
+    /// <summary>
+    /// Detects Acid's Progressive Bot System (APBS) from loaded assembly names, mod GUIDs, or user/mods folder names
+    /// so RealisticBots can automatically defer PMC loadout/gear generation to APBS without conflicts.
+    /// </summary>
+    public static bool IsApbsPresent(IEnumerable<string?> assemblyOrModNames)
+    {
+        foreach (var name in assemblyOrModNames)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            if (name.Contains("progressivebotsystem", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static readonly HashSet<string> NonPlayableLocationIds = new(StringComparer.OrdinalIgnoreCase)
     {
         "hideout",

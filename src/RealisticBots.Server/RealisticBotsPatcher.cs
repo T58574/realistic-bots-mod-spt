@@ -136,28 +136,40 @@ public class RealisticBotsPatcher(
             return "disabled";
         }
 
-        bool IsItemValid(string id) =>
-            MongoId.IsValidMongoId(id) && itemHelper.IsItemInDb(new MongoId(id));
-
-        bool IsWeaponValid(string id)
+        var apbsDetected = archConfig.AutoDisableLoadoutsWithApbs && DetectApbsInstalled(modPath);
+        if (apbsDetected)
         {
-            if (!IsItemValid(id)) return false;
-            var tpl = new MongoId(id);
-            var lookup = itemHelper.GetItem(tpl);
-            if (!lookup.Key || lookup.Value is null) return false;
-
-            // Ensure the weapon has either required slots satisfied or mod pool entries so BotWeaponGenerator won't fail.
-            var slots = lookup.Value.Properties?.Slots;
-            if (slots is null || !slots.Any()) return true;
-
-            var modPool = modPoolService.GetModsForWeaponSlot(tpl);
-            return modPool is not null && modPool.Count > 0;
+            logger.Warning(
+                "[RealisticBots] Detected APBS (Acid's Progressive Bot System) — automatically deferring PMC loadout/gear generation to APBS " +
+                "(AutoDisableLoadoutsWithApbs=true). Keeping HP, finite ammo, PMC hostility, responsiveness, waves, and client AI active.");
         }
 
-        var validation = PmcArchetypeEngine.SanitizeAndValidatePools(archConfig, IsItemValid, IsWeaponValid);
-        foreach (var warn in validation.Warnings)
+        PmcValidationSummary? validation = null;
+        if (!apbsDetected)
         {
-            logger.Warning($"[RealisticBots] {warn}");
+            bool IsItemValid(string id) =>
+                MongoId.IsValidMongoId(id) && itemHelper.IsItemInDb(new MongoId(id));
+
+            bool IsWeaponValid(string id)
+            {
+                if (!IsItemValid(id)) return false;
+                var tpl = new MongoId(id);
+                var lookup = itemHelper.GetItem(tpl);
+                if (!lookup.Key || lookup.Value is null) return false;
+
+                // Ensure the weapon has either required slots satisfied or mod pool entries so BotWeaponGenerator won't fail.
+                var slots = lookup.Value.Properties?.Slots;
+                if (slots is null || !slots.Any()) return true;
+
+                var modPool = modPoolService.GetModsForWeaponSlot(tpl);
+                return modPool is not null && modPool.Count > 0;
+            }
+
+            validation = PmcArchetypeEngine.SanitizeAndValidatePools(archConfig, IsItemValid, IsWeaponValid);
+            foreach (var warn in validation.Warnings)
+            {
+                logger.Warning($"[RealisticBots] {warn}");
+            }
         }
 
         var seededModLinks = 0;
@@ -168,42 +180,6 @@ public class RealisticBotsPatcher(
 
         if (!mainConfig.DryRun)
         {
-            if (botConfig.Equipment is not null
-                && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
-                && pmcEquip is not null)
-            {
-                if (archConfig.DisableLevelBasedEquipmentScaling)
-                {
-                    pmcEquip.FilterPlatesByLevel = false;
-                    pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
-                }
-
-                // Ensure PMCs actually activate flashlights and lower NVGs during night raids (vanilla SPT defaults light night chance to 0!)
-                pmcEquip.LightIsActiveNightChancePercent = 85;
-                pmcEquip.NvgIsActiveChanceNightPercent = 100;
-
-                // Allow thermal scopes (REAP-IR + mount, FLIR) to spawn on night raids (keep T-7 adapter blacklisted!)
-                if (pmcEquip.Blacklist is not null)
-                {
-                    foreach (var bl in pmcEquip.Blacklist)
-                    {
-                        if (bl?.Equipment is not null && bl.Equipment.TryGetValue("mod_scope", out var scopeBl) && scopeBl is not null)
-                        {
-                            scopeBl.Remove(PmcModCatalog.ReapIrScope);
-                            scopeBl.Remove(PmcModCatalog.ReapIrMount);
-                            scopeBl.Remove(PmcModCatalog.FlirScope);
-                        }
-                    }
-                }
-            }
-
-            if (archConfig.DisablePmcSpawnLoot)
-            {
-                pmcConfig.LooseWeaponInBackpackChancePercent = 0;
-                pmcConfig.AddSecureContainerLootFromBotConfig = false;
-                pmcConfig.ForceHealingItemsIntoSecure = false;
-            }
-
             if (archConfig.ForceAllPmcsHostile)
             {
                 hostilePatched = PmcArchetypeEngine.ApplyPmcHostility(
@@ -217,24 +193,99 @@ public class RealisticBotsPatcher(
                 responsivePatched = PmcArchetypeEngine.ApplyPmcResponsiveness(botTable.Types);
             }
 
-            var modCatalog = PmcModCatalog.BuildFromItems(templateTable.Items);
-            seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
-            nightModLinks = SeedNightAndTacticalModsForPmcs(modCatalog);
             mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
 
-            PmcArchetypeRuntime.Initialize(
-                archConfig,
-                mainConfig.DebugLogging,
-                itemHelper,
-                containerService,
-                profileActivityService,
-                weatherHelper,
-                modCatalog,
-                templateTable.Items,
-                logger);
+            if (!apbsDetected)
+            {
+                if (botConfig.Equipment is not null
+                    && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
+                    && pmcEquip is not null)
+                {
+                    if (archConfig.DisableLevelBasedEquipmentScaling)
+                    {
+                        pmcEquip.FilterPlatesByLevel = false;
+                        pmcEquip.WeightingAdjustmentsByBotLevel?.Clear();
+                    }
+
+                    // Ensure PMCs actually activate flashlights and lower NVGs during night raids (vanilla SPT defaults light night chance to 0!)
+                    pmcEquip.LightIsActiveNightChancePercent = 85;
+                    pmcEquip.NvgIsActiveChanceNightPercent = 100;
+
+                    // Allow thermal scopes (REAP-IR + mount, FLIR) to spawn on night raids (keep T-7 adapter blacklisted!)
+                    if (pmcEquip.Blacklist is not null)
+                    {
+                        foreach (var bl in pmcEquip.Blacklist)
+                        {
+                            if (bl?.Equipment is not null && bl.Equipment.TryGetValue("mod_scope", out var scopeBl) && scopeBl is not null)
+                            {
+                                scopeBl.Remove(PmcModCatalog.ReapIrScope);
+                                scopeBl.Remove(PmcModCatalog.ReapIrMount);
+                                scopeBl.Remove(PmcModCatalog.FlirScope);
+                            }
+                        }
+                    }
+                }
+
+                if (archConfig.DisablePmcSpawnLoot)
+                {
+                    pmcConfig.LooseWeaponInBackpackChancePercent = 0;
+                    pmcConfig.AddSecureContainerLootFromBotConfig = false;
+                    pmcConfig.ForceHealingItemsIntoSecure = false;
+                }
+
+                var modCatalog = PmcModCatalog.BuildFromItems(templateTable.Items);
+                seededModLinks = SeedWeaponPresetsForPmcs(archConfig);
+                nightModLinks = SeedNightAndTacticalModsForPmcs(modCatalog);
+
+                PmcArchetypeRuntime.Initialize(
+                    archConfig,
+                    mainConfig.DebugLogging,
+                    itemHelper,
+                    containerService,
+                    profileActivityService,
+                    weatherHelper,
+                    modCatalog,
+                    templateTable.Items,
+                    logger);
+            }
         }
 
-        return $"{archConfig.Archetypes.Count} active (base:{validation.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+        if (apbsDetected)
+        {
+            return $"deferred-to-APBS (waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched})";
+        }
+
+        return $"{archConfig.Archetypes.Count} active (base:{validation!.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+    }
+
+    private static bool DetectApbsInstalled(string modPath)
+    {
+        try
+        {
+            var assemblyNames = AppDomain.CurrentDomain
+                .GetAssemblies()
+                .Select(a => a.GetName().Name);
+            if (PmcArchetypeEngine.IsApbsPresent(assemblyNames))
+            {
+                return true;
+            }
+
+            var modsRoot = System.IO.Path.GetDirectoryName(modPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
+            if (!string.IsNullOrEmpty(modsRoot) && Directory.Exists(modsRoot))
+            {
+                var dirNames = Directory.GetDirectories(modsRoot).Select(System.IO.Path.GetFileName);
+                if (PmcArchetypeEngine.IsApbsPresent(dirNames))
+                {
+                    return true;
+                }
+            }
+        }
+        catch
+        {
+            // Never block mod startup on reflection/filesystem inspection quirks.
+        }
+
+        return false;
     }
 
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)

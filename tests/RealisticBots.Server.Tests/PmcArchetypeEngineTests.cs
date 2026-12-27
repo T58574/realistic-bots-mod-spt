@@ -698,4 +698,13 @@ public sealed class PmcArchetypeEngineTests
         Assert.Contains(altStockTpl, easyVariant.BotInventory.Mods[weaponTpl]["mod_stock"]);
         Assert.Equal(new Dictionary<double, double> { [0] = 1 }, easyVariant.BotGeneration.Items.SecureAmmoStacks!["default"].Weights);
     }
+
+    [Fact]
+    public void IsApbsPresent_DetectsAssemblyGuidAndFolderNames()
+    {
+        Assert.True(PmcArchetypeEngine.IsApbsPresent(["RealisticBots.Server", "acidphantasm-progressivebotsystem"]));
+        Assert.True(PmcArchetypeEngine.IsApbsPresent(["com.acidphantasm.progressivebotsystem"]));
+        Assert.True(PmcArchetypeEngine.IsApbsPresent(["ProgressiveBotSystem"]));
+        Assert.False(PmcArchetypeEngine.IsApbsPresent(["RealisticBots.Server", "mpstark-dynamicmaps", null, ""]));
+    }
 }
