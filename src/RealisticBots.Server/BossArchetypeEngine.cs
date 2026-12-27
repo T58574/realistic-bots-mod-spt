@@ -575,29 +575,55 @@ public static class BossArchetypeEngine
             }
         }
 
-        // 5. Generous spare magazines + grenades in rig/pockets.
+        // 5. Generous spare magazines, grenades, and medical pools in rig/pockets.
         var genItems = botTemplate.BotGeneration?.Items;
         if (genItems is not null)
         {
             genItems.Magazines = BuildUniformRangeGen(spec.PrimaryMagazines.Min, spec.PrimaryMagazines.Max);
             genItems.Grenades = BuildUniformRangeGen(spec.GrenadeCount.Min, spec.GrenadeCount.Max);
-        }
-
-        if (spec.Grenades.Count > 0 && botTemplate.BotInventory.Items is not null)
-        {
-            var grenDict = new Dictionary<MongoId, double>();
-            foreach (var raw in spec.Grenades)
+            if (spec.Medkits.Count > 0)
             {
-                if (MongoId.IsValidMongoId(raw))
-                {
-                    grenDict[new MongoId(raw)] = 1;
-                }
+                genItems.Healing = BuildUniformRangeGen(1, 2);
             }
 
-            if (grenDict.Count > 0)
+            if (spec.Tourniquets.Count > 0)
             {
-                botTemplate.BotInventory.Items.TacticalVest = new Dictionary<MongoId, double>(grenDict);
-                botTemplate.BotInventory.Items.Pockets = new Dictionary<MongoId, double>(grenDict);
+                genItems.Drugs = BuildUniformRangeGen(1, 1);
+            }
+
+            if (spec.Stims.Count > 0)
+            {
+                genItems.Stims = BuildUniformRangeGen(spec.StimCount.Min, spec.StimCount.Max);
+            }
+        }
+
+        if (botTemplate.BotInventory.Items is not null)
+        {
+            var pocketAndRigPool = new Dictionary<MongoId, double>();
+            foreach (var raw in spec.Grenades)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
+            }
+
+            foreach (var raw in spec.Medkits)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
+            }
+
+            foreach (var raw in spec.Tourniquets)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
+            }
+
+            foreach (var raw in spec.Stims)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
+            }
+
+            if (pocketAndRigPool.Count > 0)
+            {
+                botTemplate.BotInventory.Items.TacticalVest = new Dictionary<MongoId, double>(pocketAndRigPool);
+                botTemplate.BotInventory.Items.Pockets = new Dictionary<MongoId, double>(pocketAndRigPool);
             }
         }
 

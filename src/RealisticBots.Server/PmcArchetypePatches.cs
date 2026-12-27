@@ -281,8 +281,8 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
 {
     private static readonly EquipmentSlots[] MedicalContainerOrder =
     [
-        EquipmentSlots.TacticalVest,
         EquipmentSlots.Pockets,
+        EquipmentSlots.TacticalVest,
         EquipmentSlots.Backpack
     ];
 
@@ -303,6 +303,7 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
         List<string>? tpls = null;
         ItemHelper? itemHelper = null;
         BotInventoryContainerService? containerService = null;
+        var isBoss = false;
 
         if (pmcCtx is not null && botGenerationDetails.IsPmc)
         {
@@ -315,6 +316,7 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
             itemHelper = BossArchetypeRuntime.ItemHelper;
             containerService = BossArchetypeRuntime.ContainerService;
             tpls = BossArchetypeEngine.RollGuaranteedKitTpls(bossCtx, Random.Shared);
+            isBoss = true;
         }
 
         if (tpls is null || tpls.Count == 0 || itemHelper is null || containerService is null)
@@ -332,6 +334,13 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
                 }
 
                 var mongoTpl = new MongoId(tpl);
+
+                // Avoid stacking duplicate identical medkits/tourniquets if vanilla generation already spawned one.
+                if (isBoss && botInventory.Items is not null && botInventory.Items.Any(i => i.Template == mongoTpl))
+                {
+                    continue;
+                }
+
                 var lookup = itemHelper.GetItem(mongoTpl);
                 if (!lookup.Key || lookup.Value is null)
                 {
@@ -352,20 +361,12 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
                     continue;
                 }
 
-                foreach (var containerSlot in MedicalContainerOrder)
-                {
-                    var added = containerService.TryAddItemToBotContainer(
-                        botId,
-                        containerSlot,
-                        itemList,
-                        botInventory,
-                        size.Width,
-                        size.Height);
+                var placed = TryPlaceInMedicalContainers(botId, containerService, botInventory, itemList, size.Width, size.Height);
 
-                    if (added == ItemAddedResult.SUCCESS)
-                    {
-                        break;
-                    }
+                // If boss pockets/rig are completely packed with grenades/mags, evict one spare grenade so the boss NEVER spawns without meds.
+                if (!placed && isBoss && TryEvictOneBossGrenade(botInventory, bossCtx!.Spec))
+                {
+                    TryPlaceInMedicalContainers(botId, containerService, botInventory, itemList, size.Width, size.Height);
                 }
             }
         }
@@ -373,5 +374,58 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
         {
             PmcArchetypeRuntime.Logger?.Warning($"[RealisticBots] Guaranteed kit injection warning: {ex.Message}");
         }
+    }
+
+    private static bool TryPlaceInMedicalContainers(
+        MongoId botId,
+        BotInventoryContainerService containerService,
+        BotBaseInventory botInventory,
+        List<Item> itemList,
+        int width,
+        int height)
+    {
+        foreach (var containerSlot in MedicalContainerOrder)
+        {
+            var added = containerService.TryAddItemToBotContainer(
+                botId,
+                containerSlot,
+                itemList,
+                botInventory,
+                width,
+                height);
+
+            if (added == ItemAddedResult.SUCCESS)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryEvictOneBossGrenade(BotBaseInventory botInventory, BossArchetypeSpec spec)
+    {
+        if (botInventory.Items is null || spec.Grenades.Count == 0)
+        {
+            return false;
+        }
+
+        var grenadeTpls = new HashSet<MongoId>();
+        foreach (var g in spec.Grenades)
+        {
+            if (MongoId.IsValidMongoId(g))
+            {
+                grenadeTpls.Add(new MongoId(g));
+            }
+        }
+
+        var idx = botInventory.Items.FindLastIndex(i => grenadeTpls.Contains(i.Template));
+        if (idx < 0)
+        {
+            return false;
+        }
+
+        botInventory.Items.RemoveAt(idx);
+        return true;
     }
 }

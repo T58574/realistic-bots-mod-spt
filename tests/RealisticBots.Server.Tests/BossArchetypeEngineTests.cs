@@ -116,7 +116,7 @@ public class BossArchetypeEngineTests
     }
 
     [Fact]
-    public void TagillaBerserker_UsesArmoredRigWithoutSeparateArmorVest()
+    public void TagillaBerserker_UsesDarkHeavyArmorAndIncludesMedkitsInLootPools()
     {
         var cfg = LoadBundledBossConfig();
         var tagilla = cfg.Bosses["bosstagilla"];
@@ -130,29 +130,34 @@ public class BossArchetypeEngineTests
 
         Assert.NotNull(ctx);
         Assert.Equal("Berserker", ctx!.ArchetypeKey);
-        Assert.Equal(0, bot.BotChances.EquipmentChances["ArmorVest"]);
-        Assert.Empty(bot.BotInventory.Equipment[EquipmentSlots.ArmorVest]);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["ArmorVest"]);
+        Assert.Contains(new MongoId("5f5f41476bdad616ad46d631"), bot.BotInventory.Equipment[EquipmentSlots.ArmorVest].Keys); // Korund-VM Black
+        Assert.Contains(new MongoId("5ca21c6986f77479963115a7"), bot.BotInventory.Equipment[EquipmentSlots.ArmorVest].Keys); // Redut-T5 Smog
         Assert.Equal(100, bot.BotChances.EquipmentChances["TacticalVest"]);
-        Assert.Contains(new MongoId("609e860ebd219504d8507525"), bot.BotInventory.Equipment[EquipmentSlots.TacticalVest].Keys);
+        Assert.Contains(new MongoId("603648ff5a45383c122086ac"), bot.BotInventory.Equipment[EquipmentSlots.TacticalVest].Keys); // Zhuk Black
         Assert.Equal(100, bot.BotChances.EquipmentChances["FaceCover"]);
+        Assert.Contains(new MongoId("60098ad7c2240c0fe85c570a"), bot.BotInventory.Items.Pockets.Keys); // AFAK
+        Assert.Contains(new MongoId("5e8488fa988a8701445df1e4"), bot.BotInventory.Items.Pockets.Keys); // CALOK-B
+        Assert.NotNull(bot.BotGeneration.Items.Healing);
+        Assert.True(bot.BotGeneration.Items.Healing!.Weights.ContainsKey(1));
     }
 
     [Fact]
-    public void BundledConfigJson_TagillaIs500HpWithHead35()
+    public void BundledConfigJson_TagillaIs600HpWithHead40()
     {
         var path = System.IO.Path.Combine(AppContext.BaseDirectory, "config.json");
         var cfg = JsonSerializer.Deserialize<RealisticBotsConfig>(File.ReadAllText(path), JsonOpts);
         Assert.NotNull(cfg);
 
-        var elite = cfg!.Groups["boss_elite_500"];
-        Assert.Contains("bosstagilla", elite.Roles);
-        Assert.Contains("bosstagillaagro", elite.Roles);
-        Assert.DoesNotContain("bosstagilla", cfg.Groups["boss_400"].Roles);
-        Assert.DoesNotContain("bosstagillaagro", cfg.Groups["boss_400"].Roles);
+        var juggernaut = cfg!.Groups["boss_juggernaut_600"];
+        Assert.Contains("bosstagilla", juggernaut.Roles);
+        Assert.Contains("bosstagillaagro", juggernaut.Roles);
+        Assert.DoesNotContain("bosstagilla", cfg.Groups["boss_elite_500"].Roles);
+        Assert.DoesNotContain("bosstagillaagro", cfg.Groups["boss_elite_500"].Roles);
 
-        var bp = elite.BodyParts!;
-        Assert.Equal(35, bp.Head);
-        Assert.Equal(500, bp.Head + bp.Chest + bp.Stomach + bp.LeftArm + bp.RightArm + bp.LeftLeg + bp.RightLeg);
+        var bp = juggernaut.BodyParts!;
+        Assert.Equal(40, bp.Head);
+        Assert.Equal(600, bp.Head + bp.Chest + bp.Stomach + bp.LeftArm + bp.RightArm + bp.LeftLeg + bp.RightLeg);
     }
 
     private static Location CreateTestLocation(params BossLocationSpawn[] spawns)

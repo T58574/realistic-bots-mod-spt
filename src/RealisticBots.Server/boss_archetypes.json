@@ -55,8 +55,8 @@
       },
       "Archetypes": {
         "HeavyBreacher": {
-          "DisplayName": "Factory Heavy Breacher (Auto-Shotguns / ASh-12)",
-          "Weight": 40,
+          "DisplayName": "Factory Heavy Breacher (Dark Class 5-6 + Auto-Shotguns / ASh-12)",
+          "Weight": 38,
           "IsCqb": true,
           "SuppressorChancePercent": 15,
           "OpticChancePercent": 80,
@@ -70,16 +70,15 @@
           ],
           "FaceCoverChancePercent": 100,
           "ArmorVests": [
-            "5ca2151486f774244a3b8d30",
+            "5ca21c6986f77479963115a7",
+            "60a283193cb70855c43a381d",
             "5f5f41476bdad616ad46d631",
-            "5e9dacf986f774054d6b89f4",
-            "5b44cf1486f77431723e3d05"
+            "5ca2151486f774244a3b8d30"
           ],
           "TacticalVests": [
-            "5c0e6a1586f77404597b4965",
+            "603648ff5a45383c122086ac",
             "5df8a42886f77412640e2e75",
-            "592c2d1a86f7746dbe2af32a",
-            "603648ff5a45383c122086ac"
+            "5648a69d4bdc2ded0b8b457b"
           ],
           "PrimaryWeapons": [
             "674fe9a75e51f1c47c04ec23",
@@ -97,8 +96,8 @@
             "5a0c27731526d80618476ac4"
           ],
           "Medkits": [
-            "544fb45d4bdc2dee738b4568",
-            "60098ad7c2240c0fe85c570a"
+            "60098ad7c2240c0fe85c570a",
+            "544fb45d4bdc2dee738b4568"
           ],
           "Tourniquets": [
             "5e8488fa988a8701445df1e4"
@@ -108,13 +107,13 @@
             "5c0e533786f7747fa23f4d47",
             "5c0e531d86f7747fa23f4d42"
           ],
-          "PrimaryMagazines": { "Min": 5, "Max": 7 },
-          "GrenadeCount": { "Min": 3, "Max": 4 },
+          "PrimaryMagazines": { "Min": 5, "Max": 6 },
+          "GrenadeCount": { "Min": 2, "Max": 3 },
           "StimCount": { "Min": 2, "Max": 3 }
         },
         "Juggernaut": {
-          "DisplayName": "Factory Juggernaut (7.62 LMGs / Rifles & Heavy Armor)",
-          "Weight": 28,
+          "DisplayName": "Factory Juggernaut (Class 6 Full-Body Redut-T5 / THOR IC + 7.62 LMGs)",
+          "Weight": 30,
           "IsCqb": true,
           "SuppressorChancePercent": 10,
           "OpticChancePercent": 75,
@@ -128,15 +127,13 @@
           ],
           "FaceCoverChancePercent": 100,
           "ArmorVests": [
-            "545cdb794bdc2d3a198b456a",
             "5ca21c6986f77479963115a7",
-            "60a283193cb70855c43a381d",
-            "5b44cd8b86f774503d30cba2"
+            "60a283193cb70855c43a381d"
           ],
           "TacticalVests": [
-            "5c0e6a1586f77404597b4965",
             "5df8a42886f77412640e2e75",
-            "592c2d1a86f7746dbe2af32a"
+            "603648ff5a45383c122086ac",
+            "5c0e6a1586f77404597b4965"
           ],
           "PrimaryWeapons": [
             "65268d8ecb944ff1e90ea385",
@@ -168,13 +165,13 @@
             "5c0e533786f7747fa23f4d47",
             "544fb3f34bdc2d03748b456a"
           ],
-          "PrimaryMagazines": { "Min": 5, "Max": 7 },
-          "GrenadeCount": { "Min": 3, "Max": 4 },
+          "PrimaryMagazines": { "Min": 5, "Max": 6 },
+          "GrenadeCount": { "Min": 2, "Max": 3 },
           "StimCount": { "Min": 2, "Max": 3 }
         },
         "BrothersMaskJuggernaut": {
-          "DisplayName": "Brother's Helmet Juggernaut (Rare Killa Maska-1SCh KE)",
-          "Weight": 14,
+          "DisplayName": "Brother's Helmet Juggernaut (Rare Killa Maska-1SCh KE + Class 6 / 6B13 KE)",
+          "Weight": 16,
           "IsCqb": true,
           "SuppressorChancePercent": 10,
           "OpticChancePercent": 80,
@@ -185,15 +182,14 @@
           "FaceCover": [],
           "FaceCoverChancePercent": 0,
           "ArmorVests": [
-            "545cdb794bdc2d3a198b456a",
+            "5c0e541586f7747fa54205c9",
             "5ca21c6986f77479963115a7",
-            "60a283193cb70855c43a381d",
-            "5c0e541586f7747fa54205c9"
+            "60a283193cb70855c43a381d"
           ],
           "TacticalVests": [
-            "5c0e6a1586f77404597b4965",
-            "5df8a42886f77412640e2e75",
-            "592c2d1a86f7746dbe2af32a"
+            "603648ff5a45383c122086ac",
+            "5648a69d4bdc2ded0b8b457b",
+            "5df8a42886f77412640e2e75"
           ],
           "PrimaryWeapons": [
             "64637076203536ad5600c990",
@@ -212,7 +208,8 @@
             "5a0c27731526d80618476ac4"
           ],
           "Medkits": [
-            "60098ad7c2240c0fe85c570a"
+            "60098ad7c2240c0fe85c570a",
+            "544fb45d4bdc2dee738b4568"
           ],
           "Tourniquets": [
             "5e8488fa988a8701445df1e4"
@@ -222,13 +219,13 @@
             "5c0e533786f7747fa23f4d47",
             "5c0e531d86f7747fa23f4d42"
           ],
-          "PrimaryMagazines": { "Min": 5, "Max": 7 },
-          "GrenadeCount": { "Min": 3, "Max": 4 },
+          "PrimaryMagazines": { "Min": 5, "Max": 6 },
+          "GrenadeCount": { "Min": 2, "Max": 3 },
           "StimCount": { "Min": 2, "Max": 3 }
         },
         "Berserker": {
-          "DisplayName": "Factory Berserker (Armored Rig + KS-23M / Auto-Shotgun / AK-104)",
-          "Weight": 18,
+          "DisplayName": "Factory Berserker (Black Korund/Defender/Redut + KS-23M / Auto-Shotgun / AK-104)",
+          "Weight": 16,
           "IsCqb": true,
           "SuppressorChancePercent": 10,
           "OpticChancePercent": 70,
@@ -241,10 +238,15 @@
             "60a7ad2a2198820d95707a2e"
           ],
           "FaceCoverChancePercent": 100,
-          "ArmoredRigs": [
-            "628d0618d1ba6e4fa07ce5a4",
-            "60a3c68c37ea821725773ef5",
-            "609e860ebd219504d8507525"
+          "ArmorVests": [
+            "5f5f41476bdad616ad46d631",
+            "5e9dacf986f774054d6b89f4",
+            "5ca21c6986f77479963115a7"
+          ],
+          "TacticalVests": [
+            "603648ff5a45383c122086ac",
+            "5648a69d4bdc2ded0b8b457b",
+            "5df8a42886f77412640e2e75"
           ],
           "PrimaryWeapons": [
             "5e848cc2988a8701445df1e8",
@@ -261,8 +263,8 @@
             "617fd91e5539a84ec44ce155"
           ],
           "Medkits": [
-            "544fb45d4bdc2dee738b4568",
-            "60098ad7c2240c0fe85c570a"
+            "60098ad7c2240c0fe85c570a",
+            "544fb45d4bdc2dee738b4568"
           ],
           "Tourniquets": [
             "5e8488fa988a8701445df1e4"
@@ -273,7 +275,7 @@
             "5c0e533786f7747fa23f4d47"
           ],
           "PrimaryMagazines": { "Min": 5, "Max": 6 },
-          "GrenadeCount": { "Min": 3, "Max": 4 },
+          "GrenadeCount": { "Min": 2, "Max": 3 },
           "StimCount": { "Min": 2, "Max": 3 }
         }
       }

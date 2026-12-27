@@ -415,9 +415,38 @@
         "DisableLookThroughGrass": true
       }
     },
+    "boss_juggernaut_600": {
+      "Enabled": true,
+      "Roles": ["bosstagilla", "bosstagillaagro"],
+      "BodyParts": {
+        "Head": 40,
+        "Chest": 150,
+        "Stomach": 110,
+        "LeftArm": 75,
+        "RightArm": 75,
+        "LeftLeg": 75,
+        "RightLeg": 75
+      },
+      "Energy": { "Min": 90, "Max": 100 },
+      "Hydration": { "Min": 90, "Max": 100 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 135,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 3.0,
+        "MinAccuracySpeed": 0.3,
+        "MinFirstContactAddSec": 0.3,
+        "MinCoefIfMove": 1.45,
+        "MinDeltaGrenadeStartTime": 0.45,
+        "MaxAttackLayChance": 4,
+        "MaxBaseRotateSpeed": 215,
+        "EnableMissOnMoveAndSprint": true,
+        "DisableLookThroughGrass": true
+      }
+    },
     "boss_elite_500": {
       "Enabled": true,
-      "Roles": ["bossgluhar", "bosskilla", "bosskillaagro", "bosstagilla", "bosstagillaagro", "bosskolontay", "bossknight", "followerbigpipe", "followerbirdeye"],
+      "Roles": ["bossgluhar", "bosskilla", "bosskillaagro", "bosskolontay", "bossknight", "followerbigpipe", "followerbirdeye"],
       "BodyParts": {
         "Head": 35,
         "Chest": 95,
