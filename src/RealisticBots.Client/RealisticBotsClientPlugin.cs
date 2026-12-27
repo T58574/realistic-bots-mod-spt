@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.2.1";
+    public const string PluginVersion = "2.2.2";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 

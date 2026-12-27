@@ -58,14 +58,14 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 | **SPT `5.0.x`** | **Required** | `v2.2.0` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.0.0`. |
 | **DrakiaXYZ-BigBrain (`>= 2.0.0`)** | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0 (`>= 1.5.0` on SPT 4.1). |
 | **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
-| **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on server startup. Realistic Bots defers PMC gear/loadout/level-scaling/preset hooks to APBS while keeping Realistic Bots HP (`Head <= 35`), finite ammo, hostility, responsiveness, waves, and full client AI active. |
+| **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on server startup (`AutoDisableLoadoutsWithApbs`, `AutoDeferHealthToApbs`). Defers PMC loadouts/presets to APBS automatically, and also defers bot HP pools automatically if APBS `normalizedHealthPool.enable` is `true` (otherwise Realistic Bots HP `Head <= 35` stays active). Finite ammo, hostility, responsiveness, waves, and full client AI stay active. |
 | **ORBIT** | **Auto-Compatible** | Detected automatically on client startup. Defers `TacticalRoam`, `CombatGearUpgrade`, and `ExtractWhenDry` to ORBIT so macro routing, questing, looting, and exfil never conflict while combat morale, vision/hearing, friendly-fire guard, and target priority stay active. |
 | **Fika (Co-op)** | **Auto-Detected (Beta)** | Zero hard dependency. Non-host remote clients automatically pause local bot AI hooks; hosts/headless automatically pause corpse-looting, gear-upgrade, and mag-repack inventory mutations to prevent co-op corpse desync while extending player-vulnerability pushes to all human teammates. *Note: multi-player co-op testing is ongoing — feedback welcome!* |
 | **Questing Bots** | **Auto-Compatible** | Automatically defers `TacticalRoam` so both mods do not compete over idle PMC movement. |
 | **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. Note that SAIN still owns its own vision/aggro brain layers. |
 | **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional weapon/gear pools auto-detected and validated on startup; safely skipped if absent. |
 | **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in Looting Bots server config. |
-| **Gravity** | **Compatible** | Complementary with one server-side overlap on spawns/waves/loadouts: if you want Gravity to manage spawns and loadouts, set `"Enabled": false` in `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (Realistic Bots HP, finite ammo, and full client AI stay active). |
+| **Gravity** | **Auto-Compatible** | Detected automatically on server startup (`AutoDisableLoadoutsAndWavesWithGravity`). Defers PMC loadouts, custom waves, and map bot caps to Gravity while keeping 100% PMC hostility, responsiveness, HP, finite ammo, and full client AI active — no manual `pmc_archetypes.json` editing needed. |
 | **AI Limit** | **Use Caution** | Very low active bot caps (e.g. `6` on Factory) or long recheck delays (`300` frames) can freeze patrolling bots. |
 
 ---

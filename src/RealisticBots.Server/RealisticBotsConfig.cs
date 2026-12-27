@@ -17,6 +17,14 @@ public record RealisticBotsConfig
     public bool CapOnly { get; set; } = true;
 
     public bool EnableHealthTweaks { get; set; } = true;
+
+    /// <summary>
+    /// When true and APBS (Acid's Progressive Bot System) is installed with normalizedHealthPool.enable = true,
+    /// RealisticBots automatically defers bot HP pools to APBS instead of overwriting them.
+    /// When APBS leaves normalizedHealthPool.enable = false (its default), RealisticBots HP scaling stays active.
+    /// </summary>
+    public bool AutoDeferHealthToApbs { get; set; } = true;
+
     public bool EnableEnergyHydrationTweaks { get; set; } = true;
     public bool EnableDifficultyTweaks { get; set; } = true;
     public bool EnableReloadSkillNormalization { get; set; } = true;

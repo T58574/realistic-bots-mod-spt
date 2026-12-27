@@ -119,8 +119,10 @@ public static class BotNightAndFoliageVision
             lightLevel = Mathf.Min(lightLevel, outdoorLight < 0.35f ? 0.18f : 0.70f);
         }
 
-        // Only sample LightProbes when indoors, in dark place, or dusk/night (skip expensive probe in bright outdoor daylight).
-        if (isInside || isInDarkPlace || outdoorLight < 0.6f)
+        // Only sample LightProbes indoors or in EFT dark-zone triggers.
+        // Baked outdoor LightProbes under trees/awnings/overcast frequently return near-zero L0 ambient
+        // in broad daylight and would falsely blind outdoor bots to ~14-15m.
+        if (isInside || isInDarkPlace)
         {
             var botProbeLum = SampleLightProbeLuminance(bot.Position + Vector3.up * 1.35f);
             if (botProbeLum >= 0f)
@@ -128,7 +130,7 @@ public static class BotNightAndFoliageVision
                 var probeNorm = Mathf.Clamp01(botProbeLum / 0.35f);
                 lightLevel = isInDarkPlace
                     ? Mathf.Lerp(lightLevel, probeNorm, 0.55f)
-                    : (isInside ? Mathf.Lerp(lightLevel, probeNorm, 0.65f) : Mathf.Min(lightLevel, Mathf.Max(0.10f, probeNorm)));
+                    : Mathf.Lerp(lightLevel, probeNorm, 0.65f);
             }
         }
 
@@ -234,9 +236,10 @@ public static class BotNightAndFoliageVision
         }
 
         // Refresh expensive Foliage linecast / indoor LightProbe at most every 1.2s per (bot, target) pair.
+        // Only sample target LightProbes when the target is actually indoors so outdoor overcast/shade never blinds bots.
         var needTargetProbe = RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
             && clampedDistance > 6.0f
-            && (targetInside || outdoorLight < 0.55f);
+            && targetInside;
         var needFoliageRay = RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value
             && foliageDepth <= 0.15f
             && clampedDistance > 4.5f
@@ -288,12 +291,10 @@ public static class BotNightAndFoliageVision
                     targetLight = Mathf.Min(targetLight, outdoorLight < 0.35f ? 0.16f : 0.65f);
                 }
 
-                if (cache.TargetProbeLum >= 0f && (targetInside || outdoorLight < 0.55f))
+                if (targetInside && cache.TargetProbeLum >= 0f)
                 {
                     var probeNorm = Mathf.Clamp01(cache.TargetProbeLum / 0.35f);
-                    targetLight = targetInside
-                        ? Mathf.Lerp(targetLight, probeNorm, 0.70f)
-                        : Mathf.Min(targetLight, Mathf.Max(0.08f, probeNorm));
+                    targetLight = Mathf.Lerp(targetLight, probeNorm, 0.70f);
                 }
 
                 var role = BotFleeController.GetLowerRole(bot);

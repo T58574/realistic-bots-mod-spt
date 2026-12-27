@@ -707,4 +707,24 @@ public sealed class PmcArchetypeEngineTests
         Assert.True(PmcArchetypeEngine.IsApbsPresent(["ProgressiveBotSystem"]));
         Assert.False(PmcArchetypeEngine.IsApbsPresent(["RealisticBots.Server", "mpstark-dynamicmaps", null, ""]));
     }
+
+    [Fact]
+    public void IsGravityPresent_DetectsAssemblyGuidAndFolderNames()
+    {
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["RealisticBots.Server", "Gravity.Server"]));
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["com.realfeels.gravity"]));
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["Gravity"]));
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["realfeels-gravity"]));
+        Assert.False(PmcArchetypeEngine.IsGravityPresent(["RealisticBots.Server", "ZeroGravityPhysics", null, ""]));
+    }
+
+    [Fact]
+    public void IsApbsNormalizedHealthEnabled_ParsesConfigSafely()
+    {
+        Assert.True(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("""{ "normalizedHealthPool": { "enable": true, "healthHead": 35 } }"""));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("""{ "normalizedHealthPool": { "enable": false } }"""));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("""{ "generalConfig": { "onlyChads": false } }"""));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("not valid json"));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled(null));
+    }
 }

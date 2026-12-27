@@ -1,6 +1,7 @@
 {
   "Enabled": true,
   "AutoDisableLoadoutsWithApbs": true,
+  "AutoDisableLoadoutsAndWavesWithGravity": true,
   "DisableLevelBasedEquipmentScaling": true,
   "DisablePmcSpawnLoot": true,
   "ForceAllPmcsHostile": true,

@@ -2,6 +2,14 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.2.2] - 2026-12-27
+### Added
+- **Automatic Gravity Compatibility (`RealisticBots.Server`):** detects **Gravity** (`com.realfeels.gravity` / `Gravity.Server`) automatically via `AutoDisableLoadoutsAndWavesWithGravity` (default `true` in `pmc_archetypes.json`). Automatically defers PMC loadouts, preset seeding, custom/additional waves, and map bot caps to Gravity while keeping **100% PMC hostility**, **anti-AFK responsiveness**, **HP pools**, **finite ammo**, and **full client AI** active — eliminating the need to manually disable `pmc_archetypes.json` (which previously also turned off PMC hostility and responsiveness).
+- **Automatic APBS `normalizedHealthPool` Deferral (`RealisticBots.Server`):** adds `AutoDeferHealthToApbs` (default `true` in `config.json`). When APBS is detected, RealisticBots checks APBS's `config/config.json`: if `normalizedHealthPool.enable` is `true`, RealisticBots automatically defers bot HP pools to APBS instead of overwriting them; when `false` (APBS default), RealisticBots grounded HP pools stay active.
+
+### Fixed
+- **Outdoor Overcast / Shaded Blindness (`BotNightAndFoliageVisionPatch`, `BotGearPerceptionPatch`):** restricted Unity `LightProbes.GetInterpolatedProbe` sampling strictly to indoor / dark-zone bots and targets (`isInside || isInDarkPlace`) so baked outdoor LightProbes under trees, awnings, or overcast skies no longer crush outdoor `VisibleDist` to `14–15m` in daylight/dusk, and raised the non-pitch-black silhouette floor to `22m`.
+
 ## [2.2.1] - 2026-12-27
 ### Fixed
 - **Dry Bot Rifle <-> Pistol Ping-Pong When Carrying Loose Ammo or Backpack Mags (`BotWeaponScavenger`, `BotOutOfAmmoPatch`, `BotFleeController`):**

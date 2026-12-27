@@ -295,9 +295,11 @@ public sealed class BotGearVisionPatch : ModulePatch
 
         if (state.CachedDistMult < 0.999f)
         {
-            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
-            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * state.CachedDistMult);
-            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * state.CachedDistMult);
+            // Keep a 14m floor in deep darkness/heavy visors and 22m floor in dim/overcast conditions
+            // so bots never walk into point-blank open ground without spotting threats.
+            var minFloor = state.CachedDistMult < 0.55f ? 14f : 22f;
+            __instance.VisibleDist = Mathf.Max(minFloor, __instance.VisibleDist * state.CachedDistMult);
+            __instance.ClearVisibleDist = Mathf.Max(minFloor, __instance.ClearVisibleDist * state.CachedDistMult);
         }
 
         if (!float.IsPositiveInfinity(state.CachedMaxCap))

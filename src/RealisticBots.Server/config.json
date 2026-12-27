@@ -3,6 +3,7 @@
   "DebugLogging": false,
   "CapOnly": true,
   "EnableHealthTweaks": true,
+  "AutoDeferHealthToApbs": true,
   "EnableEnergyHydrationTweaks": true,
   "EnableDifficultyTweaks": true,
   "EnableReloadSkillNormalization": true,

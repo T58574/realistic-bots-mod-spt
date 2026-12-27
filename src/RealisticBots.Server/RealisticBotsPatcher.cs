@@ -54,7 +54,21 @@ public class RealisticBotsPatcher(
             return Task.CompletedTask;
         }
 
-        var report = BotPatchEngine.Apply(botTable.Types, config);
+        var apbsInstalled = DetectApbsInstalled(modPath, out var apbsFolder);
+        var deferHealthToApbs = config.EnableHealthTweaks
+            && config.AutoDeferHealthToApbs
+            && apbsInstalled
+            && CheckApbsNormalizedHealthEnabled(apbsFolder);
+
+        if (deferHealthToApbs)
+        {
+            logger.Warning(
+                "[RealisticBots] Detected APBS with normalizedHealthPool.enable=true — automatically deferring bot health pools to APBS " +
+                "(AutoDeferHealthToApbs=true). Keeping difficulty, finite ammo, hostility, responsiveness, and client AI active.");
+        }
+
+        var effectiveConfig = deferHealthToApbs ? config with { EnableHealthTweaks = false } : config;
+        var report = BotPatchEngine.Apply(botTable.Types, effectiveConfig);
 
         var finiteAmmoSummary = "unchanged";
         if (config.EnableFiniteAmmo)
@@ -81,7 +95,7 @@ public class RealisticBotsPatcher(
             finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks ({roleStacksUpdated} role tables)";
         }
 
-        var archetypeSummary = ApplyPmcArchetypes(modPath, config);
+        var archetypeSummary = ApplyPmcArchetypes(modPath, config, apbsInstalled);
 
         if (config.DebugLogging)
         {
@@ -102,9 +116,10 @@ public class RealisticBotsPatcher(
 
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.4.0";
         var modeLabel = config.DryRun ? "DRY-RUN" : "APPLIED";
+        var healthSummary = deferHealthToApbs ? "deferred-to-APBS" : report.HealthUpdated.ToString();
         logger.Success(
             $"[RealisticBots] v{version} {modeLabel}: {report.TouchedRoles.Count} bot roles " +
-            $"(HP: {report.HealthUpdated}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
+            $"(HP: {healthSummary}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
             $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, " +
             $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, " +
             $"PmcArchetypes: {archetypeSummary}, CapOnly: {config.CapOnly}).");
@@ -112,7 +127,7 @@ public class RealisticBotsPatcher(
         return Task.CompletedTask;
     }
 
-    private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig)
+    private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig, bool apbsInstalled)
     {
         var filePath = System.IO.Path.Combine(modPath, ArchetypesFileName);
         if (!File.Exists(filePath))
@@ -136,16 +151,27 @@ public class RealisticBotsPatcher(
             return "disabled";
         }
 
-        var apbsDetected = archConfig.AutoDisableLoadoutsWithApbs && DetectApbsInstalled(modPath);
-        if (apbsDetected)
+        var apbsDeferLoadouts = archConfig.AutoDisableLoadoutsWithApbs && apbsInstalled;
+        var gravityDeferAll = archConfig.AutoDisableLoadoutsAndWavesWithGravity && DetectGravityInstalled(modPath);
+        var deferLoadouts = apbsDeferLoadouts || gravityDeferAll;
+        var deferWaves = gravityDeferAll;
+
+        if (apbsDeferLoadouts)
         {
             logger.Warning(
                 "[RealisticBots] Detected APBS (Acid's Progressive Bot System) — automatically deferring PMC loadout/gear generation to APBS " +
-                "(AutoDisableLoadoutsWithApbs=true). Keeping HP, finite ammo, PMC hostility, responsiveness, waves, and client AI active.");
+                "(AutoDisableLoadoutsWithApbs=true). Keeping finite ammo, PMC hostility, responsiveness, waves, and client AI active.");
+        }
+
+        if (gravityDeferAll)
+        {
+            logger.Warning(
+                "[RealisticBots] Detected Gravity — automatically deferring PMC loadouts, waves, and map bot caps to Gravity " +
+                "(AutoDisableLoadoutsAndWavesWithGravity=true). Keeping HP, finite ammo, 100% PMC hostility, responsiveness, and client AI active.");
         }
 
         PmcValidationSummary? validation = null;
-        if (!apbsDetected)
+        if (!deferLoadouts)
         {
             bool IsItemValid(string id) =>
                 MongoId.IsValidMongoId(id) && itemHelper.IsItemInDb(new MongoId(id));
@@ -193,9 +219,12 @@ public class RealisticBotsPatcher(
                 responsivePatched = PmcArchetypeEngine.ApplyPmcResponsiveness(botTable.Types);
             }
 
-            mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
+            if (!deferWaves)
+            {
+                mapsPatched = ApplyCustomMapWavesAndCaps(archConfig);
+            }
 
-            if (!apbsDetected)
+            if (!deferLoadouts)
             {
                 if (botConfig.Equipment is not null
                     && botConfig.Equipment.TryGetValue("pmc", out var pmcEquip)
@@ -250,22 +279,94 @@ public class RealisticBotsPatcher(
             }
         }
 
-        if (apbsDetected)
+        if (deferLoadouts)
         {
-            return $"deferred-to-APBS (waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched})";
+            var owner = (apbsDeferLoadouts, gravityDeferAll) switch
+            {
+                (true, true) => "APBS+Gravity",
+                (true, false) => "APBS",
+                _ => "Gravity"
+            };
+            return $"deferred-to-{owner} (waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched})";
         }
 
         return $"{archConfig.Archetypes.Count} active (base:{validation!.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
     }
 
-    private static bool DetectApbsInstalled(string modPath)
+    private static bool DetectApbsInstalled(string modPath, out string? apbsFolder)
+    {
+        apbsFolder = null;
+        try
+        {
+            var modsRoot = System.IO.Path.GetDirectoryName(modPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
+            if (!string.IsNullOrEmpty(modsRoot) && Directory.Exists(modsRoot))
+            {
+                foreach (var dir in Directory.GetDirectories(modsRoot))
+                {
+                    var name = System.IO.Path.GetFileName(dir);
+                    if (PmcArchetypeEngine.IsApbsPresent([name]))
+                    {
+                        apbsFolder = dir;
+                        return true;
+                    }
+                }
+            }
+
+            var assemblyNames = AppDomain.CurrentDomain
+                .GetAssemblies()
+                .Select(a => a.GetName().Name);
+            if (PmcArchetypeEngine.IsApbsPresent(assemblyNames))
+            {
+                return true;
+            }
+        }
+        catch
+        {
+            // Never block mod startup on reflection/filesystem inspection quirks.
+        }
+
+        return false;
+    }
+
+    private static bool CheckApbsNormalizedHealthEnabled(string? apbsFolder)
+    {
+        if (string.IsNullOrEmpty(apbsFolder) || !Directory.Exists(apbsFolder))
+        {
+            return false;
+        }
+
+        try
+        {
+            string[] candidates =
+            [
+                System.IO.Path.Combine(apbsFolder, "config", "config.json"),
+                System.IO.Path.Combine(apbsFolder, "config.json")
+            ];
+
+            foreach (var candidate in candidates)
+            {
+                if (File.Exists(candidate))
+                {
+                    return PmcArchetypeEngine.IsApbsNormalizedHealthEnabled(File.ReadAllText(candidate));
+                }
+            }
+        }
+        catch
+        {
+            // Fall back safely to false if APBS config cannot be read.
+        }
+
+        return false;
+    }
+
+    private static bool DetectGravityInstalled(string modPath)
     {
         try
         {
             var assemblyNames = AppDomain.CurrentDomain
                 .GetAssemblies()
                 .Select(a => a.GetName().Name);
-            if (PmcArchetypeEngine.IsApbsPresent(assemblyNames))
+            if (PmcArchetypeEngine.IsGravityPresent(assemblyNames))
             {
                 return true;
             }
@@ -274,7 +375,7 @@ public class RealisticBotsPatcher(
             if (!string.IsNullOrEmpty(modsRoot) && Directory.Exists(modsRoot))
             {
                 var dirNames = Directory.GetDirectories(modsRoot).Select(System.IO.Path.GetFileName);
-                if (PmcArchetypeEngine.IsApbsPresent(dirNames))
+                if (PmcArchetypeEngine.IsGravityPresent(dirNames))
                 {
                     return true;
                 }
