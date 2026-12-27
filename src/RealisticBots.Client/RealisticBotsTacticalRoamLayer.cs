@@ -155,14 +155,22 @@ public static class BotRoamController
             return false;
         }
 
-        if (bot.Memory?.GoalEnemy != null || BotFleeController.HasActiveIntent(bot))
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Fast-path throttle BEFORE touching IL2CPP bot.Memory.GoalEnemy every frame when not roaming!
+        if (!state.IsRoaming && state.Initialized && now < state.NextEvalTime)
         {
-            StopRoam(bot, 4f);
             return false;
         }
 
-        var now = Time.time;
-        var state = States.GetOrCreate(bot);
+        if (bot.Memory?.GoalEnemy != null || BotFleeController.HasActiveIntent(bot))
+        {
+            StopRoam(bot, 4f);
+            state.NextEvalTime = now + 0.8f;
+            return false;
+        }
+
         if (!state.Initialized)
         {
             state.Initialized = true;
@@ -180,12 +188,6 @@ public static class BotRoamController
             }
 
             StopRoam(bot, 18f + (float)(Rng.NextDouble() * 10.0));
-            return false;
-        }
-
-        // Throttle idle roam evaluation to ~1.25 Hz (BigBrain polls IsActive() every frame).
-        if (now < state.NextEvalTime)
-        {
             return false;
         }
 

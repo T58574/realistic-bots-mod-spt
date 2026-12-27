@@ -41,11 +41,13 @@ public static class BotTargetPriorityTracker
     private static readonly BotIdStateStore<BotPriorityState> BotStates = new();
     private static readonly Dictionary<int, GlobalShotRecord> GlobalShots = new(32);
     private static readonly object GlobalShotsLock = new();
+    private static volatile bool _hasAnyGlobalShots;
 
     static BotTargetPriorityTracker()
     {
         BotStateRegistry.RegisterClearAction(() =>
         {
+            _hasAnyGlobalShots = false;
             lock (GlobalShotsLock)
             {
                 GlobalShots.Clear();
@@ -76,10 +78,17 @@ public static class BotTargetPriorityTracker
                 rec.LastLoudShotTime = now;
             }
         }
+
+        _hasAnyGlobalShots = true;
     }
 
     public static bool FiredRecently(int playerId, float windowSeconds, bool unsuppressedOnly)
     {
+        if (!_hasAnyGlobalShots)
+        {
+            return false;
+        }
+
         var now = Time.time;
         lock (GlobalShotsLock)
         {
@@ -217,20 +226,33 @@ public static class BotTargetPriorityTracker
             return;
         }
 
-        var memory = bot.Memory;
-        var infos = bot.EnemiesController?.EnemyInfos;
-        if (memory == null || infos == null || infos.Count <= 1)
+        var now = Time.time;
+        var state = BotStates.GetOrCreate(bot);
+
+        // Fast-path throttle BEFORE touching IL2CPP Memory / EnemiesController.EnemyInfos every frame!
+        var hasForcedLock = state.ForcedTargetId >= 0 && now < state.ForcedUntil;
+        if (!hasForcedLock && now < state.NextEvalTime)
         {
             return;
         }
 
-        var now = Time.time;
-        var state = BotStates.GetOrCreate(bot);
+        var memory = bot.Memory;
+        var infos = bot.EnemiesController?.EnemyInfos;
+        if (memory == null || infos == null || infos.Count <= 1)
+        {
+            if (!hasForcedLock)
+            {
+                state.NextEvalTime = now + 0.35f;
+            }
+
+            return;
+        }
+
         var current = memory.GoalEnemy;
         var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
 
         // 1. Honor recent hit-retaliation lock so vanilla CalcGoal doesn't snap back to a passive player on the next frame.
-        if (state.ForcedTargetId >= 0 && now < state.ForcedUntil)
+        if (hasForcedLock)
         {
             if (currentAlive && current.Person.Id == state.ForcedTargetId)
             {
@@ -255,12 +277,6 @@ public static class BotTargetPriorityTracker
 
             state.ForcedTargetId = -1;
             state.ForcedUntil = 0f;
-        }
-
-        // Throttle full EnemyInfos scoring to ~3 Hz when current goal is alive to eliminate per-frame IL2CPP dictionary churn.
-        if (currentAlive && now < state.NextEvalTime)
-        {
-            return;
         }
 
         state.NextEvalTime = now + 0.35f;

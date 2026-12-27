@@ -523,6 +523,36 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
             if (_exfilHoldActive)
             {
+                // If an enemy approaches while holding at an extract/unspawn point, break hold instead of sitting like a statue!
+                if (now >= _nextThreatScanTime)
+                {
+                    _nextThreatScanTime = now + 0.65f;
+                    if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 22f, out var closePos, out _))
+                    {
+                        _exfilHoldActive = false;
+                        BotFleeController.EnsureStandingUp(BotOwner);
+                        BotOwner.Mover?.SetPose(1f);
+                        BotOwner.MovementResume();
+                        BotFleeController.MarkExfilFailed(BotOwner, exfilPos);
+                        BotFleeController.TriggerFlee(BotOwner, closePos, 8f, "threat approached extract hold");
+                        return;
+                    }
+                }
+
+                // Ensure dry bots actually switched to melee instead of holding an empty rifle.
+                if (BotFleeController.IsDryDisengaged(BotOwner)
+                    && BotOwner.WeaponManager?.CurrentWeapon != null)
+                {
+                    try
+                    {
+                        BotOwner.WeaponManager?.Selector?.ChangeToMelee();
+                    }
+                    catch
+                    {
+                        // Ignore melee switch failure.
+                    }
+                }
+
                 if (now >= _nextExfilExtendTime)
                 {
                     _nextExfilExtendTime = now + 15f;
@@ -783,6 +813,30 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
                 BotOwner.Mover?.Sprint(!med.NeedsPainkiller, false);
             }
             else if (BotFleeController.IsDryDisengaged(BotOwner))
+            {
+                BotFleeController.ContinueDryBehavior(BotOwner);
+            }
+            else if (BotFleeController.IsCrippledDisengaged(BotOwner))
+            {
+                BotFleeController.ContinueCrippledBehavior(BotOwner);
+            }
+            else
+            {
+                BotFleeController.ClearIntent(BotOwner);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
+            }
+        }
+
+        // Stuck detection so fleeing bots never wedge against containers/boxes forever.
+        if ((BotOwner.Position - _lastProgressPos).sqrMagnitude > 2.25f)
+        {
+            _lastProgressPos = BotOwner.Position;
+            _lastProgressTime = now;
+        }
+        else if (now - _lastProgressTime > 4.5f)
+        {
+            _lastProgressTime = now;
+            if (BotFleeController.IsDryDisengaged(BotOwner))
             {
                 BotFleeController.ContinueDryBehavior(BotOwner);
             }

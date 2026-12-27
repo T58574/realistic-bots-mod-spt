@@ -228,6 +228,10 @@ public sealed class BotGearVisionPatch : ModulePatch
     {
         public float BaseVisibleAngle;
         public float LastAppliedAngleMult = 1f;
+        public float NextModRefreshTime;
+        public float CachedDistMult = 1f;
+        public float CachedAngleMult = 1f;
+        public float CachedMaxCap = float.PositiveInfinity;
         public bool Captured;
     }
 
@@ -241,7 +245,7 @@ public sealed class BotGearVisionPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(LookSensor __instance)
     {
-        if (__instance == null || __instance._botOwner == null || __instance._botOwner.IsDead)
+        if (__instance == null)
         {
             return;
         }
@@ -266,46 +270,64 @@ public sealed class BotGearVisionPatch : ModulePatch
             return;
         }
 
-        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var gearDistMult, out var gearAngleMult);
-        BotNightAndFoliageVision.GetDarknessVisionModifiers(
-            __instance,
-            __instance._botOwner,
-            out var darkDistMult,
-            out var darkAngleMult,
-            out var darkMaxCap);
-
-        var combinedDistMult = gearDistMult * darkDistMult;
-        var combinedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
-
-        if (combinedDistMult < 0.999f)
+        var now = Time.time;
+        if (now >= state.NextModRefreshTime)
         {
-            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
-            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * combinedDistMult);
-            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * combinedDistMult);
+            state.NextModRefreshTime = now + 1.0f;
+            var bot = __instance._botOwner;
+            if (bot == null || bot.IsDead)
+            {
+                return;
+            }
+
+            BotGearPerception.GetVisionModifiers(bot, out var gearDistMult, out var gearAngleMult);
+            BotNightAndFoliageVision.GetDarknessVisionModifiers(
+                __instance,
+                bot,
+                out var darkDistMult,
+                out var darkAngleMult,
+                out var darkMaxCap);
+
+            state.CachedDistMult = gearDistMult * darkDistMult;
+            state.CachedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
+            state.CachedMaxCap = darkMaxCap;
         }
 
-        if (!float.IsPositiveInfinity(darkMaxCap))
+        if (state.CachedDistMult < 0.999f)
         {
-            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, darkMaxCap);
-            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, darkMaxCap);
+            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
+            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * state.CachedDistMult);
+            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * state.CachedDistMult);
+        }
+
+        if (!float.IsPositiveInfinity(state.CachedMaxCap))
+        {
+            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, state.CachedMaxCap);
+            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, state.CachedMaxCap);
         }
 
         // Direct IL2CPP property write (all game fields are public properties in interop).
-        if (Mathf.Abs(combinedAngleMult - state.LastAppliedAngleMult) > 0.001f)
+        if (Mathf.Abs(state.CachedAngleMult - state.LastAppliedAngleMult) > 0.001f)
         {
-            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * combinedAngleMult;
-            state.LastAppliedAngleMult = combinedAngleMult;
+            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * state.CachedAngleMult;
+            state.LastAppliedAngleMult = state.CachedAngleMult;
         }
     }
 }
 
 /// <summary>
 /// Guards LookSensor.UpdateLook against destroyed/disposed bot transforms in EFT 1.3.5.1 / SPT 5.0,
-/// preventing thousands of per-frame BifacialTransform.get_position NullReferenceExceptions and
-/// unregistering orphaned sensors from AITaskManager.
+/// throttling transform validity checks on alive bots to 0.35s to avoid per-frame native Unity overhead.
 /// </summary>
 public sealed class LookSensorSafetyPatch : ModulePatch
 {
+    private sealed class SensorCheckState
+    {
+        public float NextTransformCheckTime;
+    }
+
+    private static readonly BotPtrStateStore<SensorCheckState> CheckStates = new();
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(LookSensor), nameof(LookSensor.UpdateLook));
@@ -320,28 +342,44 @@ public sealed class LookSensorSafetyPatch : ModulePatch
         }
 
         var bot = __instance._botOwner;
-        if (bot == null
-            || bot.IsDead
-            || IsTransformDestroyed(__instance._ownerTransform)
+        if (bot == null || bot.IsDead)
+        {
+            UnregisterSensor(__instance);
+            return false;
+        }
+
+        var state = CheckStates.GetOrCreate(__instance.Pointer);
+        var now = Time.time;
+        if (now < state.NextTransformCheckTime)
+        {
+            return true;
+        }
+
+        state.NextTransformCheckTime = now + 0.35f;
+        if (IsTransformDestroyed(__instance._ownerTransform)
             || IsTransformDestroyed(__instance._weaponRootTransform))
         {
-            try
-            {
-                var task = __instance.TryCast<IAITaskUpdatable>();
-                if (task != null)
-                {
-                    __instance._taskManager?.UnregisterRegularTask(task);
-                }
-            }
-            catch
-            {
-                // Keep AI update loop clean.
-            }
-
+            UnregisterSensor(__instance);
             return false;
         }
 
         return true;
+    }
+
+    private static void UnregisterSensor(LookSensor sensor)
+    {
+        try
+        {
+            var task = sensor.TryCast<IAITaskUpdatable>();
+            if (task != null)
+            {
+                sensor._taskManager?.UnregisterRegularTask(task);
+            }
+        }
+        catch
+        {
+            // Keep AI update loop clean.
+        }
     }
 
     private static bool IsTransformDestroyed(BifacialTransform bt)

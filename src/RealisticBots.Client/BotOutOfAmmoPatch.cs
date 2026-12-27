@@ -192,7 +192,7 @@ public sealed class BotOutOfAmmoPatch : ModulePatch
             return;
         }
 
-        if (BotFleeController.HasAnyAmmoLeft(bot))
+        if (BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: true))
         {
             BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
             return;

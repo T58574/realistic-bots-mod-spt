@@ -21,9 +21,13 @@ namespace RealisticBots.Client;
 /// </summary>
 public static class BotNightAndFoliageVision
 {
-    private sealed class PairVisionCache
+    private sealed class EnemyVisionCache
     {
-        public readonly Dictionary<int, PairEntry> Entries = new(8);
+        public float NextEvalTime;
+        public float CachedMult = 1f;
+        public float NextFoliageScanTime;
+        public bool FoliageBlocked;
+        public float TargetProbeLum = -1f;
     }
 
     private sealed class BotDarknessCache
@@ -34,14 +38,7 @@ public static class BotNightAndFoliageVision
         public float MaxDistCap = float.PositiveInfinity;
     }
 
-    private struct PairEntry
-    {
-        public float NextScanTime;
-        public bool FoliageBlocked;
-        public float TargetProbeLum;
-    }
-
-    private static readonly BotIdStateStore<PairVisionCache> PairCaches = new();
+    private static readonly BotPtrStateStore<EnemyVisionCache> EnemyVisionCaches = new();
     private static readonly BotIdStateStore<BotDarknessCache> DarknessCaches = new();
 
     private static float _cachedOutdoorLight = 1f;
@@ -172,6 +169,7 @@ public static class BotNightAndFoliageVision
     /// <summary>
     /// Adjusts per-enemy vision gain speed for target-side darkness (target hiding in a dark room/corner)
     /// and bush/foliage occlusion (target inside or behind dense bushes).
+    /// Caches the final multiplier per EnemyInfo pointer for 0.50s so 95%+ of vision ticks do ZERO IL2CPP calls.
     /// </summary>
     public static float ComputeEnemyVisionSpeedMultiplier(
         EnemyInfo enemyInfo,
@@ -183,22 +181,32 @@ public static class BotNightAndFoliageVision
             return 1f;
         }
 
+        var now = Time.time;
+        var cache = EnemyVisionCaches.GetOrCreate(enemyInfo.Pointer);
+        if (now < cache.NextEvalTime)
+        {
+            return cache.CachedMult;
+        }
+
+        cache.NextEvalTime = now + 0.50f;
+
         var bot = enemyInfo.Owner;
         var target = enemyInfo.Person;
         if (bot == null || bot.IsDead || target == null)
         {
+            cache.CachedMult = 1f;
             return 1f;
         }
 
         // Thermal optics ignore both darkness and foliage concealment.
         if (BotGearPerception.HasThermalOptic(bot))
         {
+            cache.CachedMult = 1f;
             return 1f;
         }
 
         var mult = 1f;
         var targetId = target.Id;
-        var targetPos = target.Position;
 
         // Target giveaways: active flashlight/laser/flare or recent gunfire immediately reveal them.
         var targetHasLight = enemyAiData != null && (enemyAiData.UsingLight || enemyAiData.GetFlare);
@@ -208,11 +216,58 @@ public static class BotNightAndFoliageVision
         var outdoorLight = GetOutdoorLightLevel(bot.LookSensor);
         var targetInside = enemyAiData != null && enemyAiData.IsInside;
 
-        // Refresh cached (~1.5 Hz) foliage linecast + LightProbe luminance for this (bot, target) pair.
+        // Check EFT's built-in foliage depth first before scheduling an extra Physics.Linecast.
+        var foliageDepth = 0f;
+        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 65f)
+        {
+            try
+            {
+                if (enemyAiData is AIData concreteAi)
+                {
+                    foliageDepth = concreteAi.FoliageIntersectionPercent;
+                }
+            }
+            catch
+            {
+                // Ignore if IAIData concrete cast is unavailable.
+            }
+        }
+
+        // Refresh expensive Foliage linecast / indoor LightProbe at most every 1.2s per (bot, target) pair.
         var needTargetProbe = RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
             && clampedDistance > 6.0f
             && (targetInside || outdoorLight < 0.55f);
-        var pair = GetOrRefreshPairCache(bot, targetId, targetPos, clampedDistance, needTargetProbe);
+        var needFoliageRay = RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value
+            && foliageDepth <= 0.15f
+            && clampedDistance > 4.5f
+            && clampedDistance <= 60f;
+
+        if ((needFoliageRay || needTargetProbe) && now >= cache.NextFoliageScanTime)
+        {
+            cache.NextFoliageScanTime = now + 1.20f;
+            cache.FoliageBlocked = false;
+            cache.TargetProbeLum = -1f;
+
+            try
+            {
+                var targetPos = target.Position;
+                if (needFoliageRay)
+                {
+                    var botEye = bot.Position + Vector3.up * 1.45f;
+                    var targetChest = targetPos + Vector3.up * 1.05f;
+                    cache.FoliageBlocked = Physics.Linecast(botEye, targetChest, LayersMaskController.Foliage);
+                }
+
+                if (needTargetProbe)
+                {
+                    cache.TargetProbeLum = SampleLightProbeLuminance(targetPos + Vector3.up * 1.15f);
+                }
+            }
+            catch
+            {
+                // Keep vision tick safe.
+            }
+        }
 
         // 1. Target-side darkness (covers bot looking from a lit hallway/outdoors INTO a pitch-black room/corner).
         if (RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
@@ -233,9 +288,9 @@ public static class BotNightAndFoliageVision
                     targetLight = Mathf.Min(targetLight, outdoorLight < 0.35f ? 0.16f : 0.65f);
                 }
 
-                if (pair.TargetProbeLum >= 0f && (targetInside || outdoorLight < 0.55f))
+                if (cache.TargetProbeLum >= 0f && (targetInside || outdoorLight < 0.55f))
                 {
-                    var probeNorm = Mathf.Clamp01(pair.TargetProbeLum / 0.35f);
+                    var probeNorm = Mathf.Clamp01(cache.TargetProbeLum / 0.35f);
                     targetLight = targetInside
                         ? Mathf.Lerp(targetLight, probeNorm, 0.70f)
                         : Mathf.Min(targetLight, Mathf.Max(0.08f, probeNorm));
@@ -265,82 +320,30 @@ public static class BotNightAndFoliageVision
         }
 
         // 2. Bush / foliage occlusion (EFT FoliageIntersectionPercent + Foliage layer linecast).
-        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f)
+        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 65f)
         {
-            var foliageDepth = 0f;
-            try
-            {
-                if (enemyAiData is AIData concreteAi)
-                {
-                    foliageDepth = concreteAi.FoliageIntersectionPercent;
-                }
-            }
-            catch
-            {
-                // Ignore if IAIData concrete cast is unavailable.
-            }
-
-            var inOrBehindBush = foliageDepth > 0.15f || pair.FoliageBlocked;
+            var inOrBehindBush = foliageDepth > 0.15f || cache.FoliageBlocked;
             if (inOrBehindBush)
             {
                 var bushScale = Mathf.Clamp(RealisticBotsClientPlugin.FoliageVisionMultiplier.Value, 0.05f, 0.85f);
 
                 if (targetJustFiredAny)
                 {
-                    // Firing from inside a bush gives away muzzle flash and smoke -> milder penalty.
                     mult *= Mathf.Max(0.50f, bushScale);
                 }
                 else if (clampedDistance <= 7.5f)
                 {
-                    // Close range: still much slower than open ground, but point-blank movement can be spotted.
                     mult *= Mathf.Clamp(bushScale * 1.8f, 0.20f, 0.45f);
                 }
                 else
                 {
-                    // Mid/long range through dense foliage: stop X-ray beaming through opaque bushes.
                     mult *= bushScale;
                 }
             }
         }
 
+        cache.CachedMult = mult;
         return mult;
-    }
-
-    private static PairEntry GetOrRefreshPairCache(BotOwner bot, int targetId, Vector3 targetPos, float dist, bool needTargetProbe)
-    {
-        var cache = PairCaches.GetOrCreate(bot);
-        var now = Time.time;
-
-        if (cache.Entries.TryGetValue(targetId, out var entry) && now < entry.NextScanTime)
-        {
-            return entry;
-        }
-
-        entry.NextScanTime = now + 0.65f;
-        entry.FoliageBlocked = false;
-        entry.TargetProbeLum = -1f;
-
-        try
-        {
-            if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && dist > 4.5f && dist <= 75f)
-            {
-                var botEye = bot.Position + Vector3.up * 1.45f;
-                var targetChest = targetPos + Vector3.up * 1.05f;
-                entry.FoliageBlocked = Physics.Linecast(botEye, targetChest, LayersMaskController.Foliage);
-            }
-
-            if (needTargetProbe)
-            {
-                entry.TargetProbeLum = SampleLightProbeLuminance(targetPos + Vector3.up * 1.15f);
-            }
-        }
-        catch
-        {
-            // Keep vision tick safe.
-        }
-
-        cache.Entries[targetId] = entry;
-        return entry;
     }
 
     /// <summary>

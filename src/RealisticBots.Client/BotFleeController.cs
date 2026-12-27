@@ -1145,13 +1145,26 @@ public static class BotFleeController
             return;
         }
 
-        state.NextTickTime = now + 1.5f;
+        state.NextTickTime = now + 1.45f + (bot.Id % 11) * 0.05f;
         RegisterBot(bot);
         BotLootIndex.TickIncremental();
         BotSpawnEffectsHelper.TryApplyOnce(bot);
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
+
+        // Safety net: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo.
+        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
+            && !state.IsDryDisengaged
+            && !IsMeleeRushRole(role)
+            && bot.WeaponManager?.CurrentWeapon is EFT.InventoryLogic.Weapon curWeapon
+            && curWeapon.ChamberAmmoCount == 0
+            && curWeapon.GetCurrentMagazineCount() == 0
+            && !HasAnyAmmoLeft(bot, forceRefresh: true))
+        {
+            HandleDryNonMeleeBot(bot, role);
+            return;
+        }
 
         if (hasEnemy)
         {
@@ -1367,8 +1380,9 @@ public static class BotFleeController
 
         var calmDuration = Mathf.Max(0f, now - state.LastCombatTime);
         var hasPainkiller = med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _);
-        var needsLightBleedNow = med.HasLightBleed && calmDuration >= 8f && med.HpRatio < 0.70f;
-        var hasHealMed = (med.HpRatio < 0.45f || med.HasHeavyBleed || needsLightBleedNow)
+        var needsLightBleedNow = med.HasLightBleed && (calmDuration >= 6f || med.HpRatio < 0.72f);
+        var needsFractureNow = med.HasFracture && calmDuration >= 8f;
+        var hasHealMed = (med.HpRatio < 0.45f || med.HasHeavyBleed || needsLightBleedNow || needsFractureNow)
             && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
 
         // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when safe enough and off cooldown!
@@ -1653,7 +1667,15 @@ public static class BotFleeController
         {
             var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
 
-            // Priority 1: Blacked leg without painkiller -> pop painkiller / stimulator first so the bot can move!
+            // Priority 1: Heavy bleed -> dedicated hemostatic (CALOK-B / CAT / Esmarch) first so AFAK/IFAK isn't burned for 175 HP!
+            if (med.HasHeavyBleed && BotMedSurvivalHelper.TryUseDedicatedBleedCure(bot, heavyBleed: true))
+            {
+                state.NextHealTime = now + 8f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
+                return true;
+            }
+
+            // Priority 2: Blacked leg without painkiller -> pop painkiller / stimulator so the bot can move!
             if (med.NeedsPainkiller && BotMedSurvivalHelper.TryUsePainkiller(bot))
             {
                 state.NextHealTime = now + 10f;
@@ -1661,13 +1683,33 @@ public static class BotFleeController
                 return true;
             }
 
-            // Priority 2: FirstAid for HP/bleeding.
-            var firstAid = bot.Medecine?.FirstAid;
-            if (firstAid != null && firstAid.Damaged && firstAid.Have2Do && firstAid.CanUseByTime())
+            // Priority 3: Light bleed -> dedicated bandage first!
+            if (med.HasLightBleed && BotMedSurvivalHelper.TryUseDedicatedBleedCure(bot, heavyBleed: false))
             {
-                state.NextHealTime = now + 18f;
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
-                firstAid.TryApplyToCurrentPart(null, null);
+                state.NextHealTime = now + 8f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f);
+                return true;
+            }
+
+            // Priority 4: FirstAid medkit for HP / fallback bleed cure (refresh first so depleted 12/400 AFAK switches to IFAK!).
+            var firstAid = bot.Medecine?.FirstAid;
+            if (firstAid != null && firstAid.CanUseByTime())
+            {
+                firstAid.RefreshMeds();
+                if (firstAid.Damaged && firstAid.Have2Do)
+                {
+                    state.NextHealTime = now + 16f;
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
+                    firstAid.TryApplyToCurrentPart(null, null);
+                    return true;
+                }
+            }
+
+            // Priority 5: Splint fracture when calm.
+            if (med.HasFracture && GetCalmDuration(bot) >= 6f && BotMedSurvivalHelper.TryUseDedicatedSplint(bot))
+            {
+                state.NextHealTime = now + 10f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f);
                 return true;
             }
         }

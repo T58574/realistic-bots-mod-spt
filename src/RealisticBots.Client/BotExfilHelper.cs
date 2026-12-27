@@ -72,6 +72,12 @@ public static class BotExfilHelper
                         continue;
                     }
 
+                    var distFromBotSq = (pos - bot.Position).sqrMagnitude;
+                    if (distFromBotSq < 35f * 35f)
+                    {
+                        continue;
+                    }
+
                     var distFromThreat = (pos - threatPos).magnitude;
                     if (distFromThreat > bestDist && NavMesh.SamplePosition(pos, out var hit, 6f, NavMesh.AllAreas))
                     {
