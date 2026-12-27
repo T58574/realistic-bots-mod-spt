@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.2.3";
+    public const string PluginVersion = "2.3.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -219,9 +219,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnableNvgFlashlightBlind = Config.Bind("Perception", "EnableNvgFlashlightBlind", true, "Shining a visible flashlight directly into a bot wearing active Night Vision causes severe NVG whiteout blinding, brief fire block, contusion, and aim disruption.");
         EnableAntiAdsEsp = Config.Bind("Perception", "EnableAntiAdsEsp", true, "Disables Tarkov's ADS sixth-sense ESP so bots cannot detect a player aiming at them from behind or while unseen.");
 
-        EnableTurnSpeedLimit = Config.Bind("Combat", "EnableTurnSpeedLimit", true, "Limits superhuman bot turn speeds, blocks mid-spin sideways shots (>32 deg), and adds brief shoulder-settle aim delay after sudden large-angle flank snaps (>70 deg).");
-        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 190f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 300f)));
-        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.42f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >70 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
+        EnableTurnSpeedLimit = Config.Bind("Combat", "EnableTurnSpeedLimit", true, "Limits superhuman bot turn speeds, blocks mid-spin sideways shots (>32 deg), and adds brief shoulder-settle aim delay after sudden large-angle flank snaps (>100 deg). Automatically deferred to SAIN when AutoModCompatibility is enabled.");
+        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 215f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 300f)));
+        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.28f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >100 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
         EnableWearWeaponMalfunctions = Config.Bind("Combat", "EnableWearWeaponMalfunctions", true, "Makes low weapon durability (<93%) and overheating trigger realistic weapon jams on AI bots (never alters human player malfunction rates).");
         BotMalfunctionChanceMultiplier = Config.Bind("Combat", "BotMalfunctionChanceMultiplier", 1.0f, new ConfigDescription("Multiplier for AI bot wear-based weapon malfunction odds.", new AcceptableValueRange<float>(0.25f, 3.0f)));
 

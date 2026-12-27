@@ -32,7 +32,8 @@ Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2C
 | Bloodhounds (`arenafighterevent`) | 420 | 35 / 85 | 75–100 |
 | Reshala / Guards | 340 / 400 | 30 / 70 · 35 / 80 | 65–85 |
 | Shturman & Guards | 440 | 35 / 85 | 80–100 |
-| Gluhar, Killa, Tagilla, Kollontay, Goons | 500 | 35 / 95 | 50–100 |
+| Gluhar, Killa, Kollontay, Goons | 500 | 35 / 95 | 50–100 |
+| Tagilla (`bosstagilla`, `bosstagillaagro`) | 600 | 40 / 150 | 90–100 |
 | Sanitar, Kaban, Partisan, Zryachiy | 400 | 35 / 80 | 55–85 |
 | Cultists / Priest | 380 / 400 | 35 / 75 · 35 / 80 | 50–80 |
 
@@ -83,7 +84,7 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path caching (shared increme
   - **Smart Active-Threat Target Priority (`BotTargetPriorityPatch`):** switches bots off passive observers onto enemies actively shooting or hitting them, with hysteresis and unseen-target guards.
   - **Fair Hearing & Headgear Physics (`BotFairHearingPatch`, `BotGearPerceptionPatch`):** separate multipliers for footsteps, suppressed, and loud gunfire with cached wall occlusion beyond `7.5m`; lowered face shields, cracked visors, deafening helmets, and active headsets dynamically alter vision and hearing.
   - **Squad Cover-Fire & Player Vulnerability Push:** squadmates hold the line when an ally retreats to heal/scavenge; nearby aggressive bots aware of a human player push when they hear a reload, heal, or dry-click (wall/headset attenuated, zero ESP).
-  - **Combat Morale & Voices:** Kollontay misfire aura disabled, grenade shock, helmet-hit contusion, suppression tremor, ally/boss death reactions, and stealth/solo-aware `BotVoiceMap`.
+  - **Combat Morale, Organic Mumbling & Reactive Voice Banter (`BotVoiceMap`, `BotVoiceChatterPatch`):** Kollontay misfire aura disabled, grenade shock, helmet-hit contusion, suppression tremor, ally/boss death reactions, plus direct `Player.Say` situational voice lines: patrol mumbling/coughing, ongoing combat chatter and standoff taunts, boss war cries, kill/grenade/malfunction/injury callouts, squadmate acknowledgments, and reactive replies when a nearby player (`F1`) or enemy speaks (Cultists/Zryachiy remain silent; `VoiceChatterFrequency` tunable in `F12`).
 
 ---
 
@@ -100,7 +101,7 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
 | **ORBIT** | **Auto-Compatible** | Detected automatically via BepInEx (`com.chazut.orbit`). Automatically defers `TacticalRoam`, `CombatGearUpgrade`, and `ExtractWhenDry` to ORBIT so macro routing/questing/looting/exfil never clash while combat AI, morale, vision/hearing, friendly-fire guard, and target priority stay active. |
 | **Fika (Co-op)** | **Auto-Detected (Beta)** | Zero hard dependency (`com.fika.core`). Non-host remote clients automatically pause local bot AI hooks (keeping Kollontay aura protection); host/headless instances automatically pause corpse-looting, gear-upgrade, and mag-repack inventory mutations to prevent co-op corpse desync while extending player-vulnerability pushes to all human teammates (`!player.IsAI`). Real multi-player co-op testing is ongoing. |
 | **Questing Bots** | **Auto-Compatible** | Automatically defers `TacticalRoam` so both mods do not compete over idle PMC patrol movement. |
-| **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. SAIN still controls its own vision/aggro brain layers. |
+| **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam`, `FairHearing`, `VoiceChatterAndBanter`, and `TurnSpeedLimit`. SAIN still controls its own vision/aggro brain layers. |
 | **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional pools automatically detected and validated on startup; safely skipped if absent. |
 | **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in `LootingBots` server config. |
 | **Gravity** | **Auto-Compatible** | Detected automatically on startup (`AutoDisableLoadoutsAndWavesWithGravity`). Defers PMC loadouts, waves, and map bot caps to Gravity while keeping 100% PMC hostility, responsiveness, HP, finite ammo, and client AI active. |
@@ -113,17 +114,17 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
 1. Install **DrakiaXYZ-BigBrain** (required) and **DrakiaXYZ-Waypoints** (recommended).
 2. Download the latest `RealisticBots_<version>.zip` from Releases / The Forge.
 3. Extract directly into your SPT root folder. You should end up with:
-   - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`)
+   - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`, `boss_archetypes.json`)
    - `<SPT>/BepInEx/plugins/RealisticBots.Client/` (`RealisticBots.Client.dll`)
 4. Start the SPT server and verify the startup log prints:
-   `[RealisticBots] v2.2.3 APPLIED: ...`
+   `[RealisticBots] v2.3.0 APPLIED: ...`
 
 ---
 
 ## Configuration
 
 - **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (`CapOnly`, `DryRun`, `AutoDeferHealthToApbs`, `EnableFiniteAmmo`, `DisableLookThroughGrassGlobally`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
-- **Boss archetypes (`boss_archetypes.json`):** data-driven boss loadout overhaul starting with **Tagilla** (`500 HP`, `Head = 35`, 4 big-caliber CQB archetypes — auto-shotguns, `ASh-12`, `7.62` LMGs/rifles, `KS-23M`, `RSh-12` sidearm, 5–7 spare mags in 20–25-cell rigs, full-torso Class 5–6 armor, and a rare `14%` Juggernaut preset wearing brother Killa's `Maska-1SCh KE` + class-6 visor; automatically defers to APBS/Gravity when installed).
+- **Boss archetypes & spawn chance override (`boss_archetypes.json`):** data-driven boss loadout overhaul starting with **Tagilla** (`600 HP`, `Head = 40`, 4 dark-industrial big-caliber CQB archetypes — auto-shotguns, `ASh-12`, `7.62` LMGs/rifles, `KS-23M`, `RSh-12` sidearm, 5–6 spare mags in black/grey 20–25-cell rigs, full-body Class 5–6 armor `Redut-T5`/`THOR IC`/`Korund-VM`/`Defender-2`/`6B13 KE`, guaranteed medkits/stims, and a rare `16%` Juggernaut preset wearing brother Killa's `Maska-1SCh KE` + class-6 visor; automatically defers to APBS/Gravity when installed). Also includes optional `BossSpawnChanceOverride` (`Enabled: false` by default) to set 100% or custom boss spawn rates across maps.
 - **PMC archetypes, APBS/Gravity compat, hostility & waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`AutoDisableLoadoutsWithApbs`, `AutoDisableLoadoutsAndWavesWithGravity`, `ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, `AmmoWeights`, `MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`).
 - **Client AI & auto-compatibility toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle `Compatibility -> AutoModCompatibility`, every scenario, darkness/foliage vision, hearing multipliers, tactical roam, target priority, friendly-fire guard, and debug logging live.
 
@@ -137,7 +138,7 @@ Requires **.NET 10 SDK**.
 # Server (builds directly against SPT 5.0.0 NuGet packages)
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (39 xUnit tests)
+# Server unit tests (41 xUnit tests)
 dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
 # Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)
