@@ -82,7 +82,7 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 
 ## Configuration Tips
 
-- **Override automatic client compatibility (`F12`):** toggle `General` -> `AutoModCompatibility = false` to manually control every individual layer.
+- **Override automatic client compatibility (`F12`):** toggle `Compatibility` -> `AutoModCompatibility = false` to manually control every individual layer.
 - **Override automatic APBS server deferral (`pmc_archetypes.json`):** set `"AutoDisableLoadoutsWithApbs": false` (not recommended if APBS is managing PMC gear).
 - **Disable custom PMC waves (`pmc_archetypes.json`):** set `"CustomPmcWavesByMap": {}` and `"AdditionalPmcWavesByMap": {}`.
 - **Keep same-faction PMCs occasionally friendly (`pmc_archetypes.json`):** set `"ForceAllPmcsHostile": false`.

@@ -28,7 +28,10 @@ public sealed class BotSquadMoralePatch : ModulePatch
             return;
         }
 
-        BotLootIndex.NotifyDeathOccurred();
+        if (ModCompatibility.NeedsLootIndex)
+        {
+            BotLootIndex.NotifyDeathOccurred();
+        }
 
         if (!RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
         {

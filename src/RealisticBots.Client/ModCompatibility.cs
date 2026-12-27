@@ -20,7 +20,7 @@ public static class ModCompatibility
     public static bool IsSainInstalled { get; private set; }
 
     private static bool _scannedAfterLoad;
-    private static bool _loggedRaidSummary;
+    private static string _lastLoggedSummary;
 
     // Cached reflection handles for Fika.Core.Main.Utils.FikaBackendUtils (optional, no compile-time ref)
     private static bool _fikaReflectionResolved;
@@ -174,6 +174,13 @@ public static class ModCompatibility
         && (!AutoCompat || !IsFikaInstalled);
 
     /// <summary>
+    /// True only when at least one corpse/ground loot scavenging feature is enabled.
+    /// Avoids indexing GameWorld.LootItems on Fika hosts where corpse mutations are paused.
+    /// </summary>
+    public static bool NeedsLootIndex =>
+        AllowCorpseWeaponScavenge || AllowCorpseMedScavenge || AllowCombatGearUpgrade;
+
+    /// <summary>
     /// In Fika co-op on the host, allow vulnerability pushes to react to any alive human player (!player.IsAI),
     /// not just the local host player.
     /// </summary>
@@ -255,7 +262,7 @@ public static class ModCompatibility
 
     private static void LogCompatibilitySummaryOnce()
     {
-        if (_loggedRaidSummary || !_scannedAfterLoad)
+        if (!_scannedAfterLoad)
         {
             return;
         }
@@ -286,8 +293,14 @@ public static class ModCompatibility
             return;
         }
 
-        _loggedRaidSummary = true;
         var mode = AutoCompat ? "AutoModCompatibility=ON" : "AutoModCompatibility=OFF (manual config)";
-        RealisticBotsClientPlugin.Log?.LogInfo($"[Compat] {mode}: {string.Join(" | ", detected)}");
+        var summary = $"[Compat] {mode}: {string.Join(" | ", detected)}";
+        if (string.Equals(_lastLoggedSummary, summary, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastLoggedSummary = summary;
+        RealisticBotsClientPlugin.Log?.LogInfo(summary);
     }
 }

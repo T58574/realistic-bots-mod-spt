@@ -1147,7 +1147,10 @@ public static class BotFleeController
 
         state.NextTickTime = now + 1.45f + (bot.Id % 11) * 0.05f;
         RegisterBot(bot);
-        BotLootIndex.TickIncremental();
+        if (ModCompatibility.NeedsLootIndex)
+        {
+            BotLootIndex.TickIncremental();
+        }
         BotSpawnEffectsHelper.TryApplyOnce(bot);
 
         var role = GetLowerRole(bot);
@@ -1440,8 +1443,8 @@ public static class BotFleeController
         }
 
         // 3. Critically crippled (<25% HP or heavy bleed) AND zero usable meds nearby -> Extract!
-        //    (Healthy armed PMCs with a blacked leg stay in combat / cover instead of limping across the map!)
-        if (med.IsCriticallyCrippled)
+        //    Only disengage permanently if we actually own extraction (otherwise release cleanly to ORBIT/vanilla).
+        if (med.IsCriticallyCrippled && ModCompatibility.AllowExtractWhenDry)
         {
             state.IsCrippledDisengaged = true;
             return ContinueCrippledBehaviorInternal(bot, state);
@@ -1481,8 +1484,14 @@ public static class BotFleeController
             return true;
         }
 
-        if (ModCompatibility.AllowExtractWhenDry
-            && BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
+        if (!ModCompatibility.AllowExtractWhenDry)
+        {
+            state.IsCrippledDisengaged = false;
+            ClearIntent(bot);
+            return false;
+        }
+
+        if (BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
         {
             state.Intent = BotMoraleIntent.Extract;
             state.IntentUntil = Time.time + 110f;
@@ -1498,8 +1507,16 @@ public static class BotFleeController
             return true;
         }
 
-        TriggerFlee(bot, threatPos, 10f, "crippled fallback flee");
-        return true;
+        var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
+        if ((bot.Position - threatPos).sqrMagnitude < fleeDist * fleeDist)
+        {
+            TriggerFlee(bot, threatPos, 10f, "crippled fallback flee");
+            return true;
+        }
+
+        state.IsCrippledDisengaged = false;
+        ClearIntent(bot);
+        return false;
     }
 
     public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole)
@@ -1631,10 +1648,19 @@ public static class BotFleeController
             return true;
         }
 
-        // 4. Fallback: tactical cover flee (stays dry-disengaged).
-        TriggerFlee(bot, threatPos, 10f, "all weapons dry (fallback)");
-        BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
-        return true;
+        // 4. Fallback: flee only if the threat is still within flee range; otherwise release BigBrain
+        //    priority 76 cleanly so ORBIT / vanilla can route the bot instead of tight-looping Flee every frame.
+        var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
+        if ((bot.Position - threatPos).sqrMagnitude < fleeDist * fleeDist)
+        {
+            TriggerFlee(bot, threatPos, 8f, "all weapons dry (fallback)");
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
+            return true;
+        }
+
+        state.NextDryHandleTime = now + 15f;
+        ClearIntent(bot, clearDryState: false);
+        return false;
     }
 
     private static bool HasEscapeSpace(BotOwner bot, Vector3 threatPos)
