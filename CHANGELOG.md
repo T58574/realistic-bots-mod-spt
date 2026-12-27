@@ -2,6 +2,24 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.1.1] - 2026-12-27
+### Fixed
+- **SPT 5.0 PMC Weapon Generation Warnings on `easy` / `hard` / `impossible` Difficulties (`PmcArchetypeEngine`, `PmcModCatalog`, `BotPatchEngine`):** SPT 5.0's `BotGenerator.ApplyDifficultyVariant` swaps `BotInventory` and `BotGeneration` with `BotType.DifficultyVariants[difficulty]` before generating bots, bypassing root-only mod seeding. Weapon default presets, recursive required mod candidates (including fallback candidates when a single preset mod is blacklisted or conflicts), night/tactical mods, and `SecureAmmoStacks` finite-ammo clamps now propagate into every difficulty variant (`easy`, `hard`, `impossible`) as well as the root bot table.
+- **Periodic Raid Stutters & FPS Drops on Large Maps (`BotLootIndex`, `BotNightAndFoliageVisionPatch`, `BotFairHearingPatch`, `BotFriendlyFirePatch`, `BotTargetPriorityPatch`, `BotGearPerceptionPatch`):**
+  - Replaced per-bot full-map loops over thousands of IL2CPP `GameWorld.LootItems` entries in `BotWeaponScavenger` and `BotMedSurvivalHelper` with a shared, incremental `BotLootIndex` (max 64 items per 0.5s globally + immediate tail scan on `Player.OnDead`).
+  - Eliminated per-shot `List<BotOwner>` allocations in `BotFriendlyFireHelper` via a zero-allocation `0.25s` cached active-bot list and reduced mid-burst checks to `0.18s`.
+  - Cached global `TOD_Sky` outdoor light (`2.5s`), per-bot `DarknessVisionModifiers` + `LightProbes` (`1.2s`, skipped in bright outdoor daylight), per-`(bot, target)` foliage raycasts (`0.65s`, `75m` cap), and `BotGearPerception` equipment scans (`12s`, invalidated on scavenge).
+  - Deduplicated per-frame gunshot tracking and added `0.45s` per-`(bot, source)` wall-occlusion raycast caching in `BotFairHearingPatch`.
+  - Throttled `BotCalcGoal.CalcGoalForBot` active-threat scoring to `0.35s` when the current target is alive, and balanced open-map `BotMaxPvE` caps (Customs `34 -> 28`, Woods `38 -> 32`, Shoreline `35 -> 30`, Interchange/Reserve/Lighthouse `-> 29`).
+- **Bots Running Position-to-Position & Prone-Crawling Across the Map (`RealisticBotsTacticalRoamLayer`, `RealisticBotsMoraleLayer`, `BotFleeController`, `BotMoralePatch`, `BotMedSurvivalHelper`):**
+  - Added `BotFleeController.EnsureStandingUp` (`BotLay.GetUp(false)`) whenever BigBrain morale/roam layers start, move, or stop — preventing bots that went prone in combat from crawling endlessly across the map.
+  - Removed blacked-leg-only permanent disengagement (`IsCriticallyCrippled` now triggers extract only at `<25% HP` or untreated heavy bleed, and Assault PMCs now always carry at least 1 painkiller), stopping healthy armed PMCs from limping/extracting for minutes after winning a fight.
+  - Retuned `TacticalRoam` (`campThreshold` `5.5s/11s -> 22s/32s`, cooldown `18–28s`, `calmDuration >= 12s`, `32m` combat yield) and combat morale (`ScavHitPanicChance` `0.45 -> 0.25` only below `70% HP`, `RetreatHeal` only below `48% HP` beyond `18m`, removed blind PMC hit-flee) so bots actually hold angles and fight instead of constantly jogging away.
+- **Bots Freezing After a Kill (`BotFairHearingPatch`, `BotTargetPriorityPatch`, `BotFleeController`, `BotWeaponScavenger`, `RealisticBotsMoraleLayer`):**
+  - Stopped `BotFairHearingPatch`, `BotTargetPriorityTracker`, and `TrySwitchToCloserVisibleThreat` from overwriting `BotMemory.GoalEnemy` with unseen (`!IsVisible && !HaveSeen`) targets behind walls.
+  - Cleared dead `LastKnownThreatPlayer` records in `TryGetRecentThreatPosition` so bots stop staring at or placing danger points on corpses they just killed.
+  - Fixed `BotWeaponScavenger.RefreshAndSwitchWeapon` not to clear `IsWeaponReady = false` mid-transition, called `BotOwner.MovementResume()` on BigBrain layer exit, and tightened post-combat `RepackMags` (`>=18s` calm, `6s` max) and `RetreatHeal` (`0.95s` no-start abort, `5s` max).
+
 ## [2.1.0] - 2026-12-26
 ### Added
 - **Friendly-Fire Prevention & Firing-Lane Sidestep (`BotFriendlyFirePatch`, `EnableFriendlyFireGuard`):** guards both `ShootData.Shoot()` and mid-burst `ShootData.ManualUpdate()` (10 Hz) with a fast geometric safety cylinder over squadmates and nearby non-enemy bots (`0.62m` radius), cancelling/interrupting bursts when a teammate crosses the line of fire and issuing a short lateral NavMesh sidestep after `0.55s` to clear the lane.

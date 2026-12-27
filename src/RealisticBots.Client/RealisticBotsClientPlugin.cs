@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.1.0";
+    public const string PluginVersion = "2.1.1";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -163,14 +163,14 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         CultistLightBleedChance = Config.Bind("SpawnEffects - Cultists", "LightBleedChance", 0.05f, new ConfigDescription("Chance (0..1) for cultists to spawn with light bleeding.", new AcceptableValueRange<float>(0f, 1f)));
 
         EnableCombatMorale = Config.Bind("CombatMorale", "EnableCombatMorale", true, "Enable dynamic panic, tremor, suppression, and berserk triggers.");
-        ScavHitPanicChance = Config.Bind("CombatMorale", "ScavHitPanicChance", 0.45f, new ConfigDescription("Chance (0..1) for scavs/Reshala to panic and flee when hit.", new AcceptableValueRange<float>(0f, 1f)));
+        ScavHitPanicChance = Config.Bind("CombatMorale", "ScavHitPanicChance", 0.25f, new ConfigDescription("Chance (0..1) for wounded scavs/Reshala (<70% HP) to panic and flee when hit.", new AcceptableValueRange<float>(0f, 1f)));
         ScavReloadTremorChance = Config.Bind("CombatMorale", "ScavReloadTremorChance", 0.35f, new ConfigDescription("Chance (0..1) for scavs/Reshala/raiders to get tremor when reloading.", new AcceptableValueRange<float>(0f, 1f)));
         BerserkOnHitChance = Config.Bind("CombatMorale", "BerserkOnHitChance", 0.30f, new ConfigDescription("Chance (0..1) for Tagilla/raiders to trigger berserk when hit.", new AcceptableValueRange<float>(0f, 1f)));
-        MoraleCooldownSeconds = Config.Bind("CombatMorale", "MoraleCooldownSeconds", 12f, new ConfigDescription("Per-bot cooldown between combat morale rolls.", new AcceptableValueRange<float>(2f, 60f)));
+        MoraleCooldownSeconds = Config.Bind("CombatMorale", "MoraleCooldownSeconds", 20f, new ConfigDescription("Per-bot cooldown between combat morale rolls.", new AcceptableValueRange<float>(2f, 60f)));
 
         EnableOutOfAmmoPanic = Config.Bind("FiniteAmmo", "EnableOutOfAmmoPanic", true, "Preserve sidearm switching while compatible ammo remains; when all firearms are dry, scavenge a loaded weapon, extract, flee, surrender, or melee-rush.");
         EnableFleeBehavior = Config.Bind("Flee", "EnableFleeBehavior", true, "Allow BigBrain morale layer to move bots to cover away from threats.");
-        FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 28f, new ConfigDescription("Target distance (meters) bots retreat away from threat.", new AcceptableValueRange<float>(12f, 60f)));
+        FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 20f, new ConfigDescription("Target distance (meters) bots retreat away from threat.", new AcceptableValueRange<float>(10f, 50f)));
         ScavengeSearchRadiusMeters = Config.Bind("FiniteAmmo", "ScavengeSearchRadiusMeters", 45f, new ConfigDescription("Max distance (meters) dry/wounded bots search for corpses or loose weapons/meds.", new AcceptableValueRange<float>(10f, 100f)));
         EnableExpandedVoices = Config.Bind("Voices", "EnableExpandedVoices", true, "Enable expanded contextual voice reactions (silences stealth cultists/Zryachiy and filters solo squad callouts).");
 
