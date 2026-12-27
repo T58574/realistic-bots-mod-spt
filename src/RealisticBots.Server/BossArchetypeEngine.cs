@@ -108,13 +108,8 @@ public static class BossArchetypeEngine
             return false;
         }
 
-        if (cfg.Bosses.TryGetValue(role, out var direct) && direct is { Enabled: true, Archetypes.Count: > 0 })
-        {
-            canonicalKey = role;
-            roleConfig = direct;
-            return true;
-        }
-
+        // Never rely on Dictionary comparer surviving System.Text.Json deserialization (which constructs Ordinal dictionaries);
+        // always match canonical keys and alias roles case-insensitively (e.g. SPT passes "bossTagilla" / "bossTagillaAgro").
         foreach (var (key, entry) in cfg.Bosses)
         {
             if (entry is null || !entry.Enabled || entry.Archetypes.Count == 0)
@@ -122,7 +117,8 @@ public static class BossArchetypeEngine
                 continue;
             }
 
-            if (entry.AliasRoles.Any(a => string.Equals(a, role, StringComparison.OrdinalIgnoreCase)))
+            if (string.Equals(key, role, StringComparison.OrdinalIgnoreCase)
+                || entry.AliasRoles.Any(a => string.Equals(a, role, StringComparison.OrdinalIgnoreCase)))
             {
                 canonicalKey = key;
                 roleConfig = entry;

@@ -234,11 +234,8 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
                 BossArchetypeRuntime.GeneratedBossArchetypes[bot.Id.Value.ToString()] = bossCtx.ArchetypeKey;
             }
 
-            if (BossArchetypeRuntime.DebugLogging)
-            {
-                BossArchetypeRuntime.Logger?.Info(
-                    $"[RealisticBots] Generated Boss {bot.Info?.Nickname ?? bossCtx.RoleKey} [{bossCtx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
-            }
+            BossArchetypeRuntime.Logger?.Info(
+                $"[RealisticBots] Generated Boss {bot.Info?.Nickname ?? bossCtx.RoleKey} ({botGenerationDetails.Role}) [{bossCtx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
 
             return;
         }

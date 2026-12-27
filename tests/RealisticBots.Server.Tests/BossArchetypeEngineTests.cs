@@ -50,10 +50,16 @@ public class BossArchetypeEngineTests
         var cfg = LoadBundledBossConfig();
         Assert.True(cfg.Enabled);
         Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bosstagilla", out var key1, out var role1));
+        Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bossTagilla", out var keyMixed, out var roleMixed));
         Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bosstagillaagro", out var key2, out var role2));
+        Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bossTagillaAgro", out var keyMixed2, out var roleMixed2));
         Assert.Equal("bosstagilla", key1);
+        Assert.Equal("bosstagilla", keyMixed);
         Assert.Equal("bosstagilla", key2);
+        Assert.Equal("bosstagilla", keyMixed2);
+        Assert.Same(role1, roleMixed);
         Assert.Same(role1, role2);
+        Assert.Same(role1, roleMixed2);
         Assert.Equal(4, role1!.Archetypes.Count);
 
         // Zero 5.45 ammo in Tagilla's big-caliber overhaul
