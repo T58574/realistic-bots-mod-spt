@@ -32,22 +32,22 @@
       "BotMaxPvE": 19
     },
     "bigmap": {
-      "BotMaxPvE": 34
+      "BotMaxPvE": 28
     },
     "woods": {
-      "BotMaxPvE": 38
+      "BotMaxPvE": 32
     },
     "shoreline": {
-      "BotMaxPvE": 35
+      "BotMaxPvE": 30
     },
     "interchange": {
-      "BotMaxPvE": 34
+      "BotMaxPvE": 29
     },
     "rezervbase": {
-      "BotMaxPvE": 33
+      "BotMaxPvE": 29
     },
     "lighthouse": {
-      "BotMaxPvE": 33
+      "BotMaxPvE": 29
     },
     "laboratory": {
       "BotMaxPvE": 28
@@ -409,7 +409,7 @@
           "Max": 3
         },
         "Drugs": {
-          "Min": 0,
+          "Min": 1,
           "Max": 1
         },
         "Stims": {

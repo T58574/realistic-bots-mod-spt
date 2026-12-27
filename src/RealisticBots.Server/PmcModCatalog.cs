@@ -205,14 +205,35 @@ public sealed class PmcModCatalog
 
     /// <summary>
     /// Seeds NVG mount chains, tactical flashlights (including rail mounts), and thermal optics
-    /// (including REAP-IR mount -> REAP-IR) into a PMC BotType's BotInventory.Mods.
+    /// (including REAP-IR mount -> REAP-IR) into a PMC BotType's root BotInventory.Mods and all
+    /// SPT 5.0 DifficultyVariants (easy/hard/impossible).
     /// </summary>
     public int SeedNightAndTacticalModsIntoBotType(
         BotType botType,
         IDictionary<MongoId, TemplateItem> items,
         bool isBear)
     {
-        var mods = botType.BotInventory.Mods;
+        var added = SeedNightAndTacticalModsIntoModPool(botType.BotInventory.Mods, items, isBear);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    added += SeedNightAndTacticalModsIntoModPool(variantMods, items, isBear);
+                }
+            }
+        }
+
+        return added;
+    }
+
+    private int SeedNightAndTacticalModsIntoModPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> mods,
+        IDictionary<MongoId, TemplateItem> items,
+        bool isBear)
+    {
         var added = 0;
 
         // 1. Seed NVG mount chains on all NVG-capable helmets + head mounts

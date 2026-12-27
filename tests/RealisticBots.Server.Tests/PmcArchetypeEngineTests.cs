@@ -650,4 +650,52 @@ public sealed class PmcArchetypeEngineTests
         Assert.Equal(rail.Id.ToString(), light.ParentId);
         Assert.True(light.Upd?.Light?.IsActive);
     }
+
+    [Fact]
+    public void SeedingAndSecureAmmoClamp_PropagateToDifficultyVariants()
+    {
+        var bot = CreateEmptyBotType();
+        var easyVariant = (BotTypeVariant)RuntimeHelpers.GetUninitializedObject(typeof(BotTypeVariant));
+        easyVariant.BotInventory = new BotTypeInventory
+        {
+            Mods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>()
+        };
+        easyVariant.BotGeneration = new Generation
+        {
+            Items = new GenerationWeightingItems
+            {
+                SecureAmmoStacks = new Dictionary<string, GenerationData>
+                {
+                    ["default"] = new() { Weights = new Dictionary<double, double> { [15] = 1 } }
+                }
+            }
+        };
+        bot.DifficultyVariants = new Dictionary<string, BotTypeVariant> { ["easy"] = easyVariant };
+
+        var weaponTpl = new MongoId("6513ef33e06849f06c0957ca"); // RPD
+        var stockTpl = new MongoId("6513f0a194c72326990a3868");
+        var altStockTpl = new MongoId("6513f0b594c72326990a3869");
+        var rootItemId = new MongoId();
+        var presetTree = new List<Item>
+        {
+            new() { Id = rootItemId, Template = weaponTpl },
+            new() { Id = new MongoId(), Template = stockTpl, ParentId = rootItemId.ToString(), SlotId = "mod_stock" }
+        };
+
+        var presetLinks = PmcArchetypeEngine.SeedPresetModsIntoBotType(bot, [presetTree]);
+        var reqLinks = PmcArchetypeEngine.SeedRequiredModsIntoBotType(
+            bot,
+            [weaponTpl],
+            tpl => tpl == weaponTpl
+                ? new Dictionary<string, HashSet<MongoId>> { ["mod_stock"] = [stockTpl, altStockTpl] }
+                : null);
+        var clamped = BotPatchEngine.ApplyRoleSecureAmmoStacks(bot, 0, capOnly: true, dryRun: false);
+
+        Assert.True(presetLinks >= 2);
+        Assert.True(reqLinks >= 2);
+        Assert.True(clamped);
+        Assert.Contains(stockTpl, easyVariant.BotInventory.Mods[weaponTpl]["mod_stock"]);
+        Assert.Contains(altStockTpl, easyVariant.BotInventory.Mods[weaponTpl]["mod_stock"]);
+        Assert.Equal(new Dictionary<double, double> { [0] = 1 }, easyVariant.BotGeneration.Items.SecureAmmoStacks!["default"].Weights);
+    }
 }

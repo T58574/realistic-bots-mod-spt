@@ -421,7 +421,27 @@ public static class PmcArchetypeEngine
         BotType botType,
         IEnumerable<List<Item>> presetItemTrees)
     {
-        var mods = botType.BotInventory.Mods;
+        var trees = presetItemTrees as IList<List<Item>> ?? presetItemTrees.ToList();
+        var addedLinks = SeedPresetModsIntoModPool(botType.BotInventory.Mods, trees);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    addedLinks += SeedPresetModsIntoModPool(variantMods, trees);
+                }
+            }
+        }
+
+        return addedLinks;
+    }
+
+    private static int SeedPresetModsIntoModPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> mods,
+        IList<List<Item>> presetItemTrees)
+    {
         var addedLinks = 0;
 
         foreach (var items in presetItemTrees)
@@ -481,7 +501,28 @@ public static class PmcArchetypeEngine
         IEnumerable<MongoId> rootWeaponIds,
         Func<MongoId, Dictionary<string, HashSet<MongoId>>?> getRequiredMods)
     {
-        var mods = botType.BotInventory.Mods;
+        var roots = rootWeaponIds as IList<MongoId> ?? rootWeaponIds.ToList();
+        var addedLinks = SeedRequiredModsIntoModPool(botType.BotInventory.Mods, roots, getRequiredMods);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    addedLinks += SeedRequiredModsIntoModPool(variantMods, roots, getRequiredMods);
+                }
+            }
+        }
+
+        return addedLinks;
+    }
+
+    private static int SeedRequiredModsIntoModPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> mods,
+        IList<MongoId> rootWeaponIds,
+        Func<MongoId, Dictionary<string, HashSet<MongoId>>?> getRequiredMods)
+    {
         var addedLinks = 0;
         var visited = new HashSet<MongoId>();
         var queue = new Queue<MongoId>();
@@ -522,7 +563,9 @@ public static class PmcArchetypeEngine
                     slotMap[slotName] = allowed;
                 }
 
-                if (allowed.Count == 0)
+                // Seed required fallback candidates whenever slot is empty or only has 1 preset item
+                // (prevents empty required slots if a single preset item is blacklisted or conflicts).
+                if (allowed.Count <= 1)
                 {
                     foreach (var modTpl in candidates)
                     {
@@ -1076,10 +1119,13 @@ public static class PmcArchetypeEngine
 
         var modChances = botTemplate.BotChances.WeaponModsChances;
         modChances["mod_barrel"] = 100;
+        modChances["mod_barrel_000"] = 100;
         modChances["mod_gas_block"] = 100;
         modChances["mod_handguard"] = 100;
+        modChances["mod_handguard_000"] = 100;
         modChances["mod_magazine"] = 100;
         modChances["mod_muzzle"] = 100;
+        modChances["mod_muzzle_000"] = 100;
         modChances["mod_muzzle_001"] = wantSuppressor ? 100 : ClampChance(effectiveSuppressorChance);
         modChances["mod_pistol_grip"] = 100;
         modChances["mod_pistolgrip"] = 100;
@@ -1089,6 +1135,7 @@ public static class PmcArchetypeEngine
         modChances["mod_stock"] = 100;
         modChances["mod_stock_000"] = 100;
         modChances["mod_stock_001"] = 100;
+        modChances["mod_stock_002"] = 100;
         modChances["mod_stock_akms"] = 100;
         modChances["mod_stock_axis"] = 100;
         modChances["mod_charge"] = 100;

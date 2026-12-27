@@ -549,14 +549,36 @@ public static class BotPatchEngine
         bool capOnly,
         bool dryRun)
     {
-        var secureStacks = botType.BotGeneration?.Items?.SecureAmmoStacks;
+        var roleChanged = ApplySecureAmmoStacksToGeneration(botType.BotGeneration, targetStacks, capOnly, dryRun);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotGeneration is not null)
+                {
+                    roleChanged |= ApplySecureAmmoStacksToGeneration(variant.BotGeneration, targetStacks, capOnly, dryRun);
+                }
+            }
+        }
+
+        return roleChanged;
+    }
+
+    private static bool ApplySecureAmmoStacksToGeneration(
+        Generation? generation,
+        int targetStacks,
+        bool capOnly,
+        bool dryRun)
+    {
+        var secureStacks = generation?.Items?.SecureAmmoStacks;
         if (secureStacks is null || secureStacks.Count == 0)
         {
             return false;
         }
 
         var target = (double)Math.Max(0, targetStacks);
-        var roleChanged = false;
+        var changed = false;
 
         foreach (var genData in secureStacks.Values)
         {
@@ -589,7 +611,7 @@ public static class BotPatchEngine
 
             if (entryChanged)
             {
-                roleChanged = true;
+                changed = true;
                 if (!dryRun)
                 {
                     genData!.Weights = nextWeights;
@@ -597,7 +619,7 @@ public static class BotPatchEngine
             }
         }
 
-        return roleChanged;
+        return changed;
     }
 
     public static BodyPartsConfig? MergeBodyParts(BodyPartsConfig? baseCfg, BodyPartsConfig? overrideCfg)
