@@ -51,6 +51,10 @@ public static class BotFleeController
         public float NextCoverFireTime;
         public float NextPlayerPushTime;
 
+        // Desperate close-range melee rush state (dry + healthy + enemy <= 7.5m)
+        public float DesperateMeleeUntil;
+        public float NextDesperateMeleeTime;
+
         // Short-term combat memory (prevents amnesia after fleeing/healing/scavenging)
         public Vector3 LastKnownThreatPos;
         public float LastKnownThreatTime = -999f;
@@ -1156,17 +1160,40 @@ public static class BotFleeController
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
 
-        // Safety net: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo.
+        // Safety net: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo,
+        // or a bot whose desperate melee rush timed out / lost its close target.
         if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
             && !state.IsDryDisengaged
-            && !IsMeleeRushRole(role)
-            && bot.WeaponManager?.CurrentWeapon is EFT.InventoryLogic.Weapon curWeapon
-            && curWeapon.ChamberAmmoCount == 0
-            && curWeapon.GetCurrentMagazineCount() == 0
-            && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            && !IsMeleeRushRole(role))
         {
-            HandleDryNonMeleeBot(bot, role);
-            return;
+            var isDesperateMeleeActive = state.DesperateMeleeUntil > 0f && bot.WeaponManager?.IsMelee == true;
+            if (isDesperateMeleeActive)
+            {
+                var goal = bot.Memory?.GoalEnemy;
+                var closeEnemy = goal != null
+                    && goal.Person?.HealthController?.IsAlive == true
+                    && (goal.CurrPosition != Vector3.zero
+                        ? (goal.CurrPosition - bot.Position).sqrMagnitude <= 15f * 15f
+                        : (goal.Person.Position - bot.Position).sqrMagnitude <= 15f * 15f);
+
+                if (now >= state.DesperateMeleeUntil || !closeEnemy)
+                {
+                    state.DesperateMeleeUntil = 0f;
+                    if (!HasAnyAmmoLeft(bot, forceRefresh: true))
+                    {
+                        HandleDryNonMeleeBot(bot, role);
+                        return;
+                    }
+                }
+            }
+            else if (bot.WeaponManager?.CurrentWeapon is EFT.InventoryLogic.Weapon curWeapon
+                && curWeapon.ChamberAmmoCount == 0
+                && curWeapon.GetCurrentMagazineCount() == 0
+                && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            {
+                BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
+                return;
+            }
         }
 
         if (hasEnemy)
@@ -1519,6 +1546,84 @@ public static class BotFleeController
         return false;
     }
 
+    /// <summary>
+    /// Allows a healthy, non-coward combat bot (PMC, Raider, Rogue, Guard, Boss) that runs completely dry
+    /// right next to an alive enemy (&lt;= 7.5m) to draw its melee weapon for a desperate CQB charge instead of
+    /// turning its back point-blank. Automatically exits to scavenge/extract if the enemy pulls away.
+    /// </summary>
+    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole)
+    {
+        if (bot == null || bot.IsDead || selector == null || IsCowardRole(lowerRole))
+        {
+            return false;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Already mid-rush -> keep vanilla melee attack active instead of switching back to dry guns.
+        if (now < state.DesperateMeleeUntil && bot.WeaponManager?.IsMelee == true)
+        {
+            return true;
+        }
+
+        if (now < state.NextDesperateMeleeTime)
+        {
+            return false;
+        }
+
+        var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment?.GetSlot(EFT.InventoryLogic.EquipmentSlot.Scabbard)?.ContainedItem == null)
+        {
+            return false;
+        }
+
+        var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
+        if (med.HpRatio < 0.55f || med.NeedsPainkiller)
+        {
+            return false;
+        }
+
+        var goal = bot.Memory?.GoalEnemy;
+        if (goal == null || goal.Person == null || goal.Person.HealthController?.IsAlive != true)
+        {
+            return false;
+        }
+
+        var enemyPos = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
+        if ((enemyPos - bot.Position).sqrMagnitude > 7.5f * 7.5f)
+        {
+            return false;
+        }
+
+        try
+        {
+            state.DesperateMeleeUntil = now + 10f;
+            state.NextDesperateMeleeTime = now + 22f;
+            state.IsDryDisengaged = false;
+            ClearIntent(bot, clearDryState: false);
+
+            selector.ChangeToMelee();
+            if (bot.HealthController is ActiveHealthController ahc)
+            {
+                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 15f, 5f, 1f, null);
+            }
+
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"Desperate CQB melee rush on '{lowerRole}' (hp={med.HpRatio:P0}, dist={Vector3.Distance(bot.Position, enemyPos):0.0}m).");
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole)
     {
         if (bot == null || bot.IsDead)
@@ -1618,6 +1723,27 @@ public static class BotFleeController
             {
                 RealisticBotsClientPlugin.Log.LogInfo(
                     $"BigBrain intent [SeekWeapon] ({scavengeTarget.Kind}, {Vector3.Distance(bot.Position, scavengeTarget.NavPos):0.0}m) on '{role}'.");
+            }
+
+            return true;
+        }
+
+        // 2b. If safely behind cover (>=20m from unseen threat) and carrying loose compatible rounds + an empty rig/pocket mag,
+        //     pack rounds into the magazine in cover so the bot can reload and re-enter the fight!
+        var goalEnemy = bot.Memory?.GoalEnemy;
+        var safeToRepack = goalEnemy == null
+            || (!goalEnemy.IsVisible && (bot.Position - threatPos).sqrMagnitude >= 20f * 20f);
+        if (ModCompatibility.AllowTacticalMagRepack
+            && now >= state.NextRepackCheckTime
+            && safeToRepack
+            && BotWeaponScavenger.CanRepackAnyMag(bot))
+        {
+            state.Intent = BotMoraleIntent.RepackMags;
+            state.IntentUntil = now + 8f;
+            state.NextRepackCheckTime = now + 18f;
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo($"BigBrain intent [RepackMags] (dry bot packing loose ammo in cover) on '{role}'.");
             }
 
             return true;

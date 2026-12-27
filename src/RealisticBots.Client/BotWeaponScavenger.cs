@@ -67,7 +67,27 @@ public static class BotWeaponScavenger
     }
 
     /// <summary>
-    /// Returns true if a specific equipped weapon has ammo in chamber/mag OR compatible ammo/mags in storage.
+    /// True when the weapon can be reloaded directly from loose cartridges in combat
+    /// (internal magazines, tube-fed shotguns, bolt-actions, break-action barrels).
+    /// External-magazine-only rifles and pistols (AK, M4, AS VAL, MP7, Glock, etc.) return false.
+    /// </summary>
+    public static bool SupportsInternalOrChamberReload(Weapon weapon)
+    {
+        if (weapon == null)
+        {
+            return false;
+        }
+
+        return weapon.SupportsInternalReload
+            || weapon.ReloadMode is Weapon.EReloadMode.InternalMagazine
+                or Weapon.EReloadMode.OnlyBarrel
+                or Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport;
+    }
+
+    /// <summary>
+    /// Returns true if a specific equipped weapon has ammo in chamber/mag OR immediately reloadable
+    /// compatible mags/ammo in TacticalVest/Pockets (EFT BotReload never reloads from Backpack, and
+    /// ExternalMagazine-only guns cannot reload from loose bullets in combat).
     /// Strictly excludes cartridges nested inside incompatible magazines and magazines seated in stashed weapons.
     /// </summary>
     public static bool HasAmmoForWeapon(BotOwner bot, Weapon weapon)
@@ -89,16 +109,20 @@ public static class BotWeaponScavenger
         }
 
         var singleList = new List<Weapon>(1) { weapon };
+        var allowLooseAmmo = SupportsInternalOrChamberReload(weapon);
         HashSet<string> calibers = null;
-        var cal = weapon.AmmoCaliber;
-        if (!string.IsNullOrEmpty(cal))
+        if (allowLooseAmmo)
         {
-            calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cal };
+            var cal = weapon.AmmoCaliber;
+            if (!string.IsNullOrEmpty(cal))
+            {
+                calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cal };
+            }
         }
 
-        for (var i = 0; i < StorageSlots.Length; i++)
+        for (var i = 0; i < RigAndPocketSlots.Length; i++)
         {
-            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            var container = equipment.GetSlot(RigAndPocketSlots[i])?.ContainedItem;
             if (container == null)
             {
                 continue;
@@ -113,7 +137,7 @@ public static class BotWeaponScavenger
                         return true;
                     }
                 }
-                else if (item is Ammo ammo && IsLooseAmmo(ammo))
+                else if (allowLooseAmmo && item is Ammo ammo && IsLooseAmmo(ammo))
                 {
                     if (calibers != null && !string.IsNullOrEmpty(ammo.Caliber) && calibers.Contains(ammo.Caliber))
                     {
@@ -272,7 +296,7 @@ public static class BotWeaponScavenger
                 {
                     botWeapons ??= new List<Weapon>(3);
                     botWeapons.Add(w);
-                    if (!string.IsNullOrEmpty(w.AmmoCaliber))
+                    if (SupportsInternalOrChamberReload(w) && !string.IsNullOrEmpty(w.AmmoCaliber))
                     {
                         botCalibers ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         botCalibers.Add(w.AmmoCaliber);
@@ -1220,7 +1244,9 @@ public static class BotWeaponScavenger
 
         for (var i = 0; i < StorageSlots.Length; i++)
         {
-            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            var slot = StorageSlots[i];
+            var isReloadableSlot = slot is EquipmentSlot.TacticalVest or EquipmentSlot.Pockets;
+            var container = equipment.GetSlot(slot)?.ContainedItem;
             if (container == null)
             {
                 continue;
@@ -1228,7 +1254,7 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
+                if (isReloadableSlot && item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
                 {
                     partialMags ??= new List<Magazine>(4);
                     partialMags.Add(mag);

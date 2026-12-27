@@ -2,6 +2,18 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.2.1] - 2026-12-27
+### Fixed
+- **Dry Bot Rifle <-> Pistol Ping-Pong When Carrying Loose Ammo or Backpack Mags (`BotWeaponScavenger`, `BotOutOfAmmoPatch`, `BotFleeController`):**
+  - Fixed `BotWeaponScavenger.HasAmmoForWeapon` to strictly check immediately reloadable slots (`TacticalVest` and `Pockets`, matching EFT's `BotReload`) and only count loose `Ammo` for weapons that actually support internal/chamber reloading (`InternalMagazine`, `OnlyBarrel`, `ExternalMagazineWithInternalReloadSupport`). Previously, `ExternalMagazine` rifles/pistols (AK, M4, AS VAL, etc.) carrying loose rounds or backpack mags falsely reported `HasAmmo == true`, bypassing out-of-ammo handling and causing endless dry rifle <-> pistol cycling.
+  - Updated `BotPreventDrySlotSwitchPatch` (`BotWeaponSelector.TryChangeToSlot`) to block ALL switches to dry firearms even when every equipped firearm is empty (preventing dry-to-dry cycling and preventing vanilla from yanking melee-rushing bots back to empty rifles), immediately routing them into dry-bot survival behavior.
+  - Updated `BotWeaponScavenger.TryFindRepackPair` to target magazines in `TacticalVest` / `Pockets` so repacked rounds are immediately reloadable, and filtered combat ammo scavenging so `ExternalMagazine` bots prioritize loaded weapons and loaded mags over bare loose rounds.
+
+### Added
+- **Desperate Close-Range Melee Charge & Dry Cover Repacking (`BotFleeController`, `RealisticBotsMoraleLayer`):**
+  - Healthy, non-coward combat bots (PMCs, Raiders, Rogues, Guards, Bosses with `>= 55% HP` and intact legs/painkiller) that run completely dry right next to an alive enemy (`<= 7.5m`) now draw their melee weapon for a desperate CQB charge (`10s` window) instead of turning their back point-blank; if the enemy escapes (`> 15m`) or dies, they automatically transition to scavenging/repacking/extracting.
+  - Dry bots that fall back to safe cover (`>= 20m` from unseen threats) while carrying loose compatible rounds and an empty rig/pocket mag now pack rounds into their magazine in cover and rejoin the fight once rearmed.
+
 ## [2.2.0] - 2026-12-27
 ### Added
 - **Automatic APBS (Acid's Progressive Bot System) Compatibility (`RealisticBots.Server`):** detects APBS (`acidphantasm-progressivebotsystem` / `com.acidphantasm.progressivebotsystem`) automatically at startup via `AutoDisableLoadoutsWithApbs` (default `true` in `pmc_archetypes.json`). When APBS is installed, Realistic Bots automatically defers PMC gear pools, weapon preset seeding, level-scaling overrides, and runtime loadout hooks to APBS while keeping Realistic Bots health pools (`Head <= 35 HP`), finite ammo (`SecureAmmoStacks`), 100% PMC hostility, responsiveness tuning, custom waves, and full client AI active.

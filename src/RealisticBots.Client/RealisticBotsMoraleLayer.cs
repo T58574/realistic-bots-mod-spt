@@ -465,25 +465,21 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void UpdateRepackMags(float now)
     {
-        // Cancel immediately on ANY enemy contact or close visible hostile (~2 Hz raycast)!
-        if (BotOwner.Memory?.GoalEnemy != null)
+        // Cancel immediately on enemy contact (dry cover-repack only aborts if enemy is visible or closes <16m).
+        var isDry = BotFleeController.IsDryDisengaged(BotOwner);
+        var goal = BotOwner.Memory?.GoalEnemy;
+        if (goal != null && (!isDry || goal.IsVisible || goal.Distance < 16f))
         {
-            BotFleeController.EnsureStandingUp(BotOwner);
-            BotOwner.Mover?.SetPose(1f);
-            BotFleeController.ClearIntent(BotOwner);
-            BotFleeController.ReengageRememberedThreat(BotOwner);
+            FinishOrAbortRepack(interrupted: true);
             return;
         }
 
         if (now >= _nextThreatScanTime)
         {
             _nextThreatScanTime = now + 0.50f;
-            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 22f, out _, out _))
+            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, isDry ? 18f : 22f, out _, out _))
             {
-                BotFleeController.EnsureStandingUp(BotOwner);
-                BotOwner.Mover?.SetPose(1f);
-                BotFleeController.ClearIntent(BotOwner);
-                BotFleeController.ReengageRememberedThreat(BotOwner);
+                FinishOrAbortRepack(interrupted: true);
                 return;
             }
         }
@@ -503,10 +499,43 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             _nextRepackRoundTime = now + 0.45f;
             if (!BotWeaponScavenger.TryRepackOneRound(BotOwner))
             {
-                BotOwner.Mover?.SetPose(1f);
-                BotOwner.MovementResume();
-                BotFleeController.ClearIntent(BotOwner);
+                FinishOrAbortRepack(interrupted: false);
             }
+        }
+    }
+
+    private void FinishOrAbortRepack(bool interrupted)
+    {
+        BotFleeController.EnsureStandingUp(BotOwner);
+        BotOwner.Mover?.SetPose(1f);
+        BotOwner.MovementResume();
+
+        if (BotFleeController.IsDryDisengaged(BotOwner))
+        {
+            if (BotFleeController.HasAnyAmmoLeft(BotOwner, forceRefresh: true))
+            {
+                BotFleeController.ClearIntent(BotOwner, clearDryState: true);
+                BotVoiceMap.TrySpeak(BotOwner, VoiceSituation.BackInFight, 5f, force: true);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
+                return;
+            }
+
+            if (interrupted)
+            {
+                BotNoAmmoSelectorPatch.HandleCompletelyDryBot(BotOwner, BotOwner.WeaponManager?.Selector);
+            }
+            else
+            {
+                BotFleeController.ContinueDryBehavior(BotOwner);
+            }
+
+            return;
+        }
+
+        BotFleeController.ClearIntent(BotOwner);
+        if (interrupted)
+        {
+            BotFleeController.ReengageRememberedThreat(BotOwner);
         }
     }
 
