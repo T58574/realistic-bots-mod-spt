@@ -1245,8 +1245,7 @@ public static class BotFleeController
         if (hasEnemy
             && !state.IsDryDisengaged
             && !state.IsCrippledDisengaged
-            && RealisticBotsClientPlugin.EnableExpandedVoices.Value
-            && RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value
+            && ModCompatibility.AllowVoiceChatterAndBanter
             && now >= state.NextCombatVoiceTime)
         {
             var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
@@ -1281,7 +1280,7 @@ public static class BotFleeController
         if (!hasEnemy && !state.IsDryDisengaged && !state.IsCrippledDisengaged && now >= state.NextAmbientVoiceTime)
         {
             var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
-            var chatterEnabled = RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value;
+            var chatterEnabled = ModCompatibility.AllowVoiceChatterAndBanter;
 
             if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
             {

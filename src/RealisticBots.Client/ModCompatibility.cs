@@ -144,6 +144,17 @@ public static class ModCompatibility
         && RealisticBotsClientPlugin.EnableFairHearing.Value
         && (!AutoCompat || !IsSainInstalled);
 
+    public static bool AllowVoiceChatterAndBanter =>
+        ShouldRunBotAi
+        && RealisticBotsClientPlugin.EnableExpandedVoices.Value
+        && RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value
+        && (!AutoCompat || !IsSainInstalled);
+
+    public static bool AllowTurnSpeedLimit =>
+        ShouldRunBotAi
+        && RealisticBotsClientPlugin.EnableTurnSpeedLimit.Value
+        && (!AutoCompat || !IsSainInstalled);
+
     public static bool AllowCombatGearUpgrade =>
         ShouldRunBotAi
         && RealisticBotsClientPlugin.EnableCombatGearUpgrade.Value
@@ -285,7 +296,7 @@ public static class ModCompatibility
 
         if (IsSainInstalled)
         {
-            detected.Add("SAIN (TacticalRoam & FairHearing deferred)");
+            detected.Add("SAIN (TacticalRoam, FairHearing, VoiceChatter/Banter & TurnLimit deferred)");
         }
 
         if (detected.Count == 0)

@@ -303,7 +303,7 @@ public static class BotRoamController
         if (isGunfire)
         {
             state.NextGunfireInvestigateTime = now + 35f;
-            if (RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value && Rng.NextDouble() < 0.65)
+            if (ModCompatibility.AllowVoiceChatterAndBanter && Rng.NextDouble() < 0.65)
             {
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.InvestigateNoise, 12f);
             }

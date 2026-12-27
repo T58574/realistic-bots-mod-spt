@@ -344,7 +344,13 @@ public sealed class LookSensorSafetyPatch : ModulePatch
         }
 
         var bot = __instance._botOwner;
-        if (bot == null || bot.IsDead)
+        if (bot == null || bot.IsDead || bot.BotState != EBotState.Active)
+        {
+            UnregisterSensor(__instance);
+            return false;
+        }
+
+        if (__instance._ownerTransform == null || __instance._weaponRootTransform == null)
         {
             UnregisterSensor(__instance);
             return false;
@@ -357,7 +363,7 @@ public sealed class LookSensorSafetyPatch : ModulePatch
             return true;
         }
 
-        state.NextTransformCheckTime = now + 0.35f;
+        state.NextTransformCheckTime = now + 0.20f;
         if (IsTransformDestroyed(__instance._ownerTransform)
             || IsTransformDestroyed(__instance._weaponRootTransform))
         {

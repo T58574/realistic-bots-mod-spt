@@ -40,7 +40,8 @@ public enum VoiceSituation
     InvestigateNoise,
     ReplyToEnemyVoice,
     ReplyToAllyVoice,
-    BleedOrFracture
+    BleedOrFracture,
+    FlashlightBlinded
 }
 
 public static class BotVoiceMap
@@ -143,6 +144,15 @@ public static class BotVoiceMap
         EPhraseTrigger.HurtHeavy,
         EPhraseTrigger.NeedMedkit,
         EPhraseTrigger.OnBeingHurtDissapoinment
+    ];
+
+    private static readonly EPhraseTrigger[] FlashlightBlindedPhrases =
+    [
+        EPhraseTrigger.OnBeingHurtDissapoinment,
+        EPhraseTrigger.HurtLight,
+        EPhraseTrigger.Warning,
+        EPhraseTrigger.Toxic,
+        EPhraseTrigger.UnderFire
     ];
 
     private static readonly EPhraseTrigger[] ReloadSquadPhrases =
@@ -553,6 +563,7 @@ public static class BotVoiceMap
             VoiceSituation.WoundedLight => WoundedLightPhrases,
             VoiceSituation.WoundedHeavy => WoundedHeavyPhrases,
             VoiceSituation.BleedOrFracture => BleedOrFracturePhrases,
+            VoiceSituation.FlashlightBlinded => FlashlightBlindedPhrases,
             VoiceSituation.Reloading => isSolo ? ReloadSoloPhrases : ReloadSquadPhrases,
             VoiceSituation.DrySwitchSidearm => DrySwitchPhrases,
             VoiceSituation.WeaponJammed => WeaponJammedPhrases,
@@ -688,6 +699,7 @@ public static class BotVoiceMap
         VoiceSituation.FirstContact
         or VoiceSituation.WoundedHeavy
         or VoiceSituation.BleedOrFracture
+        or VoiceSituation.FlashlightBlinded
         or VoiceSituation.GrenadeShock
         or VoiceSituation.ThrowGrenade
         or VoiceSituation.BossDown

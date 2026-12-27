@@ -112,7 +112,7 @@ public static class BotTurnLimitHelper
         var elapsed = now - state.AnchorTime;
         var swingDeg = Vector3.Angle(state.AnchorLookDir, flatLook);
 
-        if (elapsed <= 0.85f && swingDeg >= 70f)
+        if (elapsed <= 0.85f && swingDeg >= 100f)
         {
             state.AnchorLookDir = flatLook;
             state.AnchorTime = now;
@@ -173,9 +173,7 @@ public sealed class BotSteeringActivatePatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(BotSteering __instance)
     {
-        if (!ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableTurnSpeedLimit.Value
-            || __instance == null)
+        if (!ModCompatibility.AllowTurnSpeedLimit || __instance == null)
         {
             return;
         }
@@ -215,9 +213,7 @@ public sealed class BotSteeringRotateSpeedPatch : ModulePatch
     [PatchPrefix]
     private static void Prefix(BotSteering __instance)
     {
-        if (!ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableTurnSpeedLimit.Value
-            || __instance == null)
+        if (!ModCompatibility.AllowTurnSpeedLimit || __instance == null)
         {
             return;
         }
@@ -240,9 +236,7 @@ public sealed class BotFlankSnapShootPatch : ModulePatch
     [PatchPrefix]
     private static bool Prefix(ShootData __instance, ref bool __result)
     {
-        if (!ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableTurnSpeedLimit.Value
-            || __instance == null)
+        if (!ModCompatibility.AllowTurnSpeedLimit || __instance == null)
         {
             return true;
         }

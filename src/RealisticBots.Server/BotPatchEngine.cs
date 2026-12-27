@@ -834,7 +834,18 @@ public static class BotPatchEngine
         "followerbullyblackdiv",
         "vsrf",
         "vsrfsniper",
-        "vsrffight"
+        "vsrffight",
+        "bosstagilla",
+        "bosstagillaagro",
+        "bosskilla",
+        "bosskillaagro",
+        "bossgluhar",
+        "bossknight",
+        "followerbigpipe",
+        "followerbirdeye",
+        "bossboar",
+        "bosskolontay",
+        "bosssanitar"
     };
 
     private static readonly HashSet<string> PristineDurabilityRoles = new(StringComparer.OrdinalIgnoreCase)
@@ -903,8 +914,8 @@ public static class BotPatchEngine
                     }
 
                     if (fixes.NightLightActiveChancePercent.HasValue
-                        && equip.LightIsActiveNightChancePercent.HasValue
-                        && equip.LightIsActiveNightChancePercent.Value <= 0.0)
+                        && (!equip.LightIsActiveNightChancePercent.HasValue || equip.LightIsActiveNightChancePercent.Value <= 0.0)
+                        && (equip.LightIsActiveNightChancePercent.HasValue || TacticalLaserEquipmentKeys.Contains(roleKey)))
                     {
                         if (!config.DryRun)
                         {
@@ -912,6 +923,31 @@ public static class BotPatchEngine
                         }
 
                         roleChanged = true;
+                    }
+
+                    // Tagilla fights inside dimly lit Factory/Labyrinth interiors even during daytime raids.
+                    if (roleKey.Equals("bosstagilla", StringComparison.OrdinalIgnoreCase)
+                        || roleKey.Equals("bosstagillaagro", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!equip.LightIsActiveDayChancePercent.HasValue || equip.LightIsActiveDayChancePercent.Value < 55.0)
+                        {
+                            if (!config.DryRun)
+                            {
+                                equip.LightIsActiveDayChancePercent = 55.0;
+                            }
+
+                            roleChanged = true;
+                        }
+
+                        if (!equip.LaserIsActiveChancePercent.HasValue || equip.LaserIsActiveChancePercent.Value < 65.0)
+                        {
+                            if (!config.DryRun)
+                            {
+                                equip.LaserIsActiveChancePercent = 65.0;
+                            }
+
+                            roleChanged = true;
+                        }
                     }
                 }
 

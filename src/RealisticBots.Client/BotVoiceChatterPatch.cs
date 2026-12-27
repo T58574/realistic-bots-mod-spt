@@ -41,15 +41,13 @@ public sealed class BotVoiceConversationPatch : ModulePatch
         ETagStatus mask,
         bool aggressive)
     {
-        if (!ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableExpandedVoices.Value
-            || !RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value
+        if (!ModCompatibility.AllowVoiceChatterAndBanter
             || BotVoiceMap.IsInReplyCall)
         {
             return;
         }
 
-        if (__instance == null || !__instance.HealthController.IsAlive)
+        if (__instance == null || __instance.HealthController?.IsAlive != true)
         {
             return;
         }
@@ -275,9 +273,7 @@ public sealed class BotKillVoicePatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(Player __instance, IPlayer aggressor, EDamageType lethalDamageType)
     {
-        if (!ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableExpandedVoices.Value
-            || !RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value)
+        if (!ModCompatibility.AllowVoiceChatterAndBanter)
         {
             return;
         }
@@ -334,10 +330,7 @@ public sealed class BotGrenadeThrowVoicePatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(BotGrenadeController __instance, bool __result)
     {
-        if (!__result
-            || !ModCompatibility.ShouldRunBotAi
-            || !RealisticBotsClientPlugin.EnableExpandedVoices.Value
-            || !RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value)
+        if (!__result || !ModCompatibility.AllowVoiceChatterAndBanter)
         {
             return;
         }

@@ -248,7 +248,7 @@ public static class BotFlashlightDazzle
                 aimingData?.NextShotMiss(2);
                 ahc?.DoContusion(4.5f, 0.40f);
                 ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 8f, 3f, 1f, null);
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.GrenadeShock, 4f);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.FlashlightBlinded, 4f);
 
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
