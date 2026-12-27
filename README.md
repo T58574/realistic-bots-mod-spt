@@ -4,21 +4,21 @@
 
 # Realistic Bots for SPT 5.0
 
-Realistic bot health, PMC archetypes, finite ammo, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 5.0.x` / Unity 6 / IL2CPP)**.
+Realistic bot health, PMC archetypes, finite ammo, darkness & foliage perception, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 5.0.x` / Unity 6 / IL2CPP)**.
 
 > Looking for **SPT `4.1.x`**? Use release **`v1.0.0`** from branch `spt-4.1`.
 
-Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2CPP / `DrakiaXYZ-BigBrain 2.0` Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while staying modular and configurable.
+Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2CPP / `DrakiaXYZ-BigBrain 2.0` Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while automatically adapting to **APBS**, **ORBIT**, **Fika**, **Questing Bots**, **SAIN**, and **WTT** with zero manual setup.
 
 ---
 
 ## Core Features
 
 ### 1. Realistic Bot Health, Metabolism & Finite Ammo (`RealisticBots.Server`)
-- **Human-like HP scaling (`CapOnly: true`):** removes bullet-sponge boss/scav pools while keeping `Head <= 35 HP` across all 44 managed roles so armor, helmets, and headshots matter.
-- **No hidden infinite ammo (`SecureContainerAmmoStackCount = 0`):** strips SPT's hidden 20 ammo stacks from bot secure containers so bots fight strictly with the magazines and loose rounds they carry.
-- **BotReload normalization:** removes inflated `BotReload` skill bonuses from bosses and elite bots.
-- **No random patrol drops:** disables `Patrol.DO_RANDOM_DROP_ITEM` so bots stop littering items during patrols.
+- **Human-like HP scaling (`CapOnly: true`):** removes bullet-sponge boss/scav pools while keeping `Head <= 35 HP` across all managed roles so armor, helmets, and headshots matter.
+- **True finite ammo (`SecureContainerAmmoStackCount = 0` + `SecureAmmoStacks` clamp):** strips SPT 5.0's hidden secure-container ammo stacks across root bot tables and every `DifficultyVariants` (`easy`, `hard`, `impossible`) table so bots fight strictly with the magazines and loose rounds they carry.
+- **No grass X-ray (`DisableLookThroughGrassGlobally: true`):** clears vanilla `Look.LookThroughGrass` across managed bot roles.
+- **BotReload normalization & no random patrol drops:** removes inflated boss `BotReload` bonuses and disables `Patrol.DO_RANDOM_DROP_ITEM`.
 - **Realistic Energy & Hydration ranges** tuned per faction/role.
 
 | Group | Total HP | Head / Thorax | Energy / Hydration |
@@ -42,85 +42,88 @@ Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2C
 
 ### 2. Four Realistic PMC Archetypes (`pmc_archetypes.json`)
 Preserves native `pmcBEAR` / `pmcUSEC` roles so **all PMC kill quests, dogtags, and faction voicelines work normally**.
-- **Zero level-based gear scaling** (`DisableLevelBasedEquipmentScaling: true`): gear is determined by tactical role, not artificial player level brackets.
-- **Zero random junk spawn loot** (`DisablePmcSpawnLoot: true`): PMCs enter raids with real combat kits (mags, grenades, structured meds, water/food) instead of random barter junk.
-- **Optional validated `WTT-Armory` & `WTT-ContentBackport` pools:** automatically detected on startup with weapon preset mod-tree seeding (zero `BotWeaponGenerator` warnings, gracefully skipped if WTT mods are not installed).
+- **Zero level-based gear scaling** (`DisableLevelBasedEquipmentScaling: true`) and **zero junk spawn loot** (`DisablePmcSpawnLoot: true`).
+- **CQB vs Open map loadouts & night kits:** compact 1x-optic builds with flashlights/lasers on Factory/Labs; automatic NVG chains, suppressors, active lights, and rare thermal optics on night raids.
+- **Weighted ammo rarity tiers (`AmmoWeights`):** prevents ultra-rare AP spam on regular Assault PMCs while keeping rare AP on `LonePro`.
+- **Optional validated `WTT-Armory` & `WTT-ContentBackport` pools:** automatically detected on startup with recursive preset mod-tree seeding across all difficulty variants.
 
 | Archetype | Maps | Role & Gear Identity |
 |---|---|---|
-| **Assault** | All maps (squads) | Strict faction realism: **BEAR** runs RF calibers, RF armor/rigs/helmets (no Killa gear), `GSSh-01` headsets, dark/camo balaclavas; **USEC** runs strictly NATO rifles, plate carriers, helmets, and comms. |
-| **Recon** | Open maps only (excluded on Factory, Labs, Labyrinth) | Lightweight DMRs and bolt-actions + sidearm/SMG, minimal bulk, no ultra-rare meta unicorns (`RSASS` excluded). |
+| **Assault** | All maps (squads) | Strict faction realism: **BEAR** runs RF calibers + Russian LMGs (PKM, PKP, RPK-16, RPD/RPDN), RF armor/helmets, `GSSh-01`, dark balaclavas; **USEC** runs NATO rifles, plate carriers, helmets, and comms. |
+| **Recon** | Open maps only (excluded on Factory, Labs, Labyrinth) | Lightweight DMRs and bolt-actions + sidearm/SMG, minimal bulk. |
 | **Stranded** | All maps | Mixed, worn cross-faction gear and improvised meds; scavenged mid-tier kits. |
-| **Lone Pro** | All maps (solo) | High-threat solo operators with suppressed custom rifles/DMRs, top AP ammo, stims, and guaranteed full med/sustenance kit (IFAK/AFAK, tourniquet, bandage, splint, painkiller, water, food). |
+| **Lone Pro** | All maps (solo) | High-threat solo operators with suppressed custom rifles/DMRs, rare top AP ammo, stims, and guaranteed full med/sustenance kit. |
 
-Includes configurable **Factory war waves & map bot caps** (`MapBotCapOverrides` and `CustomPmcWavesByMap`) and a bundled local web visualizer (`tools/pmc-visualizer/`) for inspecting and editing loadout pools.
+Includes configurable **staggered multi-map PMC waves & balanced `BotMaxPvE` caps** (`MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`) and a bundled local web visualizer (`tools/pmc-visualizer/`).
 
 ---
 
 ### 3. Hostility & Responsiveness Calibration (`RealisticBots.Server`)
-- **100% PMC Hostility (`ForceAllPmcsHostile: true`):** fixes SPT's default 15% friendly same-faction PMC chance (`bearEnemyChance: 85`) so BEAR/USEC PMCs never ignore a same-faction player until shot.
-- **Anti-AFK & Anti-Camp Tuning (`TunePmcResponsiveness: true`):** applied to PMCs, Raiders (`pmcbot`), Rogues (`exusec`), and Scavs:
-  - Cuts vanilla spawn sensor blindness (`WaitNewLookSensor`: `7.8s` -> `1.0s`).
-  - Cuts vanilla patrol camping (`ReserveTimeStay`: `72s` -> `10s`, `ChangeWayTime`: `325s` -> `40s`, `TryChooseReserveWayOnStart: false`).
-  - Raises close rear-hearing snap radius (`BotClosePanicDist`: `1m` -> `10m` for PMCs/Raiders/Rogues, `7m` for Scavs).
+- **100% PMC Hostility (`ForceAllPmcsHostile: true` + client safety net):** guarantees BEAR vs USEC and PMCs vs Scavs always fight across every map table while keeping own squadmates protected.
+- **Anti-AFK & Anti-Camp Tuning (`TunePmcResponsiveness: true`):** cuts vanilla spawn sensor blindness (`7.8s -> 1.0s`), trims patrol camping timers (`72–325s -> 10–40s`), and raises rear close-panic hearing radius (`1m -> 10m` PMCs/Raiders/Rogues, `7m` Scavs).
 
 ---
 
-### 4. Dynamic Combat AI, Morale & Survival (`RealisticBots.Client`, BigBrain)
-Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path throttling (2 Hz roam checks, 4 Hz CQB linecasts, zero-alloc field access):
+### 4. Dynamic Combat AI, Perception & Survival (`RealisticBots.Client`, BigBrain)
+Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path caching (shared incremental `BotLootIndex`, zero-alloc bot snapshots, cached vision/darkness/occlusion lookups, and staggered ticks):
 
 - **Tactical Roam Layer (`RealisticBotsTacticalRoam`, priority `12`):**
-  - Sits strictly below all combat/pursuit/morale layers and right above vanilla spawn-camping patrol (`0..5`).
-  - Pulls idle PMCs and scavs out of spawns/bathrooms to patrol across the map or investigate recent live gunshots (`85m` PMCs / `38m` scavs).
-  - Keeps squads together with `3.5–5.5m` spread around the leader and yields instantly on enemy contact.
+  - Pulls idle PMCs and scavs out of spawns/bathrooms to patrol and investigate live gunshots (`85m` PMCs / `38m` scavs) with `3.5–5.5m` squad spread and instant combat yield (`32m`).
 - **Morale & Survival Layer (`RealisticBotsMorale`, priority `76`):**
-  - Sits cleanly below grenade evasion (`80`), exfiltration (`79`), and jam clearing (`78`).
-  - **Smart Dry-Weapon Handling:** switches directly to a loaded sidearm/secondary without dry rifle ping-pong; blocks vanilla from switching back to an empty firearm.
-  - **Corpse Weapon & Ammo Scavenging (`SeekWeapon`):** dry bots search nearby corpses/ground for loaded weapons or compatible mags, stash their empty primary in their backpack (or drop it), equip the trophy into `FirstPrimaryWeapon`, drop empty incompatible mags, and rejoin the fight.
-  - **Crippled & Med Survival (`RetreatHeal`, `SeekMeds`):** wounded bots retreat via native cover graph with squad spacing, pop painkillers/stims for blacked legs, heal in cover while watching the last known threat angle (35s combat memory), abort immediately if rushed `<12m`, or scavenge corpses for meds when empty.
-  - **Raid Extraction (`Extract`) & Surrender (`Surrender`):** dry or critically crippled bots with no available weapons/meds disengage permanently and route to an open extract; cornered unarmed scavs crouch, drop aim, and cower.
+  - Sits below grenade evasion (`80`), exfiltration (`79`), and jam clearing (`78`).
+  - **Smart Dry-Weapon Handling:** switches directly to a loaded sidearm/secondary without dry rifle ping-pong and blocks vanilla from cycling back to empty firearms.
+  - **Corpse Weapon & Ammo Scavenging (`SeekWeapon`):** dry bots search nearby corpses/ground for loaded weapons or compatible mags, stash their dry primary in their backpack (or drop it), equip the trophy, drop empty incompatible mags, and rejoin the fight.
+  - **Dedicated Meds & Crippled Survival (`RetreatHeal`, `SeekMeds`):** applies dedicated tourniquets/hemostatics, bandages, splints, painkillers, and medkits; retreats to cover when badly wounded (`<48% HP` beyond CQB) while watching the threat angle, aborts if rushed `<12m`, or scavenges corpses for meds when empty.
+  - **Extraction (`Extract`) & Surrender (`Surrender`):** dry or critically crippled (`<25% HP` / untreated heavy bleed) bots with no usable weapons/meds disengage cleanly; cornered unarmed scavs crouch and surrender.
   - **Post-Combat Polish (`RepackMags`, `CombatUpgrade`):** calm bots pack loose rounds into partial mags in cover and swap ruined armor (`<25%`) or weak scav guns for intact gear from nearby corpses.
-- **Active Combat & Perception Patches:**
-  - **Flank/Rear Target Switching (`EnableActiveTargetSwitching`):** breaks vanilla tunnel vision when a closer hostile shoots or steps behind a bot.
-  - **Fair Hearing & Dynamic Headgear Perception (`BotFairHearingPatch`, `BotGearPerceptionPatch`):** separate multipliers for footsteps (`0.78x`), suppressed (`0.85x`), and loud gunfire (`0.95x`) with wall occlusion beyond `7.5m` (`0.72x`); lowered face shields narrow FOV/range (`Narrow`/`Wide` + cracked visor penalty), deafening helmets muffle sound, active headsets boost footstep hearing.
-  - **Squad Cover-Fire & Player Vulnerability Push:** squadmates hold the line with brief Berserk when an ally retreats to heal/scavenge; nearby aggressive bots that already know about the player push when they hear a reload, heal, jam, or dry-click (wall & headset attenuated, zero ESP).
-  - **Combat Morale & Voices:** Kollontay misfire aura disabled, grenade shock (deduplicated across limbs), helmet-hit contusion, suppression tremor, ally/boss death reactions, and stealth/solo-aware `BotVoiceMap`.
+- **Active Combat & Human Perception Patches:**
+  - **Night, Indoor Darkness & Foliage Vision (`BotNightAndFoliageVisionPatch`):** scales vision distance and spotting speed using `TOD_Sky`, dark-zone triggers, `AIData.IsInside`, baked Unity `LightProbes`, and foliage occlusion while respecting NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
+  - **Friendly-Fire Guard (`BotFriendlyFirePatch`):** cancels/interrupts bursts when a teammate or friendly bot crosses the firing lane and sidesteps laterally after `0.55s` to clear the lane.
+  - **Smart Active-Threat Target Priority (`BotTargetPriorityPatch`):** switches bots off passive observers onto enemies actively shooting or hitting them, with hysteresis and unseen-target guards.
+  - **Fair Hearing & Headgear Physics (`BotFairHearingPatch`, `BotGearPerceptionPatch`):** separate multipliers for footsteps, suppressed, and loud gunfire with cached wall occlusion beyond `7.5m`; lowered face shields, cracked visors, deafening helmets, and active headsets dynamically alter vision and hearing.
+  - **Squad Cover-Fire & Player Vulnerability Push:** squadmates hold the line when an ally retreats to heal/scavenge; nearby aggressive bots aware of a human player push when they hear a reload, heal, or dry-click (wall/headset attenuated, zero ESP).
+  - **Combat Morale & Voices:** Kollontay misfire aura disabled, grenade shock, helmet-hit contusion, suppression tremor, ally/boss death reactions, and stealth/solo-aware `BotVoiceMap`.
 
 ---
 
 ## Compatibility
 
-| Mod | Status | Notes |
+Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility = true` in `F12` on client, `AutoDisableLoadoutsWithApbs = true` in `pmc_archetypes.json` on server).
+
+| Mod | Status | Automatic Behavior / Notes |
 |---|---|---|
-| **SPT `5.0.x`** | Required | Built and live-verified on SPT `5.0.0` (EFT `1.3.5.1`, Unity 6, IL2CPP, `.NET 10`). For SPT `4.1.x`, use `v1.0.0`. |
-| **DrakiaXYZ-BigBrain** (`>= 2.0.0`) | Required | Hard dependency for `RealisticBots.Client` on SPT 5.0. |
-| **DrakiaXYZ-Waypoints** | Recommended | Improves NavMesh coverage for roaming, flanking, and extraction. |
-| **WTT-Armory / WTT-ContentBackport** | Optional (Supported) | Automatically detected and validated on startup; safely skipped if absent. |
-| **Looting Bots** | Compatible | Set `"PmcSpawnWithLoot": false` in `LootingBots` server config so PMCs don't drop loot on spawn. |
-| **SAIN** | Optional | Compatible, though SAIN overrides client vision/hearing/aggro. If using SAIN, consider disabling `EnableFairHearing` and `EnableTacticalRoam` in `F12`. |
-| **Questing Bots** | Compatible | Disable `EnableTacticalRoam` in `F12` so both mods do not compete over idle PMC patrol movement. |
-| **AI Limit** | Caution | Low active bot limits (e.g. `6` on Factory) or `300`-frame recheck delays can freeze roaming bots. Raise caps or disable AI Limit on small maps. |
-| **Fika** | Untested | Developed and tested for singleplayer SPT. |
+| **SPT `5.0.x`** | **Required** | Built and live-verified on SPT `5.0.0` (EFT `1.3.5.1`, Unity 6, IL2CPP, `.NET 10`). For SPT `4.1.x`, use `v1.0.0`. |
+| **DrakiaXYZ-BigBrain** (`>= 2.0.0`) | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0. |
+| **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
+| **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on startup (`AutoDisableLoadoutsWithApbs`). Realistic Bots defers PMC gear/loadout/preset/level-scaling hooks to APBS while keeping HP pools (`Head <= 35`), finite ammo, hostility, responsiveness, waves, and full client AI active. |
+| **ORBIT** | **Auto-Compatible** | Detected automatically via BepInEx (`com.chazut.orbit`). Automatically defers `TacticalRoam`, `CombatGearUpgrade`, and `ExtractWhenDry` to ORBIT so macro routing/questing/looting/exfil never clash while combat AI, morale, vision/hearing, friendly-fire guard, and target priority stay active. |
+| **Fika (Co-op)** | **Auto-Detected (Beta)** | Zero hard dependency (`com.fika.core`). Non-host remote clients automatically pause local bot AI hooks (keeping Kollontay aura protection); host/headless instances automatically pause corpse-looting, gear-upgrade, and mag-repack inventory mutations to prevent co-op corpse desync while extending player-vulnerability pushes to all human teammates (`!player.IsAI`). Real multi-player co-op testing is ongoing. |
+| **Questing Bots** | **Auto-Compatible** | Automatically defers `TacticalRoam` so both mods do not compete over idle PMC patrol movement. |
+| **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. SAIN still controls its own vision/aggro brain layers. |
+| **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional pools automatically detected and validated on startup; safely skipped if absent. |
+| **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in `LootingBots` server config. |
+| **Gravity** | **Compatible** | Independent mod with no overlapping hooks. |
+| **AI Limit** | **Caution** | Very low active bot caps (e.g. `6` on Factory) or `300`-frame recheck delays can freeze patrolling bots. |
 
 ---
 
 ## Installation
 
-1. Install **[DrakiaXYZ-BigBrain](https://hub.sp-tarkov.com/)** (required) and **DrakiaXYZ-Waypoints** (recommended).
+1. Install **DrakiaXYZ-BigBrain** (required) and **DrakiaXYZ-Waypoints** (recommended).
 2. Download the latest `RealisticBots_<version>.zip` from Releases / The Forge.
 3. Extract directly into your SPT root folder. You should end up with:
    - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`)
    - `<SPT>/BepInEx/plugins/RealisticBots.Client/` (`RealisticBots.Client.dll`)
 4. Start the SPT server and verify the startup log prints:
-   `[RealisticBots] v2.0.0 APPLIED: 42 bot roles (...)`
+   `[RealisticBots] v2.2.0 APPLIED: ...`
 
 ---
 
 ## Configuration
 
-- **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (supports `CapOnly`, `DryRun`, `EnableFiniteAmmo`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
-- **PMC archetypes, hostility & map waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, per-map spawn weights, and custom waves).
-- **Client AI & combat toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle every scenario, hearing multiplier, tactical roam, target switching, and debug logging live.
+- **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (`CapOnly`, `DryRun`, `EnableFiniteAmmo`, `DisableLookThroughGrassGlobally`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
+- **PMC archetypes, APBS compat, hostility & waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`AutoDisableLoadoutsWithApbs`, `ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, `AmmoWeights`, `MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`).
+- **Client AI & auto-compatibility toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle `AutoModCompatibility`, every scenario, darkness/foliage vision, hearing multipliers, tactical roam, target priority, friendly-fire guard, and debug logging live.
 
 ---
 
@@ -129,13 +132,13 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path throttling (2 Hz roam c
 Requires **.NET 10 SDK**.
 
 ```powershell
-# Server (against local SPT 4.1.x runtime, or omit -p:SptRuntimeDir to use NuGet 4.1.2 fallback)
-dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release -p:SptRuntimeDir="<path-to-SPT_Runtime>"
+# Server (builds directly against SPT 5.0.0 NuGet packages)
+dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (20 xUnit tests)
-dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release -p:SptRuntimeDir="<path-to-SPT_Runtime>"
+# Server unit tests (28 xUnit tests)
+dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
-# Client (requires local SPT client assemblies + BigBrain)
+# Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)
 dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:SptPath="<path-to-SPT>"
 ```
 

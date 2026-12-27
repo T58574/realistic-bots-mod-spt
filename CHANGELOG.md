@@ -2,6 +2,16 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.2.0] - 2026-12-27
+### Added
+- **Automatic APBS (Acid's Progressive Bot System) Compatibility (`RealisticBots.Server`):** detects APBS (`acidphantasm-progressivebotsystem` / `com.acidphantasm.progressivebotsystem`) automatically at startup via `AutoDisableLoadoutsWithApbs` (default `true` in `pmc_archetypes.json`). When APBS is installed, Realistic Bots automatically defers PMC gear pools, weapon preset seeding, level-scaling overrides, and runtime loadout hooks to APBS while keeping Realistic Bots health pools (`Head <= 35 HP`), finite ammo (`SecureAmmoStacks`), 100% PMC hostility, responsiveness tuning, custom waves, and full client AI active.
+- **Automatic Fika Co-op, ORBIT, Questing Bots & SAIN Compatibility (`ModCompatibility`, `AutoModCompatibility`):** zero-dependency runtime detection via BepInEx `IL2CPPChainloader.Instance.Plugins` (refreshed on `GameWorld.OnGameStarted`, toggleable via `F12` -> `General` -> `AutoModCompatibility`, default `true`):
+  - **Fika (`com.fika.core`):** detects host/headless vs remote client via soft reflection on `FikaBackendUtils`. Non-host remote clients automatically pause local bot AI hooks (keeping Kollontay aura protection active); host/headless instances automatically pause local corpse-looting, gear-upgrade, and mag-repack inventory mutations to prevent co-op corpse desync while extending player-vulnerability pushes (`BotPunishPlayerVulnerability`) to all alive human teammates (`!player.IsAI`).
+  - **ORBIT (`com.chazut.orbit`):** automatically defers `TacticalRoam`, `CombatGearUpgrade`, and `ExtractWhenDry` so ORBIT owns macro routing, questing, looting, and extraction while Realistic Bots handles combat morale, perception, vision/hearing, friendly-fire prevention, and active target priority.
+  - **Questing Bots:** automatically defers `TacticalRoam` so both mods never compete over idle PMC patrol movement.
+  - **SAIN (`me.sol.sain`):** automatically defers `TacticalRoam` and `FairHearing`.
+- **Expanded Compatibility Documentation (`README.md`, `docs/FORGE_DESCRIPTION.md`):** refreshed feature summaries to `v2.2.0` and added a full compatibility matrix covering APBS, ORBIT, Fika, Questing Bots, SAIN, WTT-Armory/ContentBackport, Looting Bots, Gravity, and AI Limit.
+
 ## [2.1.1] - 2026-12-27
 ### Fixed
 - **SPT 5.0 PMC Weapon Generation Warnings on `easy` / `hard` / `impossible` Difficulties (`PmcArchetypeEngine`, `PmcModCatalog`, `BotPatchEngine`):** SPT 5.0's `BotGenerator.ApplyDifficultyVariant` swaps `BotInventory` and `BotGeneration` with `BotType.DifficultyVariants[difficulty]` before generating bots, bypassing root-only mod seeding. Weapon default presets, recursive required mod candidates (including fallback candidates when a single preset mod is blacklisted or conflicts), night/tactical mods, and `SecureAmmoStacks` finite-ammo clamps now propagate into every difficulty variant (`easy`, `hard`, `impossible`) as well as the root bot table.

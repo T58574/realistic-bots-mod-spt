@@ -4,9 +4,9 @@
 
 ## Overview
 
-**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.0.0`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.0.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, move, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**.
+**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.2.0`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.0.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, see, hear, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**, and with **zero-config automatic compatibility** for major SPT ecosystem mods.
 
-Instead of inflated boss HP pools, infinite hidden reserve ammo, and bots camping in spawn rooms for 5 minutes, Realistic Bots rebuilds bot survivability, PMC gear archetypes, situational awareness, and tactical combat survival from the ground up.
+Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bush vision, and bots camping in spawn rooms for 5 minutes, Realistic Bots rebuilds bot survivability, PMC gear archetypes, situational awareness, and tactical combat survival from the ground up.
 
 ---
 
@@ -16,45 +16,57 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, and bots campin
 - **Grounded Health Pools (`CapOnly: true`):**
   - Scavs `320 HP`, Sniper Scavs `360 HP`, Raiders `400 HP`, PMCs & Rogues `440 HP`, Elite Bosses `500 HP`.
   - **All managed roles keep `Head <= 35 HP`** so helmets, visors, and accurate headshots actually matter.
-- **True Finite Bot Ammo:** strips SPT's hidden 20 ammo stacks inside bot secure containers (`SecureContainerAmmoStackCount = 0`). Bots only shoot the real magazines and loose ammo they carry.
-- **4 Realistic PMC Archetypes (Zero Level Scaling, Zero Junk Spawn Loot):**
-  - **Assault:** strict faction realism (BEAR = RF calibers, RF armor/helmets, GSSh-01, tactical dark balaclavas, no Killa armor; USEC = NATO weapons, rigs, helmets, comms).
-  - **Recon:** light DMR / sniper + sidearm/SMG on open maps only (excluded on Factory, Labs, Labyrinth; no ultra-rare RSASS).
+- **True Finite Bot Ammo:** strips SPT 5.0's hidden ammo stacks inside bot secure containers (`SecureContainerAmmoStackCount = 0` + per-role `SecureAmmoStacks` clamp across all difficulty variants). Bots only shoot the real magazines and loose ammo they carry.
+- **4 Realistic PMC Archetypes (CQB/Open Split, Night Kits, Weighted Ammo Tiers):**
+  - **Assault:** strict faction realism (BEAR = RF calibers, Russian LMGs like PKM/PKP/RPK-16/RPD, RF armor/helmets, GSSh-01, tactical dark balaclavas; USEC = NATO weapons, rigs, helmets, comms).
+  - **Recon:** light DMR / sniper + sidearm/SMG on open maps only (excluded on Factory, Labs, Labyrinth).
   - **Stranded:** mixed worn cross-faction gear and improvised kits.
-  - **Lone Pro:** solo high-threat operators with suppressed custom rifles, top AP ammo, stims, and full med/food/water kits.
+  - **Lone Pro:** solo high-threat operators with suppressed custom rifles, rare top AP ammo, stims, and full med/food/water kits.
+  - **CQB & Night Awareness:** compact 1x-optic CQB builds on Factory/Labs; automatic NVG chains, suppressors, active flashlights/lasers, and rare thermal optics on night raids.
   - Preserves native `pmcBEAR` / `pmcUSEC` roles so **all PMC kill quests, dogtags, and voicelines work cleanly**.
-  - Optional validated **WTT-Armory** & **WTT-ContentBackport** weapon/gear pools (auto-detected on startup with automatic preset mod seeding; zero errors if WTT is not installed).
-  - Tuned **Factory PMC war waves & bot caps** out of the box.
-- **100% PMC Hostility & Anti-AFK Calibration:**
-  - Eliminates SPT's default 15% friendly same-faction PMC roll so PMCs never ignore you until shot.
-  - Fixes vanilla `7.8s` spawn sensor blindness, `72–325s` patrol camping timers, and `1m` rear-hearing radius for PMCs, Raiders (`pmcbot`), Rogues (`exusec`), and Scavs.
+  - Optional validated **WTT-Armory** & **WTT-ContentBackport** pools (auto-detected on startup; zero errors if not installed).
+  - Staggered **multi-map PMC waves & balanced `BotMaxPvE` caps** for active raids with smooth frame times.
+- **100% PMC Hostility, No Grass X-Ray & Anti-AFK Calibration:**
+  - Enforces 100% hostility between BEAR/USEC PMCs and Scavs, disables `LookThroughGrass` globally, and fixes vanilla spawn blindness (`7.8s -> 1.0s`), long patrol camp timers, and `1m` rear-hearing radius.
 
 ### Client-Side (`RealisticBots.Client`, BigBrain)
-- **Tactical Roam & Gunfire Investigation (`BigBrain` priority `12`):**
-  - Stops PMCs and Scavs from sitting in bathrooms/spawns. Idle bots patrol the map and investigate live gunfire within `85m` (`38m` for Scavs), with squad spread (`3.5–5.5m`) and instant yield on enemy contact.
+- **Realistic Night, Indoor Darkness & Bush Vision:**
+  - Combines sky light (`TOD_Sky`), EFT dark-zone triggers, indoor state, and Unity `LightProbes` so naked-eye bots have reduced vision at night and in unlit interiors while preserving active NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
+  - Applies cached foliage occlusion so bots cannot beam through dense bushes beyond CQB unless you fire or they run thermal optics.
+- **Friendly-Fire Guard & Active Target Priority:**
+  - Cancels/interrupts bursts when a squadmate or friendly bot crosses the firing lane and issues a lateral sidestep to clear the line of fire.
+  - Immediately switches bots off passive observers onto whoever is actively shooting or damaging them, without overwriting `GoalEnemy` with unseen targets behind walls.
 - **Combat Survival & Morale (`BigBrain` priority `76`, below Grenade Avoid `80` / Exfil `79` / Jam `78`):**
-  - **No Dry Weapon Ping-Pong:** switches straight to a loaded pistol/secondary and prevents vanilla from cycling back to empty guns.
-  - **Corpse Weapon & Ammo Scavenging:** completely dry bots search corpses/ground for loaded weapons or compatible mags, stash dry primary guns in their backpack (or drop them), equip the trophy, drop empty incompatible mags, and get back in the fight.
-  - **Safe Tactical Retreat & Med Survival:** wounded/bleeding bots retreat via cover graph with squad spacing, pop painkillers/stims for blacked legs, heal while watching the last known threat angle (35s combat memory), abort immediately if rushed `<12m`, or loot corpses for meds when empty.
-  - **Extraction & Surrender:** dry or critically crippled bots with no weapons/meds permanently disengage and extract; cornered unarmed Scavs crouch and surrender.
+  - **No Dry Weapon Ping-Pong:** switches straight to a loaded pistol/secondary and blocks vanilla from cycling back to dry guns.
+  - **Corpse Weapon & Ammo Scavenging:** completely dry bots search corpses/ground for loaded weapons or compatible mags, stash dry primaries in their backpack (or drop them), equip the trophy, and rejoin the fight.
+  - **Dedicated Meds & Safe Retreat:** bots use dedicated tourniquets/hemostatics, bandages, splints, painkillers, and medkits; retreat to cover when badly wounded (`<48% HP` beyond CQB) while watching the threat angle, abort if rushed `<12m`, or loot corpses for meds when empty.
+  - **Extraction & Surrender:** dry or critically crippled bots with no weapons/meds disengage cleanly; cornered unarmed Scavs crouch and surrender.
   - **Calm Post-Combat Behavior:** tactical mag repacking in cover and ruined-armor (`<25%`) / weak-scav-gun corpse upgrades.
-- **Human Perception & Squad Combat:**
-  - **Active Flank/Rear Target Switching:** breaks vanilla tunnel vision when a closer enemy shoots or sprints behind a bot.
-  - **Fair Hearing & Headgear Physics:** separate sound multipliers (steps / silenced / loud gunshots), solid-wall occlusion beyond `7.5m`, lowered face shield FOV/range penalties (+ cracked visor penalty), deafening helmet muffling, and active headset footstep boosts.
-  - **Punish Player Vulnerability & Squad Cover-Fire:** aggressive bots that already know about you push when they hear you reload, heal, jam, or dry-click (zero ESP); squadmates hold the line with cover fire when an ally falls back to heal or scavenge.
-  - **Kollontay Aura Disabled**, helmet-hit contusion, deduplicated grenade shock, suppression tremor, and stealth/solo-aware voice lines.
+- **Tactical Roam (`BigBrain` priority `12`) & Human Perception:**
+  - Pulls idle bots out of spawn rooms to patrol and investigate nearby gunfire (`85m` PMCs / `38m` Scavs) with squad spread and instant combat yield.
+  - Fair hearing (separate step / silenced / loud multipliers + wall occlusion beyond `7.5m`), dynamic headgear physics (lowered face shields, cracked visors, deafening helmets, active headsets), player-vulnerability pushes (reload/heal/dry-click, zero ESP), squad cover-fire, Kollontay aura disabled, helmet-hit contusion, grenade shock, and suppression tremor.
+- **Performance-Engineered for SPT 5.0:** shared incremental `BotLootIndex`, cached vision/darkness/occlusion lookups, zero-allocation active-bot snapshots, and staggered ticks to prevent periodic stutters on large maps.
 
 ---
 
-## Requirements & Compatibility
+## Requirements & Mod Compatibility
 
-- **Required:** `SPT 5.0.x` + **DrakiaXYZ-BigBrain** (`>= 2.0.0`) for `v2.0.0`, or `SPT 4.1.x` + **DrakiaXYZ-BigBrain** (`>= 1.5.0`) for `v1.0.0`.
-- **Recommended:** **DrakiaXYZ-Waypoints**.
-- **WTT-Armory / WTT-ContentBackport:** natively supported (optional).
-- **Looting Bots:** compatible (recommended: set `"PmcSpawnWithLoot": false` in Looting Bots server config).
-- **SAIN:** compatible, though SAIN overrides client vision/hearing/aggro. If running SAIN, disable `EnableFairHearing` and `EnableTacticalRoam` in `F12`.
-- **Questing Bots:** compatible — disable `EnableTacticalRoam` in `F12` so both mods don't compete over idle PMC movement.
-- **AI Limit:** avoid very low active bot limits (e.g. `6` on Factory) or high recheck delays (`300` frames), which can freeze patrolling bots.
+**Automatic Mod Compatibility** is enabled by default (`AutoModCompatibility = true` in `F12`, `AutoDisableLoadoutsWithApbs = true` in `pmc_archetypes.json`). No manual config edits are required for supported mods.
+
+| Mod | Compatibility | Automatic Behavior / Notes |
+|---|---|---|
+| **SPT `5.0.x`** | **Required** | `v2.2.0` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.0.0`. |
+| **DrakiaXYZ-BigBrain (`>= 2.0.0`)** | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0 (`>= 1.5.0` on SPT 4.1). |
+| **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
+| **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on server startup. Realistic Bots defers PMC gear/loadout/level-scaling/preset hooks to APBS while keeping Realistic Bots HP (`Head <= 35`), finite ammo, hostility, responsiveness, waves, and full client AI active. |
+| **ORBIT** | **Auto-Compatible** | Detected automatically on client startup. Defers `TacticalRoam`, `CombatGearUpgrade`, and `ExtractWhenDry` to ORBIT so macro routing, questing, looting, and exfil never conflict while combat morale, vision/hearing, friendly-fire guard, and target priority stay active. |
+| **Fika (Co-op)** | **Auto-Detected (Beta)** | Zero hard dependency. Non-host remote clients automatically pause local bot AI hooks; hosts/headless automatically pause corpse-looting, gear-upgrade, and mag-repack inventory mutations to prevent co-op corpse desync while extending player-vulnerability pushes to all human teammates. *Note: multi-player co-op testing is ongoing — feedback welcome!* |
+| **Questing Bots** | **Auto-Compatible** | Automatically defers `TacticalRoam` so both mods do not compete over idle PMC movement. |
+| **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. Note that SAIN still owns its own vision/aggro brain layers. |
+| **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional weapon/gear pools auto-detected and validated on startup; safely skipped if absent. |
+| **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in Looting Bots server config. |
+| **Gravity** | **Compatible** | No overlapping hooks. |
+| **AI Limit** | **Use Caution** | Very low active bot caps (e.g. `6` on Factory) or long recheck delays (`300` frames) can freeze patrolling bots. |
 
 ---
 
@@ -64,18 +76,13 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, and bots campin
 2. Extract the zip directly into your SPT root folder:
    - `SPT_Runtime/user/mods/RealisticBots.Server/`
    - `BepInEx/plugins/RealisticBots.Client/`
-3. Launch the SPT server and customize client toggles anytime in-game via **`F12` -> `RealisticBots.Client`**.
+3. Launch the SPT server and customize any setting live in-game via **`F12` -> `RealisticBots.Client`**.
 
 ---
 
-## Configuration Examples
+## Configuration Tips
 
-### Disable Factory wave overrides (`pmc_archetypes.json`)
-Set `"CustomPmcWavesByMap": {}` or adjust individual wave `Chance` / `EscortAmount` / `Time`.
-
-### Keep same-faction PMCs occasionally friendly (`pmc_archetypes.json`)
-Set `"ForceAllPmcsHostile": false`.
-
-### Play alongside SAIN or Questing Bots (`F12` in-game)
-- Under `[Scenarios]`: set `EnableTacticalRoam = false` (if using Questing Bots / SAIN roaming).
-- Under `[FairHearing]`: set `EnableFairHearing = false` (if you want SAIN to fully control hearing).
+- **Override automatic client compatibility (`F12`):** toggle `General` -> `AutoModCompatibility = false` to manually control every individual layer.
+- **Override automatic APBS server deferral (`pmc_archetypes.json`):** set `"AutoDisableLoadoutsWithApbs": false` (not recommended if APBS is managing PMC gear).
+- **Disable custom PMC waves (`pmc_archetypes.json`):** set `"CustomPmcWavesByMap": {}` and `"AdditionalPmcWavesByMap": {}`.
+- **Keep same-faction PMCs occasionally friendly (`pmc_archetypes.json`):** set `"ForceAllPmcsHostile": false`.
