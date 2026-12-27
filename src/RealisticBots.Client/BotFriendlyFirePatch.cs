@@ -272,7 +272,7 @@ public sealed class BotFriendlyFireShootPatch : ModulePatch
     [PatchPrefix]
     private static bool Prefix(ShootData __instance, ref bool __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableFriendlyFireGuard.Value
             || __instance == null)
         {
@@ -307,7 +307,7 @@ public sealed class BotFriendlyFireBurstGuardPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(ShootData __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableFriendlyFireGuard.Value
             || __instance == null
             || !__instance.Shooting)

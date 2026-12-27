@@ -22,7 +22,7 @@ public static class BotSpawnEffectsHelper
 
     public static void TryApplyOnce(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
         {
             return;
         }

@@ -1246,7 +1246,7 @@ public static class BotFleeController
         if (!hasEnemy && calmDuration >= 15f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
         {
             // 1. Tactical magazine repacking (only when truly calm >=18s and no enemies nearby; short 6s cap).
-            if (RealisticBotsClientPlugin.EnableTacticalMagRepack.Value
+            if (ModCompatibility.AllowTacticalMagRepack
                 && calmDuration >= 18f
                 && now >= state.NextRepackCheckTime
                 && BotWeaponScavenger.CanRepackAnyMag(bot)
@@ -1265,7 +1265,7 @@ public static class BotFleeController
             }
 
             // 2. Post-combat ruined armor / weak scav weapon upgrade from nearby corpse.
-            if (RealisticBotsClientPlugin.EnableCombatGearUpgrade.Value
+            if (ModCompatibility.AllowCombatGearUpgrade
                 && now >= state.NextUpgradeCheckTime
                 && BotWeaponScavenger.TryFindCombatUpgradeTarget(bot, 18f, state.FailedScavengeIds, out var upgradeTarget))
             {
@@ -1406,8 +1406,10 @@ public static class BotFleeController
         }
 
         // 2. Bot genuinely LACKS the needed med/painkiller!
-        //    Only search nearby corpses when critically wounded/bleeding, OR when calm with a blacked leg within 16m.
-        var shouldSearchMeds = med.IsCriticallyCrippled || (med.NeedsPainkiller && calmDuration >= 8f);
+        //    Only search nearby corpses when allowed (disabled on Fika hosts to prevent corpse desync),
+        //    critically wounded/bleeding, OR calm with a blacked leg within 16m.
+        var shouldSearchMeds = ModCompatibility.AllowCorpseMedScavenge
+            && (med.IsCriticallyCrippled || (med.NeedsPainkiller && calmDuration >= 8f));
         if (shouldSearchMeds)
         {
             var searchRadius = med.IsCriticallyCrippled
@@ -1435,14 +1437,14 @@ public static class BotFleeController
 
                 return true;
             }
+        }
 
-            // 3. Critically crippled (<25% HP or heavy bleed) AND zero usable meds nearby -> Extract!
-            //    (Healthy armed PMCs with a blacked leg stay in combat / cover instead of limping across the map!)
-            if (med.IsCriticallyCrippled)
-            {
-                state.IsCrippledDisengaged = true;
-                return ContinueCrippledBehaviorInternal(bot, state);
-            }
+        // 3. Critically crippled (<25% HP or heavy bleed) AND zero usable meds nearby -> Extract!
+        //    (Healthy armed PMCs with a blacked leg stay in combat / cover instead of limping across the map!)
+        if (med.IsCriticallyCrippled)
+        {
+            state.IsCrippledDisengaged = true;
+            return ContinueCrippledBehaviorInternal(bot, state);
         }
 
         return false;
@@ -1479,7 +1481,8 @@ public static class BotFleeController
             return true;
         }
 
-        if (BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
+        if (ModCompatibility.AllowExtractWhenDry
+            && BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
         {
             state.Intent = BotMoraleIntent.Extract;
             state.IntentUntil = Time.time + 110f;
@@ -1577,7 +1580,7 @@ public static class BotFleeController
         }
 
         // 2. Search nearby corpses / ground for a loaded weapon or compatible ammo.
-        if (RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+        if (ModCompatibility.AllowCorpseWeaponScavenge
             && now >= state.NextScavengeRescanTime
             && BotWeaponScavenger.TryFindWeaponOrAmmoTarget(
                 bot,
@@ -1603,8 +1606,8 @@ public static class BotFleeController
             return true;
         }
 
-        // 3. No usable weapon nearby -> route to an open extract.
-        if (RealisticBotsClientPlugin.EnableExtractWhenDry.Value
+        // 3. No usable weapon nearby -> route to an open extract (deferred to ORBIT when installed).
+        if (ModCompatibility.AllowExtractWhenDry
             && BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
         {
             state.Intent = BotMoraleIntent.Extract;
@@ -1732,7 +1735,7 @@ public sealed class BotTickPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(BotOwner __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }

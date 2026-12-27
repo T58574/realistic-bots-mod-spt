@@ -23,7 +23,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(Player __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }

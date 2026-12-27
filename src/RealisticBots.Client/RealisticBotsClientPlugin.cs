@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.1.1";
+    public const string PluginVersion = "2.2.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -78,6 +78,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static new ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
     internal static ConfigEntry<bool> DebugLogging { get; private set; }
+    internal static ConfigEntry<bool> AutoModCompatibility { get; private set; }
     internal static ConfigEntry<bool> DisableKollontayAura { get; private set; }
     internal static ConfigEntry<bool> EnableSpawnEffects { get; private set; }
     internal static ConfigEntry<bool> EnableCombatMorale { get; private set; }
@@ -145,6 +146,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 
         EnablePlugin = Config.Bind("General", "EnablePlugin", true, "Master toggle for RealisticBots client patches.");
         DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, med survival, repacking, extraction, and voice lines.");
+        AutoModCompatibility = Config.Bind("Compatibility", "AutoModCompatibility", true, "Automatically detect Fika (co-op), ORBIT, Questing Bots, and SAIN and defer overlapping features (roaming, corpse looting/repacking, extraction, hearing) so mods work together out of the box.");
 
         DisableKollontayAura = Config.Bind("Bosses", "DisableKollontayAura", true, "Disable Kollontay's forced weapon misfire / panic aura.");
         EnableSpawnEffects = Config.Bind("SpawnEffects", "EnableSpawnEffects", true, "Apply randomized realistic status effects to bots on activation.");
@@ -235,6 +237,8 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new PlayerReloadAmmoPushPatch());
         EnablePatch(new PlayerDryShotPushPatch());
         EnablePatch(new PlayerMedsPushPatch());
+
+        ModCompatibility.RefreshDetection(isRaidStart: false);
 
         Log.LogInfo(
             $"{PluginName} {PluginVersion} (SPT 5.0 / IL2CPP) loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +

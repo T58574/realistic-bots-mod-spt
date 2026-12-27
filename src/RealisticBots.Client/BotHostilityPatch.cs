@@ -28,7 +28,7 @@ public sealed class BotPmcFactionHostilityPatch : ModulePatch
         BotHostilityData botHostilityData,
         ref BotHostilityStatus __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnablePmcFactionHostility.Value
             || __result == BotHostilityStatus.Enemy
             || __result == BotHostilityStatus.DeadTarget

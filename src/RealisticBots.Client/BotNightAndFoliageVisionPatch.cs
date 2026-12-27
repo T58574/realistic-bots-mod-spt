@@ -71,7 +71,7 @@ public static class BotNightAndFoliageVision
         angleMult = 1f;
         maxDistCap = float.PositiveInfinity;
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
             || bot == null
             || bot.IsDead)
@@ -433,7 +433,7 @@ public sealed class BotFoliageAndDarknessEnemyPatch : ModulePatch
         float clampedDistance,
         ref float __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || __result <= 0.001f)
+        if (!ModCompatibility.ShouldRunBotAi || __result <= 0.001f)
         {
             return;
         }

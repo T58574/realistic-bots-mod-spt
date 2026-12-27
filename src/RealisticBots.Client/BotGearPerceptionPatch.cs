@@ -39,7 +39,7 @@ public static class BotGearPerception
         distMult = 1f;
         angleMult = 1f;
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
             || bot == null
             || bot.IsDead)
@@ -54,7 +54,7 @@ public static class BotGearPerception
 
     public static float GetHearingModifier(BotOwner bot, AISoundType type)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
             || bot == null
             || bot.IsDead)
@@ -68,7 +68,7 @@ public static class BotGearPerception
 
     public static bool HasThermalOptic(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || bot == null || bot.IsDead)
+        if (!ModCompatibility.ShouldRunBotAi || bot == null || bot.IsDead)
         {
             return false;
         }
@@ -257,7 +257,7 @@ public sealed class BotGearVisionPatch : ModulePatch
             state.Captured = true;
         }
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
                 && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
         {

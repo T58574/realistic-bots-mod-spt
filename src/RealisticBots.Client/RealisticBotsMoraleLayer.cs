@@ -37,7 +37,7 @@ public sealed class RealisticBotsMoraleLayer : CustomLayer
 
     public override bool IsActive()
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || BotOwner == null || BotOwner.IsDead)
+        if (!ModCompatibility.ShouldRunBotAi || BotOwner == null || BotOwner.IsDead)
         {
             return false;
         }
@@ -561,7 +561,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
                 // If dry and someone drops a loaded gun nearby, still allow rearming.
                 if (BotFleeController.IsDryDisengaged(BotOwner)
-                    && RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+                    && ModCompatibility.AllowCorpseWeaponScavenge
                     && now >= _nextOpportunisticScavengeTime)
                 {
                     _nextOpportunisticScavengeTime = now + 8.0f;
@@ -614,7 +614,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         // While dry and heading to extract, opportunistically grab a loaded weapon passed en route!
         if (BotFleeController.IsDryDisengaged(BotOwner)
-            && RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+            && ModCompatibility.AllowCorpseWeaponScavenge
             && now >= _nextOpportunisticScavengeTime)
         {
             _nextOpportunisticScavengeTime = now + 6.0f;

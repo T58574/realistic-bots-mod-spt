@@ -126,7 +126,7 @@ public static class BotTargetPriorityTracker
     /// </summary>
     public static void OnBotHitBy(BotOwner bot, IPlayer attacker, float damage)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableSmartTargetPriority.Value
             || bot == null
             || bot.IsDead
@@ -218,7 +218,7 @@ public static class BotTargetPriorityTracker
     /// </summary>
     public static void ReevaluateGoalEnemy(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableSmartTargetPriority.Value
             || bot == null
             || bot.IsDead)

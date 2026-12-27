@@ -49,7 +49,7 @@ public sealed class BotFairHearingPatch : ModulePatch
     [PatchPrefix]
     private static void Prefix(BotHearingSensor __instance, IPlayer player, Vector3 position, ref float power, AISoundType type)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }
@@ -67,7 +67,7 @@ public sealed class BotFairHearingPatch : ModulePatch
             }
         }
 
-        if (!RealisticBotsClientPlugin.EnableFairHearing.Value)
+        if (!ModCompatibility.AllowFairHearing)
         {
             return;
         }

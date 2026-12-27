@@ -33,7 +33,7 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
     [PatchPrefix]
     private static bool Prefix(BotWeaponSelector __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return true;
         }
@@ -130,7 +130,7 @@ public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
     [PatchPrefix]
     private static bool Prefix(BotWeaponSelector __instance, EquipmentSlot slot, ref bool __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return true;
         }
@@ -176,7 +176,7 @@ public sealed class BotOutOfAmmoPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(BotReload __instance, Magazine __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return;
         }
@@ -226,7 +226,7 @@ public sealed class BotReloadStressPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(BotReload __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }

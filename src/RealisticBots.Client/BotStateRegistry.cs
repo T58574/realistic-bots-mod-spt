@@ -115,5 +115,6 @@ public sealed class BotRaidResetPatch : ModulePatch
     private static void Postfix()
     {
         BotStateRegistry.ResetRaid();
+        ModCompatibility.RefreshDetection(isRaidStart: true);
     }
 }

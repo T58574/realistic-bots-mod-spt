@@ -147,8 +147,7 @@ public static class BotRoamController
 
     public static bool ShouldRoam(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
-            || !RealisticBotsClientPlugin.EnableTacticalRoam.Value
+        if (!ModCompatibility.AllowTacticalRoam
             || bot == null
             || bot.IsDead)
         {
