@@ -1612,9 +1612,9 @@ public static class BotFleeController
     /// right next to an alive enemy (&lt;= 7.5m) to draw its melee weapon for a desperate CQB charge instead of
     /// turning its back point-blank. Automatically exits to scavenge/extract if the enemy pulls away.
     /// </summary>
-    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole)
+    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole, bool corneredAtExtract = false)
     {
-        if (bot == null || bot.IsDead || selector == null || IsCowardRole(lowerRole))
+        if (bot == null || bot.IsDead || selector == null || (!corneredAtExtract && IsCowardRole(lowerRole)))
         {
             return false;
         }
@@ -1640,7 +1640,8 @@ public static class BotFleeController
         }
 
         var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
-        if (med.HpRatio < 0.55f || med.NeedsPainkiller)
+        var minHp = corneredAtExtract ? 0.25f : 0.55f;
+        if (med.HpRatio < minHp || med.NeedsPainkiller)
         {
             return false;
         }

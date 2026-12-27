@@ -563,6 +563,19 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
                         BotOwner.Mover?.SetPose(1f);
                         BotOwner.MovementResume();
                         BotFleeController.MarkExfilFailed(BotOwner, exfilPos);
+
+                        // If cornered point-blank at an extract with a melee weapon, fight back instead of running into a dead-end wall.
+                        if (BotFleeController.IsDryDisengaged(BotOwner)
+                            && (closePos - BotOwner.Position).sqrMagnitude <= 7.5f * 7.5f
+                            && BotFleeController.TryTriggerDesperateMeleeRush(
+                                BotOwner,
+                                BotOwner.WeaponManager?.Selector,
+                                BotFleeController.GetLowerRole(BotOwner),
+                                corneredAtExtract: true))
+                        {
+                            return;
+                        }
+
                         BotFleeController.TriggerFlee(BotOwner, closePos, 8f, "threat approached extract hold");
                         return;
                     }
