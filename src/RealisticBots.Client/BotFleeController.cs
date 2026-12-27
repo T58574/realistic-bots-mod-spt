@@ -26,6 +26,8 @@ public static class BotFleeController
         public bool WasHasEnemy;
         public float LastCombatTime;
         public float NextAmbientVoiceTime;
+        public float NextCombatVoiceTime;
+        public float StandoffSince;
         public bool HandledEmpty;
         public bool IsDryDisengaged;
         public bool IsCrippledDisengaged;
@@ -1205,31 +1207,90 @@ public static class BotFleeController
                 RecordCombatMemory(bot, goal.CurrPosition, goal.Person);
             }
 
+            if (goal != null && !goal.IsVisible)
+            {
+                if (state.StandoffSince <= 0f)
+                {
+                    state.StandoffSince = now;
+                }
+            }
+            else
+            {
+                state.StandoffSince = 0f;
+            }
+
             if (RealisticBotsClientPlugin.EnableActiveTargetSwitching.Value)
             {
                 TrySwitchToCloserVisibleThreat(bot, goal);
             }
         }
+        else
+        {
+            state.StandoffSince = 0f;
+        }
 
         if (hasEnemy && !state.WasHasEnemy)
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.FirstContact, 12f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.FirstContact, 8f);
+            state.NextCombatVoiceTime = now + 7f + (float)(Rng.NextDouble() * 6.0);
         }
         else if (!hasEnemy && state.WasHasEnemy)
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.LostVisual, 15f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.LostVisual, 12f);
         }
 
         state.WasHasEnemy = hasEnemy;
 
-        if (!hasEnemy && !state.IsDryDisengaged && !state.IsCrippledDisengaged && now >= state.NextAmbientVoiceTime)
+        // Ongoing live combat chatter, boss war cries, and standoff taunts when enemy hides in cover.
+        if (hasEnemy
+            && !state.IsDryDisengaged
+            && !state.IsCrippledDisengaged
+            && RealisticBotsClientPlugin.EnableExpandedVoices.Value
+            && RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value
+            && now >= state.NextCombatVoiceTime)
         {
-            if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
+            var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
+            var isBoss = BotVoiceMap.IsBossChatterRole(role);
+            var standoffDur = state.StandoffSince > 0f ? now - state.StandoffSince : 0f;
+
+            if (state.NextCombatVoiceTime > 0f)
             {
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.IdleAmbient, 20f);
+                VoiceSituation combatSituation;
+                if (standoffDur >= 5.5f && Rng.NextDouble() < 0.60)
+                {
+                    combatSituation = VoiceSituation.CombatTauntStandoff;
+                }
+                else if (isBoss)
+                {
+                    combatSituation = VoiceSituation.BossWarCry;
+                }
+                else
+                {
+                    combatSituation = VoiceSituation.CombatChatter;
+                }
+
+                BotVoiceMap.TrySpeak(bot, combatSituation, isBoss ? 6.5f : 8.5f);
             }
 
-            state.NextAmbientVoiceTime = now + 35f + (float)(Rng.NextDouble() * 40.0);
+            var baseMin = isBoss ? 7f : 9.5f;
+            var baseSpan = isBoss ? 6.5 : 8.5;
+            state.NextCombatVoiceTime = now + (baseMin + (float)(Rng.NextDouble() * baseSpan)) / freq;
+        }
+
+        // Organic patrol mumbling, muttering, coughing, and quiet tactical check-ins when out of combat.
+        if (!hasEnemy && !state.IsDryDisengaged && !state.IsCrippledDisengaged && now >= state.NextAmbientVoiceTime)
+        {
+            var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
+            var chatterEnabled = RealisticBotsClientPlugin.EnableCombatChatterAndBanter.Value;
+
+            if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
+            {
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.IdleAmbient, chatterEnabled ? 12f : 20f);
+            }
+
+            var minDelay = chatterEnabled ? 15f : 35f;
+            var spanDelay = chatterEnabled ? 17.0 : 40.0;
+            state.NextAmbientVoiceTime = now + (minDelay + (float)(Rng.NextDouble() * spanDelay)) / freq;
         }
 
         // Check if dry bot rearmed (via our scavenge or Looting Bots).
@@ -1826,7 +1887,7 @@ public static class BotFleeController
             if (med.HasHeavyBleed && BotMedSurvivalHelper.TryUseDedicatedBleedCure(bot, heavyBleed: true))
             {
                 state.NextHealTime = now + 8f;
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f, force: true);
                 return true;
             }
 
@@ -1834,7 +1895,7 @@ public static class BotFleeController
             if (med.NeedsPainkiller && BotMedSurvivalHelper.TryUsePainkiller(bot))
             {
                 state.NextHealTime = now + 10f;
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f);
                 return true;
             }
 
@@ -1864,7 +1925,7 @@ public static class BotFleeController
             if (med.HasFracture && GetCalmDuration(bot) >= 6f && BotMedSurvivalHelper.TryUseDedicatedSplint(bot))
             {
                 state.NextHealTime = now + 10f;
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f);
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f);
                 return true;
             }
         }

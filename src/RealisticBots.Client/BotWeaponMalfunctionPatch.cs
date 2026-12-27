@@ -201,7 +201,7 @@ public sealed class BotMalfunctionValidatedPatch : ModulePatch
             }
 
             BotWeaponMalfunctionHelper.RecordJamTriggered(player.Id);
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.Reloading, 5f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.WeaponJammed, 5f, force: true);
 
             if (RealisticBotsClientPlugin.DebugLogging.Value)
             {

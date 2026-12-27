@@ -85,6 +85,8 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<bool> EnableOutOfAmmoPanic { get; private set; }
     internal static ConfigEntry<bool> EnableFleeBehavior { get; private set; }
     internal static ConfigEntry<bool> EnableExpandedVoices { get; private set; }
+    internal static ConfigEntry<bool> EnableCombatChatterAndBanter { get; private set; }
+    internal static ConfigEntry<float> VoiceChatterFrequency { get; private set; }
     internal static ConfigEntry<bool> EnableFairHearing { get; private set; }
 
     internal static ConfigEntry<bool> EnableRetreatHeal { get; private set; }
@@ -183,6 +185,8 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 20f, new ConfigDescription("Target distance (meters) bots retreat away from threat.", new AcceptableValueRange<float>(10f, 50f)));
         ScavengeSearchRadiusMeters = Config.Bind("FiniteAmmo", "ScavengeSearchRadiusMeters", 45f, new ConfigDescription("Max distance (meters) dry/wounded bots search for corpses or loose weapons/meds.", new AcceptableValueRange<float>(10f, 100f)));
         EnableExpandedVoices = Config.Bind("Voices", "EnableExpandedVoices", true, "Enable expanded contextual voice reactions (silences stealth cultists/Zryachiy and filters solo squad callouts).");
+        EnableCombatChatterAndBanter = Config.Bind("Voices", "EnableCombatChatterAndBanter", true, "Enable organic patrol mumbling, ongoing combat chatter/taunts, kill/grenade callouts, and reactive replies to nearby player F1 or squad voices.");
+        VoiceChatterFrequency = Config.Bind("Voices", "VoiceChatterFrequency", 1.0f, new ConfigDescription("Frequency multiplier for bot mumbling and combat chatter (higher = more frequent chatter, lower = quieter).", new AcceptableValueRange<float>(0.25f, 2.5f)));
 
         EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover via BigBrain, crouch, and heal safely (aborting if rushed).");
         EnableAllyDeathMorale = Config.Bind("Scenarios", "EnableAllyDeathMorale", true, "Squadmates react when a boss or ally is killed.");
@@ -251,6 +255,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new BotMoralePatch());
         EnablePatch(new BotSuppressionPatch());
         EnablePatch(new BotSquadMoralePatch());
+        EnablePatch(new BotVoiceConversationPatch());
+        EnablePatch(new BotKillVoicePatch());
+        EnablePatch(new BotGrenadeThrowVoicePatch());
         EnablePatch(new BotNoAmmoSelectorPatch());
         EnablePatch(new BotPreventDrySlotSwitchPatch());
         EnablePatch(new BotOutOfAmmoPatch());
