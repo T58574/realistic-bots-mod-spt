@@ -16,7 +16,7 @@ public static class BotSpawnEffectsPatch
 
     private static void Postfix(BotOwner __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableSpawnEffects.Value)
         {
             return;
         }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Text;
 using DrakiaXYZ.BigBrain.Brains;
 using EFT;
@@ -26,6 +25,14 @@ public static class BotCombatSoundTracker
     private const float EventLifetimeSec = 24f;
     private static readonly List<SoundEvent> Events = new(MaxEvents);
     private static readonly object LockObj = new();
+
+    public static void Clear()
+    {
+        lock (LockObj)
+        {
+            Events.Clear();
+        }
+    }
 
     public static void RecordGunshot(Vector3 position, bool isLoud)
     {
@@ -133,17 +140,25 @@ public static class BotRoamController
     }
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, RoamState> States = new();
+    private static readonly BotIdStateStore<RoamState> States = new();
 
     private static bool IsPmcOrEliteRole(string lowerRole) =>
         lowerRole is "pmcbear" or "pmcusec" or "exusec" or "pmcbot" or "arenafighterevent";
 
     public static bool ShouldRoam(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
-            || !RealisticBotsClientPlugin.EnableTacticalRoam.Value
+        if (!ModCompatibility.AllowTacticalRoam
             || bot == null
             || bot.IsDead)
+        {
+            return false;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Fast-path throttle BEFORE touching IL2CPP bot.Memory.GoalEnemy every frame when not roaming!
+        if (!state.IsRoaming && state.Initialized && now < state.NextEvalTime)
         {
             return false;
         }
@@ -151,17 +166,16 @@ public static class BotRoamController
         if (bot.Memory?.GoalEnemy != null || BotFleeController.HasActiveIntent(bot))
         {
             StopRoam(bot, 4f);
+            state.NextEvalTime = now + 0.8f;
             return false;
         }
 
-        var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
         if (!state.Initialized)
         {
             state.Initialized = true;
             state.AnchorPos = bot.Position;
             state.StationarySince = now;
-            state.CooldownUntil = now + 2.5f + (float)(Rng.NextDouble() * 3.0);
+            state.CooldownUntil = now + 6.0f + (float)(Rng.NextDouble() * 6.0);
             state.IsPmcOrElite = IsPmcOrEliteRole(BotFleeController.GetLowerRole(bot));
         }
 
@@ -172,20 +186,15 @@ public static class BotRoamController
                 return true;
             }
 
-            StopRoam(bot, 6f + (float)(Rng.NextDouble() * 5.0));
+            StopRoam(bot, 18f + (float)(Rng.NextDouble() * 10.0));
             return false;
         }
 
-        // Throttle idle roam evaluation to 2 Hz (BigBrain polls IsActive() every frame).
-        if (now < state.NextEvalTime)
-        {
-            return false;
-        }
+        state.NextEvalTime = now + 0.8f;
 
-        state.NextEvalTime = now + 0.5f;
-
-        // Only roam when reasonably out of combat.
-        if (bot.Memory != null && !bot.Memory.IsPeace && BotFleeController.GetCalmDuration(bot) < 7.0f)
+        // Only roam when genuinely out of combat (never pull bots away from an active or recent fight!).
+        var calmDuration = BotFleeController.GetCalmDuration(bot);
+        if (calmDuration < 12.0f || (bot.Memory != null && !bot.Memory.IsPeace))
         {
             state.AnchorPos = bot.Position;
             state.StationarySince = now;
@@ -198,7 +207,7 @@ public static class BotRoamController
         }
 
         // Track how long this bot has been sitting in the same small room/spot.
-        if ((bot.Position - state.AnchorPos).sqrMagnitude > 12.25f) // > 3.5m moved
+        if ((bot.Position - state.AnchorPos).sqrMagnitude > 16f) // > 4.0m moved
         {
             state.AnchorPos = bot.Position;
             state.StationarySince = now;
@@ -212,39 +221,39 @@ public static class BotRoamController
             return true;
         }
 
-        // Priority 1: PMCs (and nearby scavs) investigate live gunfire instead of sitting in a corner.
+        // Priority 1: Calm PMCs (and nearby scavs) occasionally investigate nearby gunfire instead of camping.
         if (now >= state.NextGunfireInvestigateTime)
         {
-            var hearMaxDist = isPmc ? 85f : 38f;
-            if (BotCombatSoundTracker.TryGetNearestRecentGunshot(bot.Position, hearMaxDist, 14f, out var gunshotPos))
+            var hearMaxDist = isPmc ? 65f : 26f;
+            if (BotCombatSoundTracker.TryGetNearestRecentGunshot(bot.Position, hearMaxDist, 16f, out var gunshotPos))
             {
-                if (TryPickApproachPoint(bot, gunshotPos, 11f, 19f, out var approachPos))
+                if (TryPickApproachPoint(bot, gunshotPos, 14f, 22f, out var approachPos))
                 {
                     StartRoam(bot, state, approachPos, gunshotPos, isGunfire: true, now);
                     return true;
                 }
 
-                // Back off briefly if approach NavMesh probe failed so we don't retry immediately.
-                state.NextGunfireInvestigateTime = now + 4f;
+                // Back off if approach NavMesh probe failed so we don't retry immediately.
+                state.NextGunfireInvestigateTime = now + 8f;
             }
         }
 
-        // Priority 2: Anti-camping roam when stationary too long (PMCs: 5.5s, Scavs: 11s).
-        var campThreshold = isPmc ? 5.5f : 11.0f;
+        // Priority 2: Anti-camping roam ONLY when stationary too long (PMCs: 22s, Scavs: 32s).
+        var campThreshold = isPmc ? 22.0f : 32.0f;
         if (now - state.StationarySince < campThreshold)
         {
             return false;
         }
 
         var minDist = isPmc ? 16f : 14f;
-        var maxDist = isPmc ? 52f : 34f;
+        var maxDist = isPmc ? 45f : 30f;
         if (TryPickRoamWaypoint(bot, state.LastDestination, minDist, maxDist, out var waypoint))
         {
             StartRoam(bot, state, waypoint, waypoint, isGunfire: false, now);
             return true;
         }
 
-        state.CooldownUntil = now + 5f;
+        state.CooldownUntil = now + 10f;
         return false;
     }
 
@@ -254,7 +263,7 @@ public static class BotRoamController
         focusPos = Vector3.zero;
         isGunfire = false;
 
-        if (bot != null && States.TryGetValue(bot, out var state) && state.IsRoaming)
+        if (bot != null && States.TryGet(bot, out var state) && state.IsRoaming)
         {
             destination = state.Destination;
             focusPos = state.FocusPos;
@@ -267,7 +276,7 @@ public static class BotRoamController
 
     public static void StopRoam(BotOwner bot, float cooldownSec)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -290,10 +299,14 @@ public static class BotRoamController
         state.Destination = destination;
         state.FocusPos = focusPos;
         state.IsInvestigatingGunfire = isGunfire;
-        state.RoamUntil = now + (isGunfire ? 24f : 22f);
+        state.RoamUntil = now + (isGunfire ? 20f : 18f);
         if (isGunfire)
         {
-            state.NextGunfireInvestigateTime = now + 15f;
+            state.NextGunfireInvestigateTime = now + 35f;
+            if (ModCompatibility.AllowVoiceChatterAndBanter && Rng.NextDouble() < 0.65)
+            {
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.InvestigateNoise, 12f);
+            }
         }
 
         if (RealisticBotsClientPlugin.DebugLogging.Value)
@@ -313,13 +326,12 @@ public static class BotRoamController
             return false;
         }
 
-        var leader = group.Member(0);
-        if (leader == null || leader.IsDead || ReferenceEquals(leader, bot))
+        if (group.Member(0) is not BotOwner leader || leader.IsDead || ReferenceEquals(leader, bot))
         {
             return false;
         }
 
-        if (!States.TryGetValue(leader, out var leaderState) || !leaderState.IsRoaming)
+        if (!States.TryGet(leader, out var leaderState) || !leaderState.IsRoaming)
         {
             return false;
         }
@@ -511,6 +523,7 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
         _arriveTime = -1f;
         _lastProgressTime = Time.time;
         _lastProgressPos = BotOwner != null ? BotOwner.Position : Vector3.zero;
+        BotFleeController.EnsureStandingUp(BotOwner);
     }
 
     public override void Stop()
@@ -519,8 +532,10 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
         {
             if (BotOwner != null && !BotOwner.IsDead)
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.Sprint(false, false);
                 BotOwner.Mover?.SetPose(1f);
+                BotOwner.MovementResume();
             }
         }
         catch
@@ -538,18 +553,18 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
 
         var now = Time.time;
 
-        // Instant yield to combat on any sighted or close visible hostile (raycast throttled to 4 Hz).
+        // Instant yield to combat on any sighted enemy or visible hostile within 32m (~1.8 Hz raycast).
         if (BotOwner.Memory?.GoalEnemy != null)
         {
             BotOwner.Mover?.Sprint(false, false);
-            BotRoamController.StopRoam(BotOwner, 5f);
+            BotRoamController.StopRoam(BotOwner, 12f);
             return;
         }
 
         if (now >= _nextThreatScanTime)
         {
-            _nextThreatScanTime = now + 0.25f;
-            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 18f, out var closePos, out _))
+            _nextThreatScanTime = now + 0.55f;
+            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 32f, out var closePos, out _))
             {
                 if (closePos != Vector3.zero)
                 {
@@ -557,7 +572,7 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
                 }
 
                 BotOwner.Mover?.Sprint(false, false);
-                BotRoamController.StopRoam(BotOwner, 5f);
+                BotRoamController.StopRoam(BotOwner, 12f);
                 return;
             }
         }
@@ -569,11 +584,12 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
 
         var distSq = (BotOwner.Position - dest).sqrMagnitude;
 
-        if (distSq <= 6.25f) // Within 2.5m of waypoint -> pause briefly and scan the angle.
+        if (distSq <= 6.25f) // Within 2.5m of waypoint -> hold position and scan the angle.
         {
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.Sprint(false, false);
             BotOwner.Mover?.Stop();
-            BotOwner.Mover?.SetPose(isGunfire ? 0.4f : 1f);
+            BotOwner.Mover?.SetPose(isGunfire ? 0.5f : 1f);
 
             if (focusPos != Vector3.zero && (focusPos - BotOwner.Position).sqrMagnitude > 4f)
             {
@@ -586,10 +602,11 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
                 return;
             }
 
-            if (now - _arriveTime >= (isGunfire ? 3.5f : 2.2f))
+            if (now - _arriveTime >= (isGunfire ? 5.0f : 4.0f))
             {
                 BotOwner.Mover?.SetPose(1f);
-                BotRoamController.StopRoam(BotOwner, isGunfire ? 6f : 7f);
+                BotOwner.MovementResume();
+                BotRoamController.StopRoam(BotOwner, isGunfire ? 18f : 20f);
             }
 
             return;
@@ -600,12 +617,13 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
 
         if (now >= _nextMoveTime)
         {
-            _nextMoveTime = now + 2.2f;
+            _nextMoveTime = now + 2.4f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(dest, false, 1.8f, true, false, false, false);
 
-            // Tactical pacing: jog/sprint across long distances (>20m), slow to alert walk approaching target.
-            var shouldSprint = distSq > 20f * 20f;
+            // Tactical pacing: jog across long stretches (>28m), alert combat walk approaching cover/gunfire.
+            var shouldSprint = distSq > 28f * 28f;
             if (shouldSprint)
             {
                 var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
@@ -624,7 +642,7 @@ public sealed class RealisticBotsTacticalRoamLogic : CustomLogic
         {
             // Stuck on a closed door or blocked nav link -> drop waypoint cleanly and pick another later.
             BotOwner.Mover?.Sprint(false, false);
-            BotRoamController.StopRoam(BotOwner, 4f);
+            BotRoamController.StopRoam(BotOwner, 10f);
         }
     }
 }

@@ -37,7 +37,7 @@ public sealed class RealisticBotsMoraleLayer : CustomLayer
 
     public override bool IsActive()
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || BotOwner == null || BotOwner.IsDead)
+        if (!ModCompatibility.ShouldRunBotAi || BotOwner == null || BotOwner.IsDead)
         {
             return false;
         }
@@ -117,8 +117,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             if (BotOwner != null && !BotOwner.IsDead)
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.Sprint(false, false);
                 BotOwner.Mover?.SetPose(1f);
+                BotOwner.MovementResume();
             }
         }
         catch
@@ -332,6 +334,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.0f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(target.NavPos, false, 1.5f, true, false, false, false);
             BotOwner.Mover?.Sprint(!isCalmUpgrade, false);
@@ -440,6 +443,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.0f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(target.NavPos, false, 1.5f, true, false, false, false);
             // Don't sprint on blacked legs unless on painkillers.
@@ -461,44 +465,77 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void UpdateRepackMags(float now)
     {
-        // Cancel immediately on ANY enemy contact or close visible hostile (4 Hz raycast)!
-        if (BotOwner.Memory?.GoalEnemy != null)
+        // Cancel immediately on enemy contact (dry cover-repack only aborts if enemy is visible or closes <16m).
+        var isDry = BotFleeController.IsDryDisengaged(BotOwner);
+        var goal = BotOwner.Memory?.GoalEnemy;
+        if (goal != null && (!isDry || goal.IsVisible || goal.Distance < 16f))
         {
-            BotOwner.Mover?.SetPose(1f);
-            BotFleeController.ClearIntent(BotOwner);
-            BotFleeController.ReengageRememberedThreat(BotOwner);
+            FinishOrAbortRepack(interrupted: true);
             return;
         }
 
         if (now >= _nextThreatScanTime)
         {
-            _nextThreatScanTime = now + 0.25f;
-            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 16f, out _, out _))
+            _nextThreatScanTime = now + 0.50f;
+            if (BotFleeController.HasCloseVisibleEnemy(BotOwner, isDry ? 18f : 22f, out _, out _))
             {
-                BotOwner.Mover?.SetPose(1f);
-                BotFleeController.ClearIntent(BotOwner);
-                BotFleeController.ReengageRememberedThreat(BotOwner);
+                FinishOrAbortRepack(interrupted: true);
                 return;
             }
         }
 
+        BotFleeController.EnsureStandingUp(BotOwner);
         BotOwner.Mover?.Sprint(false, false);
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
 
-        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 45f, out var watchPos))
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 30f, out var watchPos))
         {
             BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
         }
 
         if (now >= _nextRepackRoundTime)
         {
-            _nextRepackRoundTime = now + 0.65f;
+            _nextRepackRoundTime = now + 0.45f;
             if (!BotWeaponScavenger.TryRepackOneRound(BotOwner))
             {
-                BotOwner.Mover?.SetPose(1f);
-                BotFleeController.ClearIntent(BotOwner);
+                FinishOrAbortRepack(interrupted: false);
             }
+        }
+    }
+
+    private void FinishOrAbortRepack(bool interrupted)
+    {
+        BotFleeController.EnsureStandingUp(BotOwner);
+        BotOwner.Mover?.SetPose(1f);
+        BotOwner.MovementResume();
+
+        if (BotFleeController.IsDryDisengaged(BotOwner))
+        {
+            if (BotFleeController.HasAnyAmmoLeft(BotOwner, forceRefresh: true))
+            {
+                BotFleeController.ClearIntent(BotOwner, clearDryState: true);
+                BotVoiceMap.TrySpeak(BotOwner, VoiceSituation.BackInFight, 5f, force: true);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
+                return;
+            }
+
+            if (interrupted)
+            {
+                BotNoAmmoSelectorPatch.HandleCompletelyDryBot(BotOwner, BotOwner.WeaponManager?.Selector);
+            }
+            else
+            {
+                BotFleeController.ContinueDryBehavior(BotOwner);
+            }
+
+            return;
+        }
+
+        BotFleeController.ClearIntent(BotOwner);
+        if (interrupted)
+        {
+            BotFleeController.ReengageRememberedThreat(BotOwner);
         }
     }
 
@@ -515,6 +552,49 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
             if (_exfilHoldActive)
             {
+                // If an enemy approaches while holding at an extract/unspawn point, break hold instead of sitting like a statue!
+                if (now >= _nextThreatScanTime)
+                {
+                    _nextThreatScanTime = now + 0.65f;
+                    if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 22f, out var closePos, out _))
+                    {
+                        _exfilHoldActive = false;
+                        BotFleeController.EnsureStandingUp(BotOwner);
+                        BotOwner.Mover?.SetPose(1f);
+                        BotOwner.MovementResume();
+                        BotFleeController.MarkExfilFailed(BotOwner, exfilPos);
+
+                        // If cornered point-blank at an extract with a melee weapon, fight back instead of running into a dead-end wall.
+                        if (BotFleeController.IsDryDisengaged(BotOwner)
+                            && (closePos - BotOwner.Position).sqrMagnitude <= 7.5f * 7.5f
+                            && BotFleeController.TryTriggerDesperateMeleeRush(
+                                BotOwner,
+                                BotOwner.WeaponManager?.Selector,
+                                BotFleeController.GetLowerRole(BotOwner),
+                                corneredAtExtract: true))
+                        {
+                            return;
+                        }
+
+                        BotFleeController.TriggerFlee(BotOwner, closePos, 8f, "threat approached extract hold");
+                        return;
+                    }
+                }
+
+                // Ensure dry bots actually switched to melee instead of holding an empty rifle.
+                if (BotFleeController.IsDryDisengaged(BotOwner)
+                    && BotOwner.WeaponManager?.CurrentWeapon != null)
+                {
+                    try
+                    {
+                        BotOwner.WeaponManager?.Selector?.ChangeToMelee();
+                    }
+                    catch
+                    {
+                        // Ignore melee switch failure.
+                    }
+                }
+
                 if (now >= _nextExfilExtendTime)
                 {
                     _nextExfilExtendTime = now + 15f;
@@ -523,7 +603,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
                 // If dry and someone drops a loaded gun nearby, still allow rearming.
                 if (BotFleeController.IsDryDisengaged(BotOwner)
-                    && RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+                    && ModCompatibility.AllowCorpseWeaponScavenge
                     && now >= _nextOpportunisticScavengeTime)
                 {
                     _nextOpportunisticScavengeTime = now + 8.0f;
@@ -576,7 +656,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         // While dry and heading to extract, opportunistically grab a loaded weapon passed en route!
         if (BotFleeController.IsDryDisengaged(BotOwner)
-            && RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+            && ModCompatibility.AllowCorpseWeaponScavenge
             && now >= _nextOpportunisticScavengeTime)
         {
             _nextOpportunisticScavengeTime = now + 6.0f;
@@ -591,6 +671,7 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         if (now >= _nextMoveTime)
         {
             _nextMoveTime = now + 2.5f;
+            BotFleeController.EnsureStandingUp(BotOwner);
             BotOwner.Mover?.SetPose(1f);
             BotOwner.Mover?.GoToPoint(exfilPos, false, 2.5f, true, false, false, false);
             var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
@@ -658,12 +739,14 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             var stillUsing = BotOwner.Medecine?.Using == true;
             var elapsed = now - _healStartTime;
 
-            // Abort promptly if heal never actually started (fixes 9s AFK crouch freeze!) or after 6.5s max.
-            if ((!stillUsing && elapsed >= 1.1f) || elapsed >= 6.5f)
+            // Abort promptly if heal never actually started (prevents post-kill AFK crouch freeze!) or after 5.0s max.
+            if ((!stillUsing && elapsed >= 0.95f) || elapsed >= 5.0f)
             {
                 _healStarted = false;
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
-                BotFleeController.SetHealCooldown(BotOwner, 16f);
+                BotOwner.MovementResume();
+                BotFleeController.SetHealCooldown(BotOwner, 18f);
                 BotFleeController.ClearIntent(BotOwner, clearCrippledState: true);
                 BotFleeController.ReengageRememberedThreat(BotOwner);
             }
@@ -673,7 +756,11 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         var threatPos = BotFleeController.GetTargetPosition(BotOwner);
         var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
-        var farEnough = (BotOwner.Position - threatPos).sqrMagnitude >= fleeDist * fleeDist * 0.55f;
+        var isAlreadyCalm = BotFleeController.GetCalmDuration(BotOwner) >= 4.0f;
+        var medStatus = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
+        var farEnough = isAlreadyCalm
+            || medStatus.NeedsPainkiller
+            || (BotOwner.Position - threatPos).sqrMagnitude >= fleeDist * fleeDist * 0.35f;
 
         if (farEnough)
         {
@@ -685,13 +772,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         if (now >= _nextMoveTime)
         {
-            _nextMoveTime = now + 2.5f;
-            if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, fleeDist * 0.75f, out var coverPos))
+            _nextMoveTime = now + 2.2f;
+            if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, Mathf.Max(10f, fleeDist * 0.50f), out var coverPos))
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
                 BotOwner.Mover?.GoToPoint(coverPos, false, 2.0f, true, false, false, false);
-                var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
-                BotOwner.Mover?.Sprint(!med.NeedsPainkiller, false);
+                BotOwner.Mover?.Sprint(!medStatus.NeedsPainkiller, false);
             }
             else
             {
@@ -702,11 +789,12 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
     private void BeginHealInCover(float now)
     {
+        BotFleeController.EnsureStandingUp(BotOwner);
         BotOwner.Mover?.Sprint(false, false);
         BotOwner.Mover?.Stop();
         BotOwner.Mover?.SetPose(0f);
 
-        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 35f, out var watchPos))
+        if (BotFleeController.TryGetRecentThreatPosition(BotOwner, 30f, out var watchPos))
         {
             BotOwner.Steering?.LookToPoint(watchPos + Vector3.up * 1.15f);
         }
@@ -715,12 +803,13 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             _healStarted = true;
             _healStartTime = now;
-            BotFleeController.ExtendIntent(BotOwner, 7.0f);
+            BotFleeController.ExtendIntent(BotOwner, 5.5f);
         }
         else
         {
             BotOwner.Mover?.SetPose(1f);
-            BotFleeController.SetHealCooldown(BotOwner, 14f);
+            BotOwner.MovementResume();
+            BotFleeController.SetHealCooldown(BotOwner, 16f);
             BotFleeController.ClearIntent(BotOwner);
             BotFleeController.ReengageRememberedThreat(BotOwner);
         }
@@ -756,15 +845,40 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         if (now >= _nextMoveTime)
         {
-            _nextMoveTime = now + 2.5f;
+            _nextMoveTime = now + 2.2f;
             if (BotFleeController.TryPickCoverFleePoint(BotOwner, threatPos, fleeDist, out var coverPos))
             {
+                BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);
                 BotOwner.Mover?.GoToPoint(coverPos, false, 2.5f, true, false, false, false);
                 var med = BotMedSurvivalHelper.EvaluateMedicalState(BotOwner);
                 BotOwner.Mover?.Sprint(!med.NeedsPainkiller, false);
             }
             else if (BotFleeController.IsDryDisengaged(BotOwner))
+            {
+                BotFleeController.ContinueDryBehavior(BotOwner);
+            }
+            else if (BotFleeController.IsCrippledDisengaged(BotOwner))
+            {
+                BotFleeController.ContinueCrippledBehavior(BotOwner);
+            }
+            else
+            {
+                BotFleeController.ClearIntent(BotOwner);
+                BotFleeController.ReengageRememberedThreat(BotOwner);
+            }
+        }
+
+        // Stuck detection so fleeing bots never wedge against containers/boxes forever.
+        if ((BotOwner.Position - _lastProgressPos).sqrMagnitude > 2.25f)
+        {
+            _lastProgressPos = BotOwner.Position;
+            _lastProgressTime = now;
+        }
+        else if (now - _lastProgressTime > 4.5f)
+        {
+            _lastProgressTime = now;
+            if (BotFleeController.IsDryDisengaged(BotOwner))
             {
                 BotFleeController.ContinueDryBehavior(BotOwner);
             }

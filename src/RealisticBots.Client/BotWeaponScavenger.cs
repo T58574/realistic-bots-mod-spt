@@ -66,7 +66,27 @@ public static class BotWeaponScavenger
     }
 
     /// <summary>
-    /// Returns true if a specific equipped weapon has ammo in chamber/mag OR compatible ammo/mags in storage.
+    /// True when the weapon can be reloaded directly from loose cartridges in combat
+    /// (internal magazines, tube-fed shotguns, bolt-actions, break-action barrels).
+    /// External-magazine-only rifles and pistols (AK, M4, AS VAL, MP7, Glock, etc.) return false.
+    /// </summary>
+    public static bool SupportsInternalOrChamberReload(Weapon weapon)
+    {
+        if (weapon == null)
+        {
+            return false;
+        }
+
+        return weapon.SupportsInternalReload
+            || weapon.ReloadMode is Weapon.EReloadMode.InternalMagazine
+                or Weapon.EReloadMode.OnlyBarrel
+                or Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport;
+    }
+
+    /// <summary>
+    /// Returns true if a specific equipped weapon has ammo in chamber/mag OR immediately reloadable
+    /// compatible mags/ammo in TacticalVest/Pockets (EFT BotReload never reloads from Backpack, and
+    /// ExternalMagazine-only guns cannot reload from loose bullets in combat).
     /// Strictly excludes cartridges nested inside incompatible magazines and magazines seated in stashed weapons.
     /// </summary>
     public static bool HasAmmoForWeapon(BotOwner bot, Weapon weapon)
@@ -88,16 +108,20 @@ public static class BotWeaponScavenger
         }
 
         var singleList = new List<Weapon>(1) { weapon };
+        var allowLooseAmmo = SupportsInternalOrChamberReload(weapon);
         HashSet<string> calibers = null;
-        var cal = weapon.AmmoCaliber;
-        if (!string.IsNullOrEmpty(cal))
+        if (allowLooseAmmo)
         {
-            calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cal };
+            var cal = weapon.AmmoCaliber;
+            if (!string.IsNullOrEmpty(cal))
+            {
+                calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { cal };
+            }
         }
 
-        for (var i = 0; i < StorageSlots.Length; i++)
+        for (var i = 0; i < RigAndPocketSlots.Length; i++)
         {
-            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            var container = equipment.GetSlot(RigAndPocketSlots[i])?.ContainedItem;
             if (container == null)
             {
                 continue;
@@ -112,7 +136,7 @@ public static class BotWeaponScavenger
                         return true;
                     }
                 }
-                else if (item is Ammo ammo && IsLooseAmmo(ammo))
+                else if (allowLooseAmmo && item is Ammo ammo && IsLooseAmmo(ammo))
                 {
                     if (calibers != null && !string.IsNullOrEmpty(ammo.Caliber) && calibers.Contains(ammo.Caliber))
                     {
@@ -252,8 +276,9 @@ public static class BotWeaponScavenger
             return false;
         }
 
-        var lootItems = Singleton<GameWorld>.Instance?.LootItems;
-        if (lootItems == null || lootItems.Count == 0)
+        var corpses = BotLootIndex.GetCorpses();
+        var looseWeapons = BotLootIndex.GetLooseWeaponsAndAmmo();
+        if (corpses.Count == 0 && looseWeapons.Count == 0)
         {
             return false;
         }
@@ -269,7 +294,7 @@ public static class BotWeaponScavenger
                 {
                     botWeapons ??= new List<Weapon>(3);
                     botWeapons.Add(w);
-                    if (!string.IsNullOrEmpty(w.AmmoCaliber))
+                    if (SupportsInternalOrChamberReload(w) && !string.IsNullOrEmpty(w.AmmoCaliber))
                     {
                         botCalibers ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         botCalibers.Add(w.AmmoCaliber);
@@ -281,44 +306,40 @@ public static class BotWeaponScavenger
         var botPos = bot.Position;
         var maxDistSq = maxRadius * maxRadius;
         var bestScore = float.NegativeInfinity;
-        var count = lootItems.Count;
 
-        for (var i = 0; i < count; i++)
+        EvaluateWeaponCandidates(corpses, botPos, threatPos, maxDistSq, failedIds, botWeapons, botCalibers, ref bestScore, ref bestTarget);
+        EvaluateWeaponCandidates(looseWeapons, botPos, threatPos, maxDistSq, failedIds, botWeapons, botCalibers, ref bestScore, ref bestTarget);
+
+        return bestTarget != null;
+    }
+
+    private static void EvaluateWeaponCandidates(
+        IReadOnlyList<BotLootIndex.Entry> entries,
+        Vector3 botPos,
+        Vector3 threatPos,
+        float maxDistSq,
+        HashSet<string> failedIds,
+        List<Weapon> botWeapons,
+        HashSet<string> botCalibers,
+        ref float bestScore,
+        ref ScavengeTarget bestTarget)
+    {
+        for (var i = 0; i < entries.Count; i++)
         {
-            LootItem loot;
-            try
-            {
-                loot = lootItems.GetByIndex(i);
-            }
-            catch
+            var entry = entries[i];
+            if (failedIds != null && failedIds.Contains(entry.Id))
             {
                 continue;
             }
 
-            if (loot == null || (loot is not Corpse && loot.Item is not (Weapon or Magazine or Ammo)))
-            {
-                continue;
-            }
-
-            if (loot.gameObject == null || !loot.gameObject.activeInHierarchy)
-            {
-                continue;
-            }
-
-            var itemId = loot.ItemId ?? loot.name;
-            if (failedIds != null && failedIds.Contains(itemId))
-            {
-                continue;
-            }
-
-            var pos = loot.transform.position;
+            var pos = entry.Position;
             var dSq = (pos - botPos).sqrMagnitude;
             if (dSq > maxDistSq)
             {
                 continue;
             }
 
-            // Skip items that cannot beat bestScore before corpse inspection or NavMesh queries.
+            // Skip items that cannot beat bestScore before IL2CPP corpse inspection or NavMesh queries.
             var dist = Mathf.Sqrt(dSq);
             if (-dist + 30f <= bestScore)
             {
@@ -331,16 +352,22 @@ public static class BotWeaponScavenger
                 continue;
             }
 
+            var loot = entry.Loot;
+            if (loot == null || loot.gameObject == null || !loot.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
             ScavengeKind kind = ScavengeKind.None;
             Weapon foundWeapon = null;
             Item foundAmmo = null;
             Corpse foundCorpse = null;
 
-            if (loot is Corpse corpse)
+            if (entry.Corpse != null)
             {
-                if (TryInspectCorpse(corpse, botWeapons, botCalibers, out foundWeapon, out foundAmmo))
+                if (TryInspectCorpse(entry.Corpse, botWeapons, botCalibers, out foundWeapon, out foundAmmo))
                 {
-                    foundCorpse = corpse;
+                    foundCorpse = entry.Corpse;
                     kind = foundWeapon != null ? ScavengeKind.CorpseWeapon : ScavengeKind.CorpseAmmo;
                 }
             }
@@ -389,7 +416,7 @@ public static class BotWeaponScavenger
             bestScore = score;
             bestTarget = new ScavengeTarget
             {
-                Id = itemId,
+                Id = entry.Id,
                 Kind = kind,
                 NavPos = navHit.position,
                 Corpse = foundCorpse,
@@ -398,8 +425,6 @@ public static class BotWeaponScavenger
                 TargetAmmoOrMag = foundAmmo
             };
         }
-
-        return bestTarget != null;
     }
 
     /// <summary>
@@ -420,8 +445,8 @@ public static class BotWeaponScavenger
         }
 
         var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
-        var lootItems = Singleton<GameWorld>.Instance?.LootItems;
-        if (equipment == null || lootItems == null || lootItems.Count == 0)
+        var corpses = BotLootIndex.GetCorpses();
+        if (equipment == null || corpses.Count == 0)
         {
             return false;
         }
@@ -434,7 +459,7 @@ public static class BotWeaponScavenger
         var currentArmorClass = currentArmor != null ? GetMaxArmorClass(currentArmor) : 0;
 
         var primary = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem as Weapon;
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        var role = BotFleeController.GetLowerRole(bot);
         var isWeakScavGun = BotFleeController.IsCowardRole(role)
             && (primary == null || primary.GetMaxMagazineCount() <= 10);
 
@@ -446,33 +471,23 @@ public static class BotWeaponScavenger
         var botPos = bot.Position;
         var maxDistSq = maxRadius * maxRadius;
         var bestDistSq = maxDistSq;
-        var count = lootItems.Count;
 
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < corpses.Count; i++)
         {
-            LootItem loot;
-            try
-            {
-                loot = lootItems.GetByIndex(i);
-            }
-            catch
+            var entry = corpses[i];
+            if (failedIds != null && failedIds.Contains(entry.Id))
             {
                 continue;
             }
 
-            if (loot is not Corpse corpse || !corpse.gameObject.activeInHierarchy)
-            {
-                continue;
-            }
-
-            var id = corpse.ItemId ?? corpse.name;
-            if (failedIds != null && failedIds.Contains(id))
-            {
-                continue;
-            }
-
-            var dSq = (corpse.transform.position - botPos).sqrMagnitude;
+            var dSq = (entry.Position - botPos).sqrMagnitude;
             if (dSq > bestDistSq)
+            {
+                continue;
+            }
+
+            var corpse = entry.Corpse;
+            if (corpse == null || corpse.gameObject == null || !corpse.gameObject.activeInHierarchy)
             {
                 continue;
             }
@@ -489,12 +504,12 @@ public static class BotWeaponScavenger
                 if (corpseArmor != null
                     && GetArmorDurabilityRatio(corpseArmor) >= 0.55f
                     && (currentArmor == null || GetArmorDurabilityRatio(currentArmor) < 0.25f || GetMaxArmorClass(corpseArmor) > currentArmorClass)
-                    && NavMesh.SamplePosition(corpse.transform.position, out var navHit, 4f, NavMesh.AllAreas))
+                    && NavMesh.SamplePosition(entry.Position, out var navHit, 4f, NavMesh.AllAreas))
                 {
                     bestDistSq = dSq;
                     upgradeTarget = new ScavengeTarget
                     {
-                        Id = id,
+                        Id = entry.Id,
                         Kind = ScavengeKind.CorpseArmorUpgrade,
                         NavPos = navHit.position,
                         Corpse = corpse,
@@ -511,12 +526,12 @@ public static class BotWeaponScavenger
                 if (corpseEq.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is Weapon corpseGun
                     && IsWeaponLoaded(corpseGun)
                     && corpseGun.GetMaxMagazineCount() >= 20
-                    && NavMesh.SamplePosition(corpse.transform.position, out var navHit, 4f, NavMesh.AllAreas))
+                    && NavMesh.SamplePosition(entry.Position, out var navHit, 4f, NavMesh.AllAreas))
                 {
                     bestDistSq = dSq;
                     upgradeTarget = new ScavengeTarget
                     {
-                        Id = id,
+                        Id = entry.Id,
                         Kind = ScavengeKind.CorpseWeapon,
                         NavPos = navHit.position,
                         Corpse = corpse,
@@ -801,10 +816,11 @@ public static class BotWeaponScavenger
                 // PMCs try stashing their dry primary weapon into their backpack first if space permits.
                 if (isPmcLike && !IsWeaponLoaded(existingPrimary) && equipment.GetSlot(EquipmentSlot.Backpack)?.ContainedItem is CompoundItem backpack)
                 {
+                    var backpackTargets = new List<CompoundItem>(1) { backpack };
                     var stashOp = ItemManipulator.QuickFindAppropriatePlace(
                         existingPrimary,
                         invController,
-                        [backpack],
+                        backpackTargets,
                         ItemManipulator.EMoveItemOrder.PickUp,
                         true);
 
@@ -1103,7 +1119,8 @@ public static class BotWeaponScavenger
         }
 
         // STRICT simulate: true!
-        var op = ItemManipulator.QuickFindAppropriatePlace(item, invController, targets, ItemManipulator.EMoveItemOrder.PickUp, true);
+        var il2CppTargets = targets;
+        var op = ItemManipulator.QuickFindAppropriatePlace(item, invController, il2CppTargets, ItemManipulator.EMoveItemOrder.PickUp, true);
         if (op.Failed)
         {
             onDone?.Invoke(false);
@@ -1122,6 +1139,7 @@ public static class BotWeaponScavenger
     {
         try
         {
+            BotGearPerception.Invalidate(bot);
             var selector = bot.WeaponManager?.Selector;
             bot.WeaponManager?.UpdateWeaponsList();
             if (selector != null)
@@ -1135,7 +1153,12 @@ public static class BotWeaponScavenger
                     return;
                 }
 
-                selector.IsWeaponReady = false;
+                // Never clobber an active hand transition (can leave IsWeaponReady stuck false!).
+                if (selector.IsChanging)
+                {
+                    return;
+                }
+
                 if (!selector.TryChangeToSlot(slot, slot == EquipmentSlot.FirstPrimaryWeapon, null))
                 {
                     selector.SetSlotItem(new Callback<IHandsController>(selector.OnWeaponTaken), true);
@@ -1217,7 +1240,9 @@ public static class BotWeaponScavenger
 
         for (var i = 0; i < StorageSlots.Length; i++)
         {
-            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            var slot = StorageSlots[i];
+            var isReloadableSlot = slot is EquipmentSlot.TacticalVest or EquipmentSlot.Pockets;
+            var container = equipment.GetSlot(slot)?.ContainedItem;
             if (container == null)
             {
                 continue;
@@ -1225,7 +1250,7 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
+                if (isReloadableSlot && item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
                 {
                     partialMags ??= new List<Magazine>(4);
                     partialMags.Add(mag);

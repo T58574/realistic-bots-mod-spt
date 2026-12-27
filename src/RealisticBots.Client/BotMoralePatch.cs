@@ -27,7 +27,7 @@ public static class BotMoralePatch
 
     private static void Postfix(BotMemory __instance, DamageInfo damageInfo)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableCombatMorale.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableCombatMorale.Value)
         {
             return;
         }

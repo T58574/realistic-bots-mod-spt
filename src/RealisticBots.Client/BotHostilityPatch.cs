@@ -14,7 +14,7 @@ public static class BotPmcFactionHostilityPatch
 {
     private static void Postfix(BotsGroup __instance, IPlayer player, ref bool __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnablePmcFactionHostility.Value
             || __result
             || __instance == null

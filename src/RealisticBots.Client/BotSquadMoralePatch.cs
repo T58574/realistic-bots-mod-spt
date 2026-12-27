@@ -16,7 +16,7 @@ public static class BotSquadMoralePatch
 
     private static void Postfix(BotsGroup __instance, BotOwner ally)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableAllyDeathMorale.Value)
         {
             return;
         }
@@ -25,6 +25,8 @@ public static class BotSquadMoralePatch
         {
             return;
         }
+
+        BotLootIndex.NotifyDeathOccurred();
 
         try
         {

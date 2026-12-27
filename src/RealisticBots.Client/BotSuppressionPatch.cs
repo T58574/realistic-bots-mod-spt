@@ -25,7 +25,7 @@ public static class BotSuppressionPatch
 
     private static void Postfix(BotMemory __instance, IPlayer source)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableCombatMorale.Value
             || !RealisticBotsClientPlugin.EnableSuppressionMorale.Value)
         {

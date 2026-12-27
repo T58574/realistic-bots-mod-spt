@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
@@ -25,6 +25,8 @@ public static class BotFleeController
         public bool WasHasEnemy;
         public float LastCombatTime;
         public float NextAmbientVoiceTime;
+        public float NextCombatVoiceTime;
+        public float StandoffSince;
         public bool HandledEmpty;
         public bool IsDryDisengaged;
         public bool IsCrippledDisengaged;
@@ -50,6 +52,10 @@ public static class BotFleeController
         public float NextCoverFireTime;
         public float NextPlayerPushTime;
 
+        // Desperate close-range melee rush state (dry + healthy + enemy <= 7.5m)
+        public float DesperateMeleeUntil;
+        public float NextDesperateMeleeTime;
+
         // Short-term combat memory (prevents amnesia after fleeing/healing/scavenging)
         public Vector3 LastKnownThreatPos;
         public float LastKnownThreatTime = -999f;
@@ -59,9 +65,41 @@ public static class BotFleeController
     private static float _nextGlobalPlayerPushTime;
 
     private static readonly System.Random Rng = new();
-    private static readonly ConditionalWeakTable<BotOwner, BotRuntimeState> States = new();
+    private static readonly BotIdStateStore<BotRuntimeState> States = new();
     private static readonly List<WeakReference<BotOwner>> ActiveBots = new();
+    private static readonly List<BotOwner> CachedActiveBots = new(40);
     private static readonly object ActiveBotsLock = new();
+    private static float _nextActiveBotsCacheTime;
+
+    public static void ResetRaid()
+    {
+        _nextGlobalPlayerPushTime = 0f;
+        _nextActiveBotsCacheTime = 0f;
+        CachedActiveBots.Clear();
+        lock (ActiveBotsLock)
+        {
+            ActiveBots.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Ensures a bot that went prone during combat (BotLay.IsLay) stands up cleanly
+    /// before moving or handing control back to vanilla BigBrain layers.
+    /// </summary>
+    public static void EnsureStandingUp(BotOwner bot)
+    {
+        try
+        {
+            if (bot?.BotLay != null && bot.BotLay.IsLay)
+            {
+                bot.BotLay.GetUp(false);
+            }
+        }
+        catch
+        {
+            // Keep locomotion resilient.
+        }
+    }
 
     [ThreadStatic]
     private static bool _inAmmoCheck;
@@ -89,7 +127,7 @@ public static class BotFleeController
             return string.Empty;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (state.CachedLowerRole != null)
         {
             return state.CachedLowerRole;
@@ -101,7 +139,7 @@ public static class BotFleeController
 
     public static float GetCalmDuration(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return 999f;
         }
@@ -111,17 +149,17 @@ public static class BotFleeController
 
     public static bool IsDryDisengaged(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && state.IsDryDisengaged;
+        return bot != null && States.TryGet(bot, out var state) && state.IsDryDisengaged;
     }
 
     public static bool IsCrippledDisengaged(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && state.IsCrippledDisengaged;
+        return bot != null && States.TryGet(bot, out var state) && state.IsCrippledDisengaged;
     }
 
     public static bool HasActiveIntent(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return false;
         }
@@ -153,7 +191,7 @@ public static class BotFleeController
 
     public static BotMoraleIntent GetActiveIntent(BotOwner bot)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return BotMoraleIntent.None;
         }
@@ -168,7 +206,7 @@ public static class BotFleeController
 
     public static Vector3 GetTargetPosition(BotOwner bot)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             return state.TargetPos;
         }
@@ -178,22 +216,22 @@ public static class BotFleeController
 
     public static ScavengeTarget GetScavengeTarget(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? state.ScavengeTarget : null;
+        return bot != null && States.TryGet(bot, out var state) ? state.ScavengeTarget : null;
     }
 
     public static MedScavengeTarget GetMedTarget(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? state.MedTarget : null;
+        return bot != null && States.TryGet(bot, out var state) ? state.MedTarget : null;
     }
 
     public static string GetExfilName(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) ? (state.ExfilName ?? string.Empty) : string.Empty;
+        return bot != null && States.TryGet(bot, out var state) ? (state.ExfilName ?? string.Empty) : string.Empty;
     }
 
     public static void MarkScavengeFailed(BotOwner bot, string targetId)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -211,7 +249,7 @@ public static class BotFleeController
 
     public static void MarkMedFailed(BotOwner bot, string targetId)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -229,7 +267,7 @@ public static class BotFleeController
 
     public static void MarkExfilFailed(BotOwner bot, Vector3 exfilPos)
     {
-        if (bot == null || !States.TryGetValue(bot, out var state))
+        if (bot == null || !States.TryGet(bot, out var state))
         {
             return;
         }
@@ -242,7 +280,7 @@ public static class BotFleeController
 
     public static void ExtendIntent(BotOwner bot, float extraSeconds)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             state.IntentUntil = Mathf.Max(state.IntentUntil, Time.time + extraSeconds);
         }
@@ -250,7 +288,7 @@ public static class BotFleeController
 
     public static void ClearIntent(BotOwner bot, bool clearDryState = false, bool clearCrippledState = false)
     {
-        if (bot != null && States.TryGetValue(bot, out var state))
+        if (bot != null && States.TryGet(bot, out var state))
         {
             state.Intent = BotMoraleIntent.None;
             state.IntentUntil = 0f;
@@ -319,6 +357,37 @@ public static class BotFleeController
     }
 
     /// <summary>
+    /// Zero-allocation cached list of alive bots refreshed at most every 0.25s on the Unity main thread.
+    /// Used by hot paths like ShootData friendly-fire checks to avoid per-shot GC allocations.
+    /// </summary>
+    public static IReadOnlyList<BotOwner> GetCachedActiveBots()
+    {
+        var now = Time.time;
+        if (now < _nextActiveBotsCacheTime)
+        {
+            return CachedActiveBots;
+        }
+
+        _nextActiveBotsCacheTime = now + 0.25f;
+        CachedActiveBots.Clear();
+        lock (ActiveBotsLock)
+        {
+            for (var i = ActiveBots.Count - 1; i >= 0; i--)
+            {
+                if (!ActiveBots[i].TryGetTarget(out var existing) || existing == null || existing.IsDead)
+                {
+                    ActiveBots.RemoveAt(i);
+                    continue;
+                }
+
+                CachedActiveBots.Add(existing);
+            }
+        }
+
+        return CachedActiveBots;
+    }
+
+    /// <summary>
     /// Cached, pure, recursion-free compatible-ammo check over bot equipment slots.
     /// NEVER calls BotReload.CanReload or BotWeaponInfo.CheckHaveAmmoForReload.
     /// </summary>
@@ -329,7 +398,7 @@ public static class BotFleeController
             return true;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         var now = Time.time;
         if (!forceRefresh && now - state.LastAmmoCheckTime < 2.0f)
         {
@@ -503,8 +572,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, bot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
             {
                 continue;
             }
@@ -514,7 +582,7 @@ public static class BotFleeController
                 return true;
             }
 
-            if (States.TryGetValue(member, out var mState) && mState.Intent != BotMoraleIntent.None
+            if (States.TryGet(member, out var mState) && mState.Intent != BotMoraleIntent.None
                 && (mState.TargetPos - point).sqrMagnitude < minDistSq)
             {
                 return true;
@@ -531,7 +599,7 @@ public static class BotFleeController
             return false;
         }
 
-        return !States.TryGetValue(bot, out var state) || Time.time >= state.NextHealTime;
+        return !States.TryGet(bot, out var state) || Time.time >= state.NextHealTime;
     }
 
     public static void SetHealCooldown(BotOwner bot, float seconds)
@@ -541,7 +609,7 @@ public static class BotFleeController
             return;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.NextHealTime = Mathf.Max(state.NextHealTime, Time.time + seconds);
     }
 
@@ -552,7 +620,7 @@ public static class BotFleeController
             return;
         }
 
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.LastKnownThreatPos = threatPos;
         state.LastKnownThreatTime = Time.time;
         if (threatPlayer != null)
@@ -570,17 +638,26 @@ public static class BotFleeController
         }
 
         var goal = bot.Memory?.GoalEnemy;
-        if (goal != null && goal.CurrPosition != Vector3.zero)
+        if (goal != null && goal.Person != null && goal.Person.HealthController?.IsAlive == true && goal.CurrPosition != Vector3.zero)
         {
             threatPos = goal.CurrPosition;
             RecordCombatMemory(bot, threatPos, goal.Person);
             return true;
         }
 
-        if (States.TryGetValue(bot, out var state)
+        if (States.TryGet(bot, out var state)
             && state.LastKnownThreatPos != Vector3.zero
             && Time.time - state.LastKnownThreatTime <= maxAgeSec)
         {
+            // Never keep staring at or setting danger points on an enemy we already killed!
+            if (state.LastKnownThreatPlayer != null && state.LastKnownThreatPlayer.HealthController?.IsAlive != true)
+            {
+                state.LastKnownThreatPos = Vector3.zero;
+                state.LastKnownThreatPlayer = null;
+                state.LastKnownThreatTime = -999f;
+                return false;
+            }
+
             threatPos = state.LastKnownThreatPos;
             return true;
         }
@@ -590,8 +667,8 @@ public static class BotFleeController
 
     /// <summary>
     /// Scans BOTH GoalEnemy and live EnemiesController.EnemyInfos for any hostile player/bot
-    /// within maxDist with unobstructed line-of-sight. Prevents bots from crouching passively
-    /// right in front of an attacker when vanilla GoalEnemy momentarily drops.
+    /// within maxDist with unobstructed line-of-sight. Checks distance before IL2CPP HealthController
+    /// queries to minimize interop overhead.
     /// </summary>
     public static bool HasCloseVisibleEnemy(BotOwner bot, float maxDist, out Vector3 enemyPos, out IPlayer enemyPlayer)
     {
@@ -607,10 +684,11 @@ public static class BotFleeController
         var headPos = botPos + Vector3.up * 1.25f;
 
         var goal = bot.Memory?.GoalEnemy;
-        if (goal != null && goal.Person != null && goal.Person.HealthController?.IsAlive == true)
+        if (goal != null && goal.Person != null)
         {
             var gp = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
             if ((gp - botPos).sqrMagnitude <= maxDistSq
+                && goal.Person.HealthController?.IsAlive == true
                 && !Physics.Linecast(headPos, gp + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
             {
                 enemyPos = gp;
@@ -630,7 +708,7 @@ public static class BotFleeController
         foreach (var kv in infos)
         {
             var person = kv.Key;
-            if (person == null || person.HealthController?.IsAlive != true)
+            if (person == null)
             {
                 continue;
             }
@@ -638,6 +716,11 @@ public static class BotFleeController
             var p = person.Position;
             var dSq = (p - botPos).sqrMagnitude;
             if (dSq > bestDistSq)
+            {
+                continue;
+            }
+
+            if (person.HealthController?.IsAlive != true)
             {
                 continue;
             }
@@ -691,7 +774,7 @@ public static class BotFleeController
 
     public static bool IsHoldingLineForAlly(BotOwner bot)
     {
-        return bot != null && States.TryGetValue(bot, out var state) && Time.time < state.HoldLineUntil;
+        return bot != null && States.TryGet(bot, out var state) && Time.time < state.HoldLineUntil;
     }
 
     public static bool TriggerFlee(BotOwner bot, Vector3 threatPos, float durationSec, string reason, bool healAfter = false)
@@ -702,7 +785,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
 
         // If this bot is actively covering a retreating squadmate, don't panic-flee unless forced to heal.
         if (!healAfter && !state.IsDryDisengaged && now < state.HoldLineUntil)
@@ -759,8 +842,7 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            var member = group.Member(i);
-            if (member == null || member.IsDead || ReferenceEquals(member, retreatingBot))
+            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, retreatingBot))
             {
                 continue;
             }
@@ -771,7 +853,7 @@ public static class BotFleeController
                 continue;
             }
 
-            var mState = States.GetOrCreateValue(member);
+            var mState = States.GetOrCreate(member);
             if (mState.IsDryDisengaged || mState.IsCrippledDisengaged || now < mState.NextCoverFireTime)
             {
                 continue;
@@ -806,7 +888,7 @@ public static class BotFleeController
 
         try
         {
-            var allyState = States.GetOrCreateValue(bestAlly);
+            var allyState = States.GetOrCreate(bestAlly);
             allyState.HoldLineUntil = now + 7.5f;
             allyState.NextCoverFireTime = now + 15f;
 
@@ -887,7 +969,7 @@ public static class BotFleeController
                 continue;
             }
 
-            var bState = States.GetOrCreateValue(bot);
+            var bState = States.GetOrCreate(bot);
             if (bState.IsDryDisengaged || bState.IsCrippledDisengaged || now < bState.NextPlayerPushTime)
             {
                 continue;
@@ -1031,7 +1113,7 @@ public static class BotFleeController
 
     public static bool MarkEmptyHandled(BotOwner bot)
     {
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (state.HandledEmpty)
         {
             return false;
@@ -1043,7 +1125,7 @@ public static class BotFleeController
 
     public static void ResetEmptyHandled(BotOwner bot)
     {
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.HandledEmpty = false;
         state.IsDryDisengaged = false;
         state.ScavengeTarget = null;
@@ -1062,17 +1144,57 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextTickTime)
         {
             return;
         }
 
-        state.NextTickTime = now + 1.5f;
+        state.NextTickTime = now + 1.45f + (bot.Id % 11) * 0.05f;
         RegisterBot(bot);
+        if (ModCompatibility.NeedsLootIndex)
+        {
+            BotLootIndex.TickIncremental();
+        }
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
+
+        // Safety net: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo,
+        // or a bot whose desperate melee rush timed out / lost its close target.
+        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
+            && !state.IsDryDisengaged
+            && !IsMeleeRushRole(role))
+        {
+            var isDesperateMeleeActive = state.DesperateMeleeUntil > 0f && bot.WeaponManager?.IsMelee == true;
+            if (isDesperateMeleeActive)
+            {
+                var goal = bot.Memory?.GoalEnemy;
+                var closeEnemy = goal != null
+                    && goal.Person?.HealthController?.IsAlive == true
+                    && (goal.CurrPosition != Vector3.zero
+                        ? (goal.CurrPosition - bot.Position).sqrMagnitude <= 15f * 15f
+                        : (goal.Person.Position - bot.Position).sqrMagnitude <= 15f * 15f);
+
+                if (now >= state.DesperateMeleeUntil || !closeEnemy)
+                {
+                    state.DesperateMeleeUntil = 0f;
+                    if (!HasAnyAmmoLeft(bot, forceRefresh: true))
+                    {
+                        HandleDryNonMeleeBot(bot, role);
+                        return;
+                    }
+                }
+            }
+            else if (bot.WeaponManager?.CurrentWeapon is EFT.InventoryLogic.Weapon curWeapon
+                && curWeapon.ChamberAmmoCount == 0
+                && curWeapon.GetCurrentMagazineCount() == 0
+                && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            {
+                BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
+                return;
+            }
+        }
 
         if (hasEnemy)
         {
@@ -1083,31 +1205,89 @@ public static class BotFleeController
                 RecordCombatMemory(bot, goal.CurrPosition, goal.Person);
             }
 
+            if (goal != null && !goal.IsVisible)
+            {
+                if (state.StandoffSince <= 0f)
+                {
+                    state.StandoffSince = now;
+                }
+            }
+            else
+            {
+                state.StandoffSince = 0f;
+            }
+
             if (RealisticBotsClientPlugin.EnableActiveTargetSwitching.Value)
             {
                 TrySwitchToCloserVisibleThreat(bot, goal);
             }
         }
+        else
+        {
+            state.StandoffSince = 0f;
+        }
 
         if (hasEnemy && !state.WasHasEnemy)
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.FirstContact, 12f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.FirstContact, 8f);
+            state.NextCombatVoiceTime = now + 7f + (float)(Rng.NextDouble() * 6.0);
         }
         else if (!hasEnemy && state.WasHasEnemy)
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.LostVisual, 15f);
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.LostVisual, 12f);
         }
 
         state.WasHasEnemy = hasEnemy;
 
-        if (!hasEnemy && !state.IsDryDisengaged && !state.IsCrippledDisengaged && now >= state.NextAmbientVoiceTime)
+        // Ongoing live combat chatter, boss war cries, and standoff taunts when enemy hides in cover.
+        if (hasEnemy
+            && !state.IsDryDisengaged
+            && !state.IsCrippledDisengaged
+            && ModCompatibility.AllowVoiceChatterAndBanter
+            && now >= state.NextCombatVoiceTime)
         {
-            if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
+            var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
+            var isBoss = BotVoiceMap.IsBossChatterRole(role);
+            var standoffDur = state.StandoffSince > 0f ? now - state.StandoffSince : 0f;
+
+            if (state.NextCombatVoiceTime > 0f)
             {
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.IdleAmbient, 20f);
+                VoiceSituation combatSituation;
+                if (standoffDur >= 5.5f && Rng.NextDouble() < 0.60)
+                {
+                    combatSituation = VoiceSituation.CombatTauntStandoff;
+                }
+                else if (isBoss)
+                {
+                    combatSituation = VoiceSituation.BossWarCry;
+                }
+                else
+                {
+                    combatSituation = VoiceSituation.CombatChatter;
+                }
+
+                BotVoiceMap.TrySpeak(bot, combatSituation, isBoss ? 6.5f : 8.5f);
             }
 
-            state.NextAmbientVoiceTime = now + 35f + (float)(Rng.NextDouble() * 40.0);
+            var baseMin = isBoss ? 7f : 9.5f;
+            var baseSpan = isBoss ? 6.5 : 8.5;
+            state.NextCombatVoiceTime = now + (baseMin + (float)(Rng.NextDouble() * baseSpan)) / freq;
+        }
+
+        // Organic patrol mumbling, muttering, coughing, and quiet tactical check-ins when out of combat.
+        if (!hasEnemy && !state.IsDryDisengaged && !state.IsCrippledDisengaged && now >= state.NextAmbientVoiceTime)
+        {
+            var freq = Mathf.Clamp(RealisticBotsClientPlugin.VoiceChatterFrequency.Value, 0.25f, 2.5f);
+            var chatterEnabled = ModCompatibility.AllowVoiceChatterAndBanter;
+
+            if (state.NextAmbientVoiceTime > 0f && RealisticBotsClientPlugin.EnableExpandedVoices.Value)
+            {
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.IdleAmbient, chatterEnabled ? 12f : 20f);
+            }
+
+            var minDelay = chatterEnabled ? 15f : 35f;
+            var spanDelay = chatterEnabled ? 17.0 : 40.0;
+            state.NextAmbientVoiceTime = now + (minDelay + (float)(Rng.NextDouble() * spanDelay)) / freq;
         }
 
         // Check if dry bot rearmed (via our scavenge or Looting Bots).
@@ -1149,18 +1329,20 @@ public static class BotFleeController
             }
         }
 
-        // Calm post-combat behaviors (only when out of combat >10s, healthy, and armed).
+        // Calm post-combat behaviors (only when genuinely out of combat, healthy, and armed).
         var calmDuration = now - state.LastCombatTime;
-        if (!hasEnemy && calmDuration >= 10f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
+        if (!hasEnemy && calmDuration >= 15f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
         {
-            // 1. Tactical magazine repacking in cover.
-            if (RealisticBotsClientPlugin.EnableTacticalMagRepack.Value
+            // 1. Tactical magazine repacking (only when truly calm >=18s and no enemies nearby; short 6s cap).
+            if (ModCompatibility.AllowTacticalMagRepack
+                && calmDuration >= 18f
                 && now >= state.NextRepackCheckTime
-                && BotWeaponScavenger.CanRepackAnyMag(bot))
+                && BotWeaponScavenger.CanRepackAnyMag(bot)
+                && !HasCloseVisibleEnemy(bot, 22f, out _, out _))
             {
-                state.NextRepackCheckTime = now + 22f;
+                state.NextRepackCheckTime = now + 35f;
                 state.Intent = BotMoraleIntent.RepackMags;
-                state.IntentUntil = now + 11f;
+                state.IntentUntil = now + 6.0f;
                 state.TargetPos = bot.Position;
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
@@ -1171,11 +1353,11 @@ public static class BotFleeController
             }
 
             // 2. Post-combat ruined armor / weak scav weapon upgrade from nearby corpse.
-            if (RealisticBotsClientPlugin.EnableCombatGearUpgrade.Value
+            if (ModCompatibility.AllowCombatGearUpgrade
                 && now >= state.NextUpgradeCheckTime
                 && BotWeaponScavenger.TryFindCombatUpgradeTarget(bot, 18f, state.FailedScavengeIds, out var upgradeTarget))
             {
-                state.NextUpgradeCheckTime = now + 35f;
+                state.NextUpgradeCheckTime = now + 45f;
                 state.ScavengeTarget = upgradeTarget;
                 state.Intent = BotMoraleIntent.CombatUpgrade;
                 state.IntentUntil = now + 16f;
@@ -1254,8 +1436,12 @@ public static class BotFleeController
 
             if (bestInfo != null && bot.Memory != null)
             {
-                bot.Memory.GoalEnemy = bestInfo;
                 var targetPos = bestInfo.Person != null ? bestInfo.Person.Position : bestInfo.CurrPosition;
+                if (bestInfo.IsVisible || bestInfo.HaveSeen)
+                {
+                    bot.Memory.GoalEnemy = bestInfo;
+                }
+
                 if (targetPos != Vector3.zero)
                 {
                     RecordCombatMemory(bot, targetPos, bestInfo.Person);
@@ -1282,8 +1468,9 @@ public static class BotFleeController
 
         var calmDuration = Mathf.Max(0f, now - state.LastCombatTime);
         var hasPainkiller = med.NeedsPainkiller && BotMedSurvivalHelper.HasUsablePainkiller(bot, out _);
-        var needsLightBleedNow = med.HasLightBleed && (med.HpRatio < 0.72f || calmDuration >= 6f);
-        var hasHealMed = (med.HpRatio < 0.55f || med.HasHeavyBleed || needsLightBleedNow)
+        var needsLightBleedNow = med.HasLightBleed && (calmDuration >= 6f || med.HpRatio < 0.72f);
+        var needsFractureNow = med.HasFracture && calmDuration >= 8f;
+        var hasHealMed = (med.HpRatio < 0.45f || med.HasHeavyBleed || needsLightBleedNow || needsFractureNow)
             && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med);
 
         // 1. Bot HAS the right painkiller or medkit/hemostatic -> retreat & heal ONLY when safe enough and off cooldown!
@@ -1294,33 +1481,40 @@ public static class BotFleeController
                 return false;
             }
 
-            // Never turn your back to heal when an enemy is right in your face (<14m with LOS), unless dying/heavy bleed.
-            var criticalUrgency = med.HpRatio < 0.28f || med.HasHeavyBleed;
-            if (!criticalUrgency && HasCloseVisibleEnemy(bot, 14f, out _, out _))
+            // Never turn your back to heal when an enemy is within 18m with LOS, unless critically dying or heavy bleed.
+            var criticalUrgency = med.HpRatio < 0.25f || med.HasHeavyBleed;
+            if (!criticalUrgency && HasCloseVisibleEnemy(bot, 18f, out _, out _))
             {
                 return false;
             }
 
             var reason = hasPainkiller ? "blacked leg painkiller retreat" : $"wounded heal ({med.HpRatio:P0})";
-            TriggerFlee(bot, threatPos, 8f, reason, healAfter: true);
+            TriggerFlee(bot, threatPos, 6.5f, reason, healAfter: true);
             return true;
         }
 
-        // 2. Bot genuinely LACKS the needed med/painkiller! Search nearby corpses for meds before giving up.
-        if (med.IsCriticallyCrippled || med.NeedsPainkiller || med.HasHeavyBleed)
+        // 2. Bot genuinely LACKS the needed med/painkiller!
+        //    Only search nearby corpses when allowed (disabled on Fika hosts to prevent corpse desync),
+        //    critically wounded/bleeding, OR calm with a blacked leg within 16m.
+        var shouldSearchMeds = ModCompatibility.AllowCorpseMedScavenge
+            && (med.IsCriticallyCrippled || (med.NeedsPainkiller && calmDuration >= 8f));
+        if (shouldSearchMeds)
         {
+            var searchRadius = med.IsCriticallyCrippled
+                ? Mathf.Min(30f, RealisticBotsClientPlugin.ScavengeSearchRadiusMeters.Value)
+                : 16f;
             if (BotMedSurvivalHelper.TryFindCorpseOrLooseMeds(
                 bot,
                 threatPos,
-                Mathf.Min(35f, RealisticBotsClientPlugin.ScavengeSearchRadiusMeters.Value),
+                searchRadius,
                 med.NeedsPainkiller,
-                med.HpRatio < 0.60f || med.HasHeavyBleed || med.HasLightBleed,
+                med.HpRatio < 0.50f || med.HasHeavyBleed || med.HasLightBleed,
                 state.FailedMedIds,
                 out var medTarget))
             {
                 state.MedTarget = medTarget;
                 state.Intent = BotMoraleIntent.SeekMeds;
-                state.IntentUntil = now + 22f;
+                state.IntentUntil = now + 20f;
                 state.TargetPos = medTarget.NavPos;
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 8f);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
@@ -1331,13 +1525,14 @@ public static class BotFleeController
 
                 return true;
             }
+        }
 
-            // 3. Critically crippled (<30% HP, heavy bleed, or blacked leg) AND zero usable meds nearby -> Extract!
-            if (med.IsCriticallyCrippled)
-            {
-                state.IsCrippledDisengaged = true;
-                return ContinueCrippledBehaviorInternal(bot, state);
-            }
+        // 3. Critically crippled (<25% HP or heavy bleed) AND zero usable meds nearby -> Extract!
+        //    Only disengage permanently if we actually own extraction (otherwise release cleanly to ORBIT/vanilla).
+        if (med.IsCriticallyCrippled && ModCompatibility.AllowExtractWhenDry)
+        {
+            state.IsCrippledDisengaged = true;
+            return ContinueCrippledBehaviorInternal(bot, state);
         }
 
         return false;
@@ -1350,7 +1545,7 @@ public static class BotFleeController
             return false;
         }
 
-        return ContinueCrippledBehaviorInternal(bot, States.GetOrCreateValue(bot));
+        return ContinueCrippledBehaviorInternal(bot, States.GetOrCreate(bot));
     }
 
     private static bool ContinueCrippledBehaviorInternal(BotOwner bot, BotRuntimeState state)
@@ -1374,6 +1569,13 @@ public static class BotFleeController
             return true;
         }
 
+        if (!ModCompatibility.AllowExtractWhenDry)
+        {
+            state.IsCrippledDisengaged = false;
+            ClearIntent(bot);
+            return false;
+        }
+
         if (BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
         {
             state.Intent = BotMoraleIntent.Extract;
@@ -1390,8 +1592,95 @@ public static class BotFleeController
             return true;
         }
 
-        TriggerFlee(bot, threatPos, 10f, "crippled fallback flee");
-        return true;
+        var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
+        if ((bot.Position - threatPos).sqrMagnitude < fleeDist * fleeDist)
+        {
+            TriggerFlee(bot, threatPos, 10f, "crippled fallback flee");
+            return true;
+        }
+
+        state.IsCrippledDisengaged = false;
+        ClearIntent(bot);
+        return false;
+    }
+
+    /// <summary>
+    /// Allows a healthy, non-coward combat bot (PMC, Raider, Rogue, Guard, Boss) that runs completely dry
+    /// right next to an alive enemy (&lt;= 7.5m) to draw its melee weapon for a desperate CQB charge instead of
+    /// turning its back point-blank. Automatically exits to scavenge/extract if the enemy pulls away.
+    /// </summary>
+    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole, bool corneredAtExtract = false)
+    {
+        if (bot == null || bot.IsDead || selector == null || (!corneredAtExtract && IsCowardRole(lowerRole)))
+        {
+            return false;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Already mid-rush -> keep vanilla melee attack active instead of switching back to dry guns.
+        if (now < state.DesperateMeleeUntil && bot.WeaponManager?.IsMelee == true)
+        {
+            return true;
+        }
+
+        if (now < state.NextDesperateMeleeTime)
+        {
+            return false;
+        }
+
+        var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+        if (equipment?.GetSlot(EFT.InventoryLogic.EquipmentSlot.Scabbard)?.ContainedItem == null)
+        {
+            return false;
+        }
+
+        var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
+        var minHp = corneredAtExtract ? 0.25f : 0.55f;
+        if (med.HpRatio < minHp || med.NeedsPainkiller)
+        {
+            return false;
+        }
+
+        var goal = bot.Memory?.GoalEnemy;
+        if (goal == null || goal.Person == null || goal.Person.HealthController?.IsAlive != true)
+        {
+            return false;
+        }
+
+        var enemyPos = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
+        if ((enemyPos - bot.Position).sqrMagnitude > 7.5f * 7.5f)
+        {
+            return false;
+        }
+
+        try
+        {
+            state.DesperateMeleeUntil = now + 10f;
+            state.NextDesperateMeleeTime = now + 22f;
+            state.IsDryDisengaged = false;
+            ClearIntent(bot, clearDryState: false);
+
+            selector.ChangeToMelee();
+            if (bot.HealthController is ActiveHealthController ahc)
+            {
+                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 15f, 5f, 1f, null);
+            }
+
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"Desperate CQB melee rush on '{lowerRole}' (hp={med.HpRatio:P0}, dist={Vector3.Distance(bot.Position, enemyPos):0.0}m).");
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole)
@@ -1402,7 +1691,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         state.IsDryDisengaged = true;
 
         if (state.Intent is BotMoraleIntent.SeekWeapon or BotMoraleIntent.Extract or BotMoraleIntent.Surrender
@@ -1433,7 +1722,7 @@ public static class BotFleeController
             return false;
         }
 
-        return ContinueDryBehaviorInternal(bot, States.GetOrCreateValue(bot), null);
+        return ContinueDryBehaviorInternal(bot, States.GetOrCreate(bot), null);
     }
 
     private static bool ContinueDryBehaviorInternal(BotOwner bot, BotRuntimeState state, string lowerRole)
@@ -1472,7 +1761,7 @@ public static class BotFleeController
         }
 
         // 2. Search nearby corpses / ground for a loaded weapon or compatible ammo.
-        if (RealisticBotsClientPlugin.EnableSeekWeaponWhenDry.Value
+        if (ModCompatibility.AllowCorpseWeaponScavenge
             && now >= state.NextScavengeRescanTime
             && BotWeaponScavenger.TryFindWeaponOrAmmoTarget(
                 bot,
@@ -1498,8 +1787,29 @@ public static class BotFleeController
             return true;
         }
 
-        // 3. No usable weapon nearby -> route to an open extract.
-        if (RealisticBotsClientPlugin.EnableExtractWhenDry.Value
+        // 2b. If safely behind cover (>=20m from unseen threat) and carrying loose compatible rounds + an empty rig/pocket mag,
+        //     pack rounds into the magazine in cover so the bot can reload and re-enter the fight!
+        var goalEnemy = bot.Memory?.GoalEnemy;
+        var safeToRepack = goalEnemy == null
+            || (!goalEnemy.IsVisible && (bot.Position - threatPos).sqrMagnitude >= 20f * 20f);
+        if (ModCompatibility.AllowTacticalMagRepack
+            && now >= state.NextRepackCheckTime
+            && safeToRepack
+            && BotWeaponScavenger.CanRepackAnyMag(bot))
+        {
+            state.Intent = BotMoraleIntent.RepackMags;
+            state.IntentUntil = now + 8f;
+            state.NextRepackCheckTime = now + 18f;
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo($"BigBrain intent [RepackMags] (dry bot packing loose ammo in cover) on '{role}'.");
+            }
+
+            return true;
+        }
+
+        // 3. No usable weapon nearby -> route to an open extract (deferred to ORBIT when installed).
+        if (ModCompatibility.AllowExtractWhenDry
             && BotExfilHelper.TryPickExfilPoint(bot, threatPos, state.LastFailedExfilPos, out var exfilPos, out var exfilName))
         {
             state.Intent = BotMoraleIntent.Extract;
@@ -1523,10 +1833,19 @@ public static class BotFleeController
             return true;
         }
 
-        // 4. Fallback: tactical cover flee (stays dry-disengaged).
-        TriggerFlee(bot, threatPos, 10f, "all weapons dry (fallback)");
-        BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
-        return true;
+        // 4. Fallback: flee only if the threat is still within flee range; otherwise release BigBrain
+        //    priority 76 cleanly so ORBIT / vanilla can route the bot instead of tight-looping Flee every frame.
+        var fleeDist = RealisticBotsClientPlugin.FleeDistanceMeters.Value;
+        if ((bot.Position - threatPos).sqrMagnitude < fleeDist * fleeDist)
+        {
+            TriggerFlee(bot, threatPos, 8f, "all weapons dry (fallback)");
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.OutOfAmmoFlee, 6f, force: true);
+            return true;
+        }
+
+        state.NextDryHandleTime = now + 15f;
+        ClearIntent(bot, clearDryState: false);
+        return false;
     }
 
     private static bool HasEscapeSpace(BotOwner bot, Vector3 threatPos)
@@ -1552,7 +1871,7 @@ public static class BotFleeController
         }
 
         var now = Time.time;
-        var state = States.GetOrCreateValue(bot);
+        var state = States.GetOrCreate(bot);
         if (now < state.NextHealTime)
         {
             return false;
@@ -1562,21 +1881,49 @@ public static class BotFleeController
         {
             var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
 
-            // Priority 1: Blacked leg without painkiller -> pop painkiller / stimulator first so the bot can move!
+            // Priority 1: Heavy bleed -> dedicated hemostatic (CALOK-B / CAT / Esmarch) first so AFAK/IFAK isn't burned for 175 HP!
+            if (med.HasHeavyBleed && BotMedSurvivalHelper.TryUseDedicatedBleedCure(bot, heavyBleed: true))
+            {
+                state.NextHealTime = now + 8f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f, force: true);
+                return true;
+            }
+
+            // Priority 2: Blacked leg without painkiller -> pop painkiller / stimulator so the bot can move!
             if (med.NeedsPainkiller && BotMedSurvivalHelper.TryUsePainkiller(bot))
             {
                 state.NextHealTime = now + 10f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f);
+                return true;
+            }
+
+            // Priority 3: Light bleed -> dedicated bandage first!
+            if (med.HasLightBleed && BotMedSurvivalHelper.TryUseDedicatedBleedCure(bot, heavyBleed: false))
+            {
+                state.NextHealTime = now + 8f;
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f);
                 return true;
             }
 
-            // Priority 2: FirstAid for HP/bleeding.
+            // Priority 4: FirstAid medkit for HP / fallback bleed cure (refresh first so depleted 12/400 AFAK switches to IFAK!).
             var firstAid = bot.Medecine?.FirstAid;
-            if (firstAid != null && firstAid.Damaged && firstAid.Have2Do && firstAid.CanUseByTime())
+            if (firstAid != null && firstAid.CanUseByTime())
             {
-                state.NextHealTime = now + 18f;
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
-                firstAid.TryApplyToCurrentPart(null, null);
+                firstAid.RefreshMeds();
+                if (firstAid.Damaged && firstAid.Have2Do)
+                {
+                    state.NextHealTime = now + 16f;
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 8f, force: true);
+                    firstAid.TryApplyToCurrentPart(null, null);
+                    return true;
+                }
+            }
+
+            // Priority 5: Splint fracture when calm.
+            if (med.HasFracture && GetCalmDuration(bot) >= 6f && BotMedSurvivalHelper.TryUseDedicatedSplint(bot))
+            {
+                state.NextHealTime = now + 10f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.BleedOrFracture, 8f);
                 return true;
             }
         }
@@ -1594,7 +1941,7 @@ public static class BotTickPatch
 {
     private static void Postfix(BotOwner __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }

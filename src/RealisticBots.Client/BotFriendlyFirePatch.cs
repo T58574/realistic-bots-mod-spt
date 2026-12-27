@@ -88,14 +88,22 @@ public static class BotFriendlyFireHelper
             }
         }
 
-        // 2. Check other nearby non-enemy bots (e.g. friendly scavs / cross-group allies in tight corridors).
+        // 2. Check other nearby non-enemy bots using a zero-allocation cached snapshot (within 28m max).
         var enemies = bot.EnemiesController;
         var selfPlayer = bot.GetPlayer;
-        var activeBots = BotFleeController.GetActiveBotsSnapshot();
+        var maxCheckDist = Mathf.Min(targetDist, 28f);
+        var maxCheckDistSq = maxCheckDist * maxCheckDist;
+        var activeBots = BotFleeController.GetCachedActiveBots();
         for (var i = 0; i < activeBots.Count; i++)
         {
             var other = activeBots[i];
             if (other == null || other.IsDead || other.Id == bot.Id)
+            {
+                continue;
+            }
+
+            var otherPos = other.Position;
+            if ((otherPos - muzzlePos).sqrMagnitude > maxCheckDistSq)
             {
                 continue;
             }
@@ -117,12 +125,7 @@ public static class BotFriendlyFireHelper
                 continue;
             }
 
-            if ((other.Position - muzzlePos).sqrMagnitude > targetDist * targetDist)
-            {
-                continue;
-            }
-
-            if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, other.Position, out sidestepDir))
+            if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, otherPos, out sidestepDir))
             {
                 return true;
             }
@@ -263,7 +266,7 @@ public static class BotFriendlyFireShootPatch
 {
     private static bool Prefix(ShootData __instance, ref bool __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableFriendlyFireGuard.Value
             || __instance == null)
         {
@@ -293,7 +296,7 @@ public static class BotFriendlyFireBurstGuardPatch
 {
     private static void Postfix(ShootData __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableFriendlyFireGuard.Value
             || __instance == null
             || !__instance.Shooting)

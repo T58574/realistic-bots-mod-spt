@@ -39,7 +39,7 @@ public static class BotGearPerception
         distMult = 1f;
         angleMult = 1f;
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
             || bot == null
             || bot.IsDead)
@@ -54,7 +54,7 @@ public static class BotGearPerception
 
     public static float GetHearingModifier(BotOwner bot, AISoundType type)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || !RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
             || bot == null
             || bot.IsDead)
@@ -68,12 +68,20 @@ public static class BotGearPerception
 
     public static bool HasThermalOptic(BotOwner bot)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || bot == null || bot.IsDead)
+        if (!ModCompatibility.ShouldRunBotAi || bot == null || bot.IsDead)
         {
             return false;
         }
 
         return GetOrRefresh(bot).HasThermalOptic;
+    }
+
+    public static void Invalidate(BotOwner bot)
+    {
+        if (bot != null && Caches.TryGetValue(bot, out var cache))
+        {
+            cache.NextScanTime = 0f;
+        }
     }
 
     private static PerceptionCache GetOrRefresh(BotOwner bot)
@@ -85,7 +93,7 @@ public static class BotGearPerception
             return cache;
         }
 
-        cache.NextScanTime = now + 3.0f;
+        cache.NextScanTime = now + 12.0f;
         Compute(bot, cache);
         return cache;
     }
@@ -221,6 +229,10 @@ public static class BotGearVisionPatch
     {
         public float BaseVisibleAngle;
         public float LastAppliedAngleMult = 1f;
+        public float NextModRefreshTime;
+        public float CachedDistMult = 1f;
+        public float CachedAngleMult = 1f;
+        public float CachedMaxCap = float.PositiveInfinity;
         public bool Captured;
     }
 
@@ -253,7 +265,7 @@ public static class BotGearVisionPatch
             state.Captured = true;
         }
 
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value
+        if (!ModCompatibility.ShouldRunBotAi
             || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
                 && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
         {
@@ -266,35 +278,43 @@ public static class BotGearVisionPatch
             return;
         }
 
-        BotGearPerception.GetVisionModifiers(__instance._botOwner, out var gearDistMult, out var gearAngleMult);
-        BotNightAndFoliageVision.GetDarknessVisionModifiers(
-            __instance,
-            __instance._botOwner,
-            out var darkDistMult,
-            out var darkAngleMult,
-            out var darkMaxCap);
-
-        var combinedDistMult = gearDistMult * darkDistMult;
-        var combinedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
-
-        if (combinedDistMult < 0.999f)
+        var now = Time.time;
+        if (now >= state.NextModRefreshTime)
         {
-            // Keep a minimum 14m silhouette floor so bots do not walk blindly into point-blank threats.
-            __instance.VisibleDist = Mathf.Max(14f, __instance.VisibleDist * combinedDistMult);
-            __instance.ClearVisibleDist = Mathf.Max(14f, __instance.ClearVisibleDist * combinedDistMult);
+            state.NextModRefreshTime = now + 1.0f;
+            BotGearPerception.GetVisionModifiers(__instance._botOwner, out var gearDistMult, out var gearAngleMult);
+            BotNightAndFoliageVision.GetDarknessVisionModifiers(
+                __instance,
+                __instance._botOwner,
+                out var darkDistMult,
+                out var darkAngleMult,
+                out var darkMaxCap);
+
+            state.CachedDistMult = gearDistMult * darkDistMult;
+            state.CachedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
+            state.CachedMaxCap = darkMaxCap;
         }
 
-        if (!float.IsPositiveInfinity(darkMaxCap))
+        if (state.CachedDistMult < 0.999f)
         {
-            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, darkMaxCap);
-            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, darkMaxCap);
+            // Keep a 14m floor in deep darkness/heavy visors and 22m floor in dim/overcast conditions
+            // so bots never walk into point-blank open ground without spotting threats.
+            var minFloor = state.CachedDistMult < 0.55f ? 14f : 22f;
+            __instance.VisibleDist = Mathf.Max(minFloor, __instance.VisibleDist * state.CachedDistMult);
+            __instance.ClearVisibleDist = Mathf.Max(minFloor, __instance.ClearVisibleDist * state.CachedDistMult);
+        }
+
+        if (!float.IsPositiveInfinity(state.CachedMaxCap))
+        {
+            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, state.CachedMaxCap);
+            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, state.CachedMaxCap);
         }
 
         // Direct zero-alloc field write, only when angle multiplier actually changes.
-        if (VisibleAngleRef != null && Mathf.Abs(combinedAngleMult - state.LastAppliedAngleMult) > 0.001f)
+        if (VisibleAngleRef != null && Mathf.Abs(state.CachedAngleMult - state.LastAppliedAngleMult) > 0.001f)
         {
-            VisibleAngleRef(__instance) = state.BaseVisibleAngle * combinedAngleMult;
-            state.LastAppliedAngleMult = combinedAngleMult;
+            VisibleAngleRef(__instance) = state.BaseVisibleAngle * state.CachedAngleMult;
+            state.LastAppliedAngleMult = state.CachedAngleMult;
         }
     }
 }
@@ -316,6 +336,7 @@ public static class LookSensorSafetyPatch
         var bot = __instance._botOwner;
         if (bot == null
             || bot.IsDead
+            || bot.BotState != EBotState.Active
             || IsTransformDestroyed(__instance._ownerTransform)
             || IsTransformDestroyed(__instance._weaponRootTransform))
         {

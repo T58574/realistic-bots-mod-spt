@@ -27,7 +27,7 @@ public static class BotNoAmmoSelectorPatch
 
     private static bool Prefix(BotWeaponSelector __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return true;
         }
@@ -88,12 +88,23 @@ public static class BotNoAmmoSelectorPatch
             return false;
         }
 
-        var lowerRole = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
+        HandleCompletelyDryBot(bot, __instance);
+        return false;
+    }
+
+    internal static void HandleCompletelyDryBot(BotOwner bot, BotWeaponSelector selector)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var lowerRole = BotFleeController.GetLowerRole(bot);
         if (BotFleeController.IsMeleeRushRole(lowerRole))
         {
             if (BotFleeController.MarkEmptyHandled(bot))
             {
-                __instance.ChangeToMelee();
+                selector?.ChangeToMelee();
                 if (bot.HealthController is ActiveHealthController ahc)
                 {
                     ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 30f, 5f, 1f, null);
@@ -102,11 +113,15 @@ public static class BotNoAmmoSelectorPatch
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
             }
 
-            return false;
+            return;
+        }
+
+        if (BotFleeController.TryTriggerDesperateMeleeRush(bot, selector, lowerRole))
+        {
+            return;
         }
 
         BotFleeController.HandleDryNonMeleeBot(bot, lowerRole);
-        return false;
     }
 }
 
@@ -119,7 +134,7 @@ public static class BotPreventDrySlotSwitchPatch
 {
     private static bool Prefix(BotWeaponSelector __instance, EquipmentSlot slot, ref bool __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return true;
         }
@@ -142,13 +157,28 @@ public static class BotPreventDrySlotSwitchPatch
         }
 
         if (equipment.GetSlot(slot)?.ContainedItem is Weapon targetWeapon
-            && !BotWeaponScavenger.HasAmmoForWeapon(bot, targetWeapon)
-            && BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot)
-            && loadedSlot != slot)
+            && !BotWeaponScavenger.HasAmmoForWeapon(bot, targetWeapon))
         {
-            // Block switching to a dry weapon when a loaded weapon exists in another slot.
-            __result = false;
-            return false;
+            if (BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot))
+            {
+                if (loadedSlot != slot)
+                {
+                    // Block switching to a dry weapon when a loaded weapon exists in another slot.
+                    __result = false;
+                    return false;
+                }
+            }
+            else
+            {
+                // ALL firearms are dry: block endless rifle <-> pistol ping-pong (and never yank a bot off melee!)
+                var handsItem = bot.GetPlayer?.HandsController?.Item;
+                if (handsItem != null)
+                {
+                    BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, __instance);
+                    __result = false;
+                    return false;
+                }
+            }
         }
 
         return true;
@@ -160,7 +190,7 @@ public static class BotOutOfAmmoPatch
 {
     private static void Postfix(BotReload __instance, Magazine __result)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
+        if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return;
         }
@@ -176,19 +206,13 @@ public static class BotOutOfAmmoPatch
             return;
         }
 
-        if (BotFleeController.HasAnyAmmoLeft(bot))
+        if (BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: true))
         {
             BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
             return;
         }
 
-        var role = bot.Profile?.Info?.Settings?.Role.ToString()?.ToLowerInvariant() ?? string.Empty;
-        if (BotFleeController.IsMeleeRushRole(role))
-        {
-            return;
-        }
-
-        BotFleeController.HandleDryNonMeleeBot(bot, role);
+        BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
     }
 }
 
@@ -205,7 +229,7 @@ public static class BotReloadStressPatch
 
     private static void Postfix(BotReload __instance)
     {
-        if (!RealisticBotsClientPlugin.EnablePlugin.Value)
+        if (!ModCompatibility.ShouldRunBotAi)
         {
             return;
         }
