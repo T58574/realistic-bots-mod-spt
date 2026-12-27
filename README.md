@@ -32,8 +32,8 @@ Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2C
 | Bloodhounds (`arenafighterevent`) | 420 | 35 / 85 | 75–100 |
 | Reshala / Guards | 340 / 400 | 30 / 70 · 35 / 80 | 65–85 |
 | Shturman & Guards | 440 | 35 / 85 | 80–100 |
-| Gluhar, Killa, Kollontay, Goons | 500 | 35 / 95 | 85–100 |
-| Tagilla, Sanitar, Kaban, Partisan, Zryachiy | 400 | 35 / 80 | 50–85 |
+| Gluhar, Killa, Tagilla, Kollontay, Goons | 500 | 35 / 95 | 50–100 |
+| Sanitar, Kaban, Partisan, Zryachiy | 400 | 35 / 80 | 55–85 |
 | Cultists / Priest | 380 / 400 | 35 / 75 · 35 / 80 | 50–80 |
 
 *(Event/utility roles such as BTR, Gifter, Zryachiy Event, and Infected are excluded by default in `ExcludedRoles`.)*
@@ -123,6 +123,7 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
 ## Configuration
 
 - **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (`CapOnly`, `DryRun`, `AutoDeferHealthToApbs`, `EnableFiniteAmmo`, `DisableLookThroughGrassGlobally`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
+- **Boss archetypes (`boss_archetypes.json`):** data-driven boss loadout overhaul starting with **Tagilla** (`500 HP`, `Head = 35`, 4 big-caliber CQB archetypes — auto-shotguns, `ASh-12`, `7.62` LMGs/rifles, `KS-23M`, `RSh-12` sidearm, 5–7 spare mags in 20–25-cell rigs, full-torso Class 5–6 armor, and a rare `14%` Juggernaut preset wearing brother Killa's `Maska-1SCh KE` + class-6 visor; automatically defers to APBS/Gravity when installed).
 - **PMC archetypes, APBS/Gravity compat, hostility & waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`AutoDisableLoadoutsWithApbs`, `AutoDisableLoadoutsAndWavesWithGravity`, `ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, `AmmoWeights`, `MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`).
 - **Client AI & auto-compatibility toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle `Compatibility -> AutoModCompatibility`, every scenario, darkness/foliage vision, hearing multipliers, tactical roam, target priority, friendly-fire guard, and debug logging live.
 
@@ -136,7 +137,7 @@ Requires **.NET 10 SDK**.
 # Server (builds directly against SPT 5.0.0 NuGet packages)
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (35 xUnit tests)
+# Server unit tests (39 xUnit tests)
 dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
 # Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)

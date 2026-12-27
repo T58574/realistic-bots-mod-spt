@@ -1,0 +1,149 @@
+using System.Text.Json;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+using Xunit;
+
+namespace RealisticBots.Server.Tests;
+
+public class BossArchetypeEngineTests
+{
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private static BossArchetypesConfig LoadBundledBossConfig()
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "boss_archetypes.json");
+        var cfg = JsonSerializer.Deserialize<BossArchetypesConfig>(File.ReadAllText(path), JsonOpts);
+        Assert.NotNull(cfg);
+        return cfg!;
+    }
+
+    private static BotType CreateEmptyBossBotType() => new()
+    {
+        BotChances = new Chances
+        {
+            EquipmentChances = new Dictionary<string, double>(),
+            WeaponModsChances = new Dictionary<string, double>(),
+            EquipmentModsChances = new Dictionary<string, double>()
+        },
+        BotInventory = new BotTypeInventory
+        {
+            Equipment = new Dictionary<EquipmentSlots, Dictionary<MongoId, double>>(),
+            Ammo = new Dictionary<string, Dictionary<MongoId, double>>(),
+            Items = new ItemPools(),
+            Mods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>()
+        },
+        BotGeneration = new Generation
+        {
+            Items = new GenerationWeightingItems()
+        }
+    };
+
+    [Fact]
+    public void BundledBossConfig_HasTagillaFourBigCaliberArchetypesAndZero545()
+    {
+        var cfg = LoadBundledBossConfig();
+        Assert.True(cfg.Enabled);
+        Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bosstagilla", out var key1, out var role1));
+        Assert.True(BossArchetypeEngine.TryResolveBossRole(cfg, "bosstagillaagro", out var key2, out var role2));
+        Assert.Equal("bosstagilla", key1);
+        Assert.Equal("bosstagilla", key2);
+        Assert.Same(role1, role2);
+        Assert.Equal(4, role1!.Archetypes.Count);
+
+        // Zero 5.45 ammo in Tagilla's big-caliber overhaul
+        Assert.False(role1.AmmoWeights.ContainsKey("Caliber545x39"));
+        Assert.True(role1.AmmoWeights.ContainsKey("Caliber12g"));
+        Assert.True(role1.AmmoWeights.ContainsKey("Caliber762x39"));
+        Assert.True(role1.AmmoWeights.ContainsKey("Caliber762x54R"));
+        Assert.True(role1.AmmoWeights.ContainsKey("Caliber127x55"));
+        Assert.True(role1.AmmoWeights.ContainsKey("Caliber23x75"));
+
+        // Generous spare magazine counts (5-7) across all Tagilla archetypes
+        foreach (var spec in role1.Archetypes.Values)
+        {
+            Assert.True(spec.PrimaryMagazines.Min >= 5);
+            Assert.True(spec.PrimaryMagazines.Max >= 6);
+        }
+    }
+
+    [Fact]
+    public void TagillaBrothersMaskJuggernaut_EquipsKillaHelmetWithoutWeldingMaskClipAndSeedsVisor()
+    {
+        var cfg = LoadBundledBossConfig();
+        var tagilla = cfg.Bosses["bosstagilla"];
+
+        // Isolate BrothersMaskJuggernaut for deterministic verification
+        foreach (var (k, v) in tagilla.Archetypes)
+        {
+            v.Weight = k == "BrothersMaskJuggernaut" ? 100 : 0;
+        }
+
+        var bot = CreateEmptyBossBotType();
+        var seeded = BossArchetypeEngine.SeedBossEquipmentMods(bot, tagilla, new Dictionary<MongoId, TemplateItem>());
+        var ctx = BossArchetypeEngine.ApplyArchetypeToBotTemplate(bot, cfg, "bosstagilla", new Random(42));
+
+        Assert.NotNull(ctx);
+        Assert.Equal("BrothersMaskJuggernaut", ctx!.ArchetypeKey);
+        Assert.True(seeded >= 4);
+
+        var killaHelmet = new MongoId("5c0e874186f7745dc7616606");
+        var killaVisor = new MongoId("5c0e842486f77443a74d2976");
+        var sledgehammer = new MongoId("6087e570b998180e9f76dc24");
+
+        Assert.Contains(killaHelmet, bot.BotInventory.Equipment[EquipmentSlots.Headwear].Keys);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["Headwear"]);
+        Assert.Empty(bot.BotInventory.Equipment[EquipmentSlots.FaceCover]);
+        Assert.Equal(0, bot.BotChances.EquipmentChances["FaceCover"]);
+        Assert.Contains(sledgehammer, bot.BotInventory.Equipment[EquipmentSlots.Scabbard].Keys);
+        Assert.Contains(killaVisor, bot.BotInventory.Mods[killaHelmet]["mod_equipment"]);
+        Assert.Equal(100, bot.BotChances.EquipmentModsChances["mod_equipment"]);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["ArmorVest"]);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["TacticalVest"]);
+    }
+
+    [Fact]
+    public void TagillaBerserker_UsesArmoredRigWithoutSeparateArmorVest()
+    {
+        var cfg = LoadBundledBossConfig();
+        var tagilla = cfg.Bosses["bosstagilla"];
+        foreach (var (k, v) in tagilla.Archetypes)
+        {
+            v.Weight = k == "Berserker" ? 100 : 0;
+        }
+
+        var bot = CreateEmptyBossBotType();
+        var ctx = BossArchetypeEngine.ApplyArchetypeToBotTemplate(bot, cfg, "bosstagilla", new Random(7));
+
+        Assert.NotNull(ctx);
+        Assert.Equal("Berserker", ctx!.ArchetypeKey);
+        Assert.Equal(0, bot.BotChances.EquipmentChances["ArmorVest"]);
+        Assert.Empty(bot.BotInventory.Equipment[EquipmentSlots.ArmorVest]);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["TacticalVest"]);
+        Assert.Contains(new MongoId("609e860ebd219504d8507525"), bot.BotInventory.Equipment[EquipmentSlots.TacticalVest].Keys);
+        Assert.Equal(100, bot.BotChances.EquipmentChances["FaceCover"]);
+    }
+
+    [Fact]
+    public void BundledConfigJson_TagillaIs500HpWithHead35()
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "config.json");
+        var cfg = JsonSerializer.Deserialize<RealisticBotsConfig>(File.ReadAllText(path), JsonOpts);
+        Assert.NotNull(cfg);
+
+        var elite = cfg!.Groups["boss_elite_500"];
+        Assert.Contains("bosstagilla", elite.Roles);
+        Assert.Contains("bosstagillaagro", elite.Roles);
+        Assert.DoesNotContain("bosstagilla", cfg.Groups["boss_400"].Roles);
+        Assert.DoesNotContain("bosstagillaagro", cfg.Groups["boss_400"].Roles);
+
+        var bp = elite.BodyParts!;
+        Assert.Equal(35, bp.Head);
+        Assert.Equal(500, bp.Head + bp.Chest + bp.Stomach + bp.LeftArm + bp.RightArm + bp.LeftLeg + bp.RightLeg);
+    }
+}

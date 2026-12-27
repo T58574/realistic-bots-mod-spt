@@ -47,6 +47,7 @@ try {
   Copy-Item "src\RealisticBots.Server\bin\Release\RealisticBots.Server\RealisticBots.Server.dll" $srvStage
   Copy-Item "src\RealisticBots.Server\config.json" $srvStage
   Copy-Item "src\RealisticBots.Server\pmc_archetypes.json" $srvStage
+  Copy-Item "src\RealisticBots.Server\boss_archetypes.json" $srvStage
   Copy-Item "src\RealisticBots.Client\bin\Release\RealisticBots.Client\RealisticBots.Client.dll" $cliStage
 
   $zipName = "RealisticBots_${Version}.zip"

@@ -88,6 +88,7 @@ jobs:
           Copy-Item "src\RealisticBots.Server\bin\Release\RealisticBots.Server\RealisticBots.Server.dll" $srvDir
           Copy-Item "src\RealisticBots.Server\config.json" $srvDir
           Copy-Item "src\RealisticBots.Server\pmc_archetypes.json" $srvDir
+          Copy-Item "src\RealisticBots.Server\boss_archetypes.json" $srvDir
           Copy-Item "src\RealisticBots.Client\bin\Release\RealisticBots.Client\RealisticBots.Client.dll" $cliDir
 
           Compress-Archive -Path "$stage\*" -DestinationPath $zipDest -Force

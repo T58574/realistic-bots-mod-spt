@@ -32,6 +32,7 @@ public class RealisticBotsPatcher(
 {
     private const string ConfigFileName = "config.json";
     private const string ArchetypesFileName = "pmc_archetypes.json";
+    private const string BossArchetypesFileName = "boss_archetypes.json";
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -103,7 +104,9 @@ public class RealisticBotsPatcher(
             finiteAmmoSummary = $"{prevStacks}->{nextStacks} stacks ({roleStacksUpdated} role tables)";
         }
 
-        var archetypeSummary = ApplyPmcArchetypes(modPath, config, apbsInstalled);
+        var gravityInstalled = DetectGravityInstalled(modPath);
+        var archetypeSummary = ApplyPmcArchetypes(modPath, config, apbsInstalled, gravityInstalled);
+        var bossSummary = ApplyBossArchetypes(modPath, config, apbsInstalled, gravityInstalled);
 
         if (config.DebugLogging)
         {
@@ -132,12 +135,12 @@ public class RealisticBotsPatcher(
             $"SkillsCapped: {report.SkillsNormalized}, CoreTweaks: {coreTweaksApplied}, " +
             $"EquipFixes: {equipFixesApplied}, PmcTiers: {pmcTiersSpread}, " +
             $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, " +
-            $"PmcArchetypes: {archetypeSummary}, CapOnly: {config.CapOnly}).");
+            $"PmcArchetypes: {archetypeSummary}, BossArchetypes: {bossSummary}, CapOnly: {config.CapOnly}).");
 
         return Task.CompletedTask;
     }
 
-    private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig, bool apbsInstalled)
+    private string ApplyPmcArchetypes(string modPath, RealisticBotsConfig mainConfig, bool apbsInstalled, bool gravityInstalled)
     {
         var filePath = System.IO.Path.Combine(modPath, ArchetypesFileName);
         if (!File.Exists(filePath))
@@ -162,7 +165,7 @@ public class RealisticBotsPatcher(
         }
 
         var apbsDeferLoadouts = archConfig.AutoDisableLoadoutsWithApbs && apbsInstalled;
-        var gravityDeferAll = archConfig.AutoDisableLoadoutsAndWavesWithGravity && DetectGravityInstalled(modPath);
+        var gravityDeferAll = archConfig.AutoDisableLoadoutsAndWavesWithGravity && gravityInstalled;
         var deferLoadouts = apbsDeferLoadouts || gravityDeferAll;
         var deferWaves = gravityDeferAll;
 
@@ -301,6 +304,124 @@ public class RealisticBotsPatcher(
         }
 
         return $"{archConfig.Archetypes.Count} active (base:{validation!.BaseItemsValidated}, wtt:+{validation.WttItemsActivated}/-{validation.WttItemsSkipped}, modSeeds:{seededModLinks}, nightMods:{nightModLinks}, waveMaps:{mapsPatched}, hostile:{hostilePatched}, responsive:{responsivePatched}, noLevelScale:{archConfig.DisableLevelBasedEquipmentScaling}, noSpawnLoot:{archConfig.DisablePmcSpawnLoot})";
+    }
+
+    private string ApplyBossArchetypes(string modPath, RealisticBotsConfig mainConfig, bool apbsInstalled, bool gravityInstalled)
+    {
+        var filePath = System.IO.Path.Combine(modPath, BossArchetypesFileName);
+        if (!File.Exists(filePath))
+        {
+            return "not-found";
+        }
+
+        BossArchetypesConfig? bossConfig;
+        try
+        {
+            bossConfig = modHelper.GetJsonDataFromFile<BossArchetypesConfig>(modPath, BossArchetypesFileName);
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"[RealisticBots] Failed to load {BossArchetypesFileName}: {ex.Message}");
+            return "load-error";
+        }
+
+        if (bossConfig is null || !bossConfig.Enabled || bossConfig.Bosses.Count == 0)
+        {
+            return "disabled";
+        }
+
+        if (bossConfig.AutoDisableWithApbs && apbsInstalled)
+        {
+            return "deferred-to-APBS";
+        }
+
+        if (bossConfig.AutoDisableWithGravity && gravityInstalled)
+        {
+            return "deferred-to-Gravity";
+        }
+
+        var rolesPatched = 0;
+        var totalArchetypes = 0;
+        var seededMods = 0;
+
+        if (!mainConfig.DryRun)
+        {
+            var modCatalog = PmcArchetypeRuntime.ModCatalog ?? PmcModCatalog.BuildFromItems(templateTable.Items);
+
+            foreach (var (canonicalRole, roleCfg) in bossConfig.Bosses)
+            {
+                if (roleCfg is null || !roleCfg.Enabled || roleCfg.Archetypes.Count == 0)
+                {
+                    continue;
+                }
+
+                totalArchetypes += roleCfg.Archetypes.Count;
+                var weaponIds = BossArchetypeEngine.CollectAllWeaponIds(roleCfg);
+                var equipIds = BossArchetypeEngine.CollectAllEquipmentIds(roleCfg);
+                var validWeaponIds = new List<MongoId>();
+                var presetTrees = new List<List<Item>>();
+
+                foreach (var rawId in weaponIds)
+                {
+                    if (!MongoId.IsValidMongoId(rawId)) continue;
+                    var tpl = new MongoId(rawId);
+                    validWeaponIds.Add(tpl);
+                    var preset = presetHelper.GetDefaultPreset(tpl);
+                    if (preset?.Items is { Count: > 0 })
+                    {
+                        presetTrees.Add(preset.Items);
+                    }
+                }
+
+                foreach (var rawId in equipIds)
+                {
+                    if (!MongoId.IsValidMongoId(rawId)) continue;
+                    var tpl = new MongoId(rawId);
+                    var preset = presetHelper.GetDefaultPreset(tpl);
+                    if (preset?.Items is { Count: > 0 })
+                    {
+                        presetTrees.Add(preset.Items);
+                    }
+                }
+
+                var targetRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { canonicalRole };
+                foreach (var alias in roleCfg.AliasRoles)
+                {
+                    if (!string.IsNullOrWhiteSpace(alias))
+                    {
+                        targetRoles.Add(alias);
+                    }
+                }
+
+                foreach (var targetRole in targetRoles)
+                {
+                    if (!botTable.Types.TryGetValue(targetRole, out var botType) || botType is null)
+                    {
+                        continue;
+                    }
+
+                    seededMods += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
+                    seededMods += PmcArchetypeEngine.SeedRequiredModsIntoBotType(
+                        botType,
+                        validWeaponIds,
+                        tpl => modPoolService.GetRequiredModsForWeaponSlot(tpl));
+                    seededMods += modCatalog.SeedNightAndTacticalModsIntoBotType(botType, templateTable.Items, isBear: true);
+                    seededMods += BossArchetypeEngine.SeedBossEquipmentMods(botType, roleCfg, templateTable.Items);
+                    rolesPatched++;
+                }
+            }
+
+            BossArchetypeRuntime.Initialize(
+                bossConfig,
+                mainConfig.DebugLogging,
+                itemHelper,
+                containerService,
+                modCatalog,
+                templateTable.Items,
+                logger);
+        }
+
+        return $"{totalArchetypes} presets across {rolesPatched} boss roles (modSeeds:{seededMods})";
     }
 
     private static bool DetectApbsInstalled(string modPath, out string? apbsFolder)

@@ -19,6 +19,10 @@ All notable changes to `RealisticBots` are documented in this file.
 
 ## [2.2.2] - 2026-12-27
 ### Added
+- **Data-Driven Boss Archetype Overhaul — Tagilla (`boss_archetypes.json`, `BossArchetypeEngine`):**
+  - Replaced Tagilla's weak class-4 chest-only rig and AKS-74U/5.45 spam with 4 heavy CQB big-caliber archetypes (`HeavyBreacher`, `Juggernaut`, rare `14%` `BrothersMaskJuggernaut` wearing his brother Killa's `Maska-1SCh KE` + guaranteed class-6 visor, and `Berserker` keeping `AVS TE` + 24–25-cell Class 5 armored rigs).
+  - Equipped exclusively with heavy calibers (zero 5.45): automatic 12g shotguns (`Saiga-12K FA`, `AA-12 Gen 1/2`), `KS-23M`, `ASh-12`, `RPD`/`RPDN`, `PKM`/`PKP`, `AK-103`/`AK-104`, `RSh-12` 12.7x55 revolver / `SR-1MP` sidearms, 5–7 spare magazines/drums in 20–25-cell rigs, full-torso Class 5–6 armor (`Redut-M`, `Korund-VM`, `Defender-2`, `Gen4`, `6B43`, `Redut-T5`, `THOR IC`, `6B13 KE`), guaranteed sledgehammer, flashbangs (`Zarya`), and combat stims (`Propital`, `Zagustin`, `SJ6`).
+  - Promoted Tagilla (`bosstagilla`, `bosstagillaagro`) to the `500 HP` elite boss tier (`Head = 35 HP`).
 - **Automatic Gravity Compatibility (`RealisticBots.Server`):** detects **Gravity** (`com.realfeels.gravity` / `Gravity.Server`) automatically via `AutoDisableLoadoutsAndWavesWithGravity` (default `true` in `pmc_archetypes.json`). Automatically defers PMC loadouts, preset seeding, custom/additional waves, and map bot caps to Gravity while keeping **100% PMC hostility**, **anti-AFK responsiveness**, **HP pools**, **finite ammo**, and **full client AI** active — eliminating the need to manually disable `pmc_archetypes.json` (which previously also turned off PMC hostility and responsiveness).
 - **Automatic APBS `normalizedHealthPool` Deferral (`RealisticBots.Server`):** adds `AutoDeferHealthToApbs` (default `true` in `config.json`). When APBS is detected, RealisticBots checks APBS's `config/config.json`: if `normalizedHealthPool.enable` is `true`, RealisticBots automatically defers bot HP pools to APBS instead of overwriting them; when `false` (APBS default), RealisticBots grounded HP pools stay active.
 

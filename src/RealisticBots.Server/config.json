@@ -417,7 +417,7 @@
     },
     "boss_elite_500": {
       "Enabled": true,
-      "Roles": ["bossgluhar", "bosskilla", "bosskillaagro", "bosskolontay", "bossknight", "followerbigpipe", "followerbirdeye"],
+      "Roles": ["bossgluhar", "bosskilla", "bosskillaagro", "bosstagilla", "bosstagillaagro", "bosskolontay", "bossknight", "followerbigpipe", "followerbirdeye"],
       "BodyParts": {
         "Head": 35,
         "Chest": 95,
@@ -464,8 +464,6 @@
       "Enabled": true,
       "Roles": [
         "bosspartisan",
-        "bosstagilla",
-        "bosstagillaagro",
         "bosssanitar",
         "followersanitar",
         "bossboar",

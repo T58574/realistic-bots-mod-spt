@@ -65,6 +65,11 @@ public static class PmcArchetypeRuntime
         TemplateItems = templateItems;
         Logger = logger;
 
+        EnsureHarmonyPatchesEnabled();
+    }
+
+    internal static void EnsureHarmonyPatchesEnabled()
+    {
         if (!_patchesEnabled)
         {
             new PmcEquipmentFilterSkipPatch().Enable();
@@ -123,14 +128,24 @@ internal sealed class PmcEquipmentFilterSkipPatch : AbstractPatch
     [PatchPrefix]
     public static bool Prefix(BotGenerationDetails botGenerationDetails)
     {
-        var cfg = PmcArchetypeRuntime.Config;
-        if (cfg is null || !cfg.Enabled || !cfg.DisableLevelBasedEquipmentScaling)
+        if (botGenerationDetails.IsPmc)
         {
-            return true;
+            var cfg = PmcArchetypeRuntime.Config;
+            if (cfg is null || !cfg.Enabled || !cfg.DisableLevelBasedEquipmentScaling)
+            {
+                return true;
+            }
+
+            // Bypass SPT level-based PMC gear weighting/blacklists so archetypes are never level-gated.
+            return false;
         }
 
-        // Bypass SPT level-based PMC gear weighting/blacklists so archetypes are never level-gated.
-        return !botGenerationDetails.IsPmc;
+        if (BossArchetypeEngine.TryResolveBossRole(BossArchetypeRuntime.Config, botGenerationDetails.Role, out _, out _))
+        {
+            return false;
+        }
+
+        return true;
     }
 }
 
@@ -147,48 +162,95 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
         BotGenerationDetails botGenerationDetails)
     {
         PmcArchetypeRuntime.CurrentContext = null;
+        BossArchetypeRuntime.CurrentContext = null;
 
-        var cfg = PmcArchetypeRuntime.Config;
-        if (cfg is null || !cfg.Enabled || !botGenerationDetails.IsPmc)
+        if (botGenerationDetails.IsPmc)
+        {
+            var cfg = PmcArchetypeRuntime.Config;
+            if (cfg is null || !cfg.Enabled)
+            {
+                return;
+            }
+
+            try
+            {
+                var isNightRaid = PmcArchetypeRuntime.IsCurrentRaidNight(botGenerationDetails.Location);
+                var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+                    botJsonTemplate,
+                    cfg,
+                    botGenerationDetails.Location,
+                    botGenerationDetails.Side,
+                    botGenerationDetails.Role,
+                    Random.Shared,
+                    isNightRaid,
+                    PmcArchetypeRuntime.ModCatalog);
+
+                PmcArchetypeRuntime.CurrentContext = ctx;
+            }
+            catch (Exception ex)
+            {
+                PmcArchetypeRuntime.Logger?.Error($"[RealisticBots] Failed to apply PMC archetype in GenerateBot Prefix: {ex.Message}");
+            }
+
+            return;
+        }
+
+        var bossCfg = BossArchetypeRuntime.Config;
+        if (bossCfg is null || !bossCfg.Enabled)
         {
             return;
         }
 
         try
         {
-            var isNightRaid = PmcArchetypeRuntime.IsCurrentRaidNight(botGenerationDetails.Location);
-            var ctx = PmcArchetypeEngine.ApplyArchetypeToBotTemplate(
+            var bossCtx = BossArchetypeEngine.ApplyArchetypeToBotTemplate(
                 botJsonTemplate,
-                cfg,
-                botGenerationDetails.Location,
-                botGenerationDetails.Side,
+                bossCfg,
                 botGenerationDetails.Role,
                 Random.Shared,
-                isNightRaid,
-                PmcArchetypeRuntime.ModCatalog);
+                BossArchetypeRuntime.ModCatalog);
 
-            PmcArchetypeRuntime.CurrentContext = ctx;
+            BossArchetypeRuntime.CurrentContext = bossCtx;
         }
         catch (Exception ex)
         {
-            PmcArchetypeRuntime.Logger?.Error($"[RealisticBots] Failed to apply PMC archetype in GenerateBot Prefix: {ex.Message}");
+            BossArchetypeRuntime.Logger?.Error($"[RealisticBots] Failed to apply boss archetype for '{botGenerationDetails.Role}': {ex.Message}");
         }
     }
 
     [PatchPostfix]
     public static void Postfix(BotBase bot, BotGenerationDetails botGenerationDetails)
     {
-        var ctx = PmcArchetypeRuntime.CurrentContext;
+        var pmcCtx = PmcArchetypeRuntime.CurrentContext;
         PmcArchetypeRuntime.CurrentContext = null;
 
-        if (ctx is null || !botGenerationDetails.IsPmc)
+        var bossCtx = BossArchetypeRuntime.CurrentContext;
+        BossArchetypeRuntime.CurrentContext = null;
+
+        if (bossCtx is not null && !botGenerationDetails.IsPmc)
+        {
+            if (bot.Id.HasValue)
+            {
+                BossArchetypeRuntime.GeneratedBossArchetypes[bot.Id.Value.ToString()] = bossCtx.ArchetypeKey;
+            }
+
+            if (BossArchetypeRuntime.DebugLogging)
+            {
+                BossArchetypeRuntime.Logger?.Info(
+                    $"[RealisticBots] Generated Boss {bot.Info?.Nickname ?? bossCtx.RoleKey} [{bossCtx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
+            }
+
+            return;
+        }
+
+        if (pmcCtx is null || !botGenerationDetails.IsPmc)
         {
             return;
         }
 
         if (bot.Id.HasValue)
         {
-            PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = ctx.ArchetypeKey;
+            PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = pmcCtx.ArchetypeKey;
         }
 
         if (PmcArchetypeRuntime.TemplateItems is not null && PmcArchetypeRuntime.ModCatalog is not null)
@@ -197,7 +259,7 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
             {
                 PmcModCatalog.EnsureNightAndCqbGearOnBot(
                     bot,
-                    ctx,
+                    pmcCtx,
                     PmcArchetypeRuntime.TemplateItems,
                     PmcArchetypeRuntime.ModCatalog,
                     Random.Shared);
@@ -210,10 +272,10 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
 
         if (PmcArchetypeRuntime.DebugLogging)
         {
-            var envTag = ctx.IsCqbMap ? "CQB" : "OPEN";
-            var timeTag = ctx.IsNightRaid ? "NIGHT" : "DAY";
+            var envTag = pmcCtx.IsCqbMap ? "CQB" : "OPEN";
+            var timeTag = pmcCtx.IsNightRaid ? "NIGHT" : "DAY";
             PmcArchetypeRuntime.Logger?.Info(
-                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{ctx.Faction} / {ctx.ArchetypeKey} / {envTag}-{timeTag} nvg={ctx.WantNvg} therm={ctx.WantThermal} sup={ctx.WantSuppressor}] on {botGenerationDetails.Location ?? "unknown"}.");
+                $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{pmcCtx.Faction} / {pmcCtx.ArchetypeKey} / {envTag}-{timeTag} nvg={pmcCtx.WantNvg} therm={pmcCtx.WantThermal} sup={pmcCtx.WantSuppressor}] on {botGenerationDetails.Location ?? "unknown"}.");
         }
     }
 }
@@ -238,18 +300,33 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
         BotGenerationDetails botGenerationDetails,
         BotBaseInventory botInventory)
     {
-        var ctx = PmcArchetypeRuntime.CurrentContext;
-        var itemHelper = PmcArchetypeRuntime.ItemHelper;
-        var containerService = PmcArchetypeRuntime.ContainerService;
+        var pmcCtx = PmcArchetypeRuntime.CurrentContext;
+        var bossCtx = BossArchetypeRuntime.CurrentContext;
 
-        if (ctx is null || !botGenerationDetails.IsPmc || itemHelper is null || containerService is null)
+        List<string>? tpls = null;
+        ItemHelper? itemHelper = null;
+        BotInventoryContainerService? containerService = null;
+
+        if (pmcCtx is not null && botGenerationDetails.IsPmc)
+        {
+            itemHelper = PmcArchetypeRuntime.ItemHelper;
+            containerService = PmcArchetypeRuntime.ContainerService;
+            tpls = PmcArchetypeEngine.RollGuaranteedKitTpls(pmcCtx, Random.Shared);
+        }
+        else if (bossCtx is not null && !botGenerationDetails.IsPmc)
+        {
+            itemHelper = BossArchetypeRuntime.ItemHelper;
+            containerService = BossArchetypeRuntime.ContainerService;
+            tpls = BossArchetypeEngine.RollGuaranteedKitTpls(bossCtx, Random.Shared);
+        }
+
+        if (tpls is null || tpls.Count == 0 || itemHelper is null || containerService is null)
         {
             return;
         }
 
         try
         {
-            var tpls = PmcArchetypeEngine.RollGuaranteedKitTpls(ctx, Random.Shared);
             foreach (var tpl in tpls)
             {
                 if (!MongoId.IsValidMongoId(tpl))
