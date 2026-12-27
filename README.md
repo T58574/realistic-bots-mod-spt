@@ -102,7 +102,7 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
 | **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. SAIN still controls its own vision/aggro brain layers. |
 | **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional pools automatically detected and validated on startup; safely skipped if absent. |
 | **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in `LootingBots` server config. |
-| **Gravity** | **Compatible** | Independent mod with no overlapping hooks. |
+| **Gravity** | **Compatible** | Complementary with one server-side overlap on spawns/waves/loadouts: set `"Enabled": false` in `pmc_archetypes.json` if you want Gravity to manage spawns and loadouts (HP, finite ammo, and client AI stay active). |
 | **AI Limit** | **Caution** | Very low active bot caps (e.g. `6` on Factory) or `300`-frame recheck delays can freeze patrolling bots. |
 
 ---

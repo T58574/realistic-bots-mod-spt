@@ -65,7 +65,7 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 | **SAIN** | **Auto-Compatible** | Automatically defers `TacticalRoam` and `FairHearing`. Note that SAIN still owns its own vision/aggro brain layers. |
 | **WTT-Armory / WTT-ContentBackport** | **Auto-Compatible** | Optional weapon/gear pools auto-detected and validated on startup; safely skipped if absent. |
 | **Looting Bots** | **Compatible** | Recommended: set `"PmcSpawnWithLoot": false` in Looting Bots server config. |
-| **Gravity** | **Compatible** | No overlapping hooks. |
+| **Gravity** | **Compatible** | Complementary with one server-side overlap on spawns/waves/loadouts: if you want Gravity to manage spawns and loadouts, set `"Enabled": false` in `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (Realistic Bots HP, finite ammo, and full client AI stay active). |
 | **AI Limit** | **Use Caution** | Very low active bot caps (e.g. `6` on Factory) or long recheck delays (`300` frames) can freeze patrolling bots. |
 
 ---
