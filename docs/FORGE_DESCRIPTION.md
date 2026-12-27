@@ -4,7 +4,7 @@
 
 ## Overview
 
-**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.2.0`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.0.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, see, hear, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**, and with **zero-config automatic compatibility** for major SPT ecosystem mods.
+**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.2.2`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.1.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, see, hear, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**, and with **zero-config automatic compatibility** for major SPT ecosystem mods.
 
 Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bush vision, and bots camping in spawn rooms for 5 minutes, Realistic Bots rebuilds bot survivability, PMC gear archetypes, situational awareness, and tactical combat survival from the ground up.
 
@@ -31,13 +31,14 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 
 ### Client-Side (`RealisticBots.Client`, BigBrain)
 - **Realistic Night, Indoor Darkness & Bush Vision:**
-  - Combines sky light (`TOD_Sky`), EFT dark-zone triggers, indoor state, and Unity `LightProbes` so naked-eye bots have reduced vision at night and in unlit interiors while preserving active NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
+  - Combines sky light (`TOD_Sky`), EFT dark-zone triggers, indoor state, and indoor-only Unity `LightProbes` so naked-eye bots have reduced vision at night and in unlit interiors (without falsely blinding outdoor bots in overcast/shade) while preserving active NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
   - Applies cached foliage occlusion so bots cannot beam through dense bushes beyond CQB unless you fire or they run thermal optics.
 - **Friendly-Fire Guard & Active Target Priority:**
   - Cancels/interrupts bursts when a squadmate or friendly bot crosses the firing lane and issues a lateral sidestep to clear the line of fire.
   - Immediately switches bots off passive observers onto whoever is actively shooting or damaging them, without overwriting `GoalEnemy` with unseen targets behind walls.
 - **Combat Survival & Morale (`BigBrain` priority `76`, below Grenade Avoid `80` / Exfil `79` / Jam `78`):**
-  - **No Dry Weapon Ping-Pong:** switches straight to a loaded pistol/secondary and blocks vanilla from cycling back to dry guns.
+  - **No Dry Weapon Ping-Pong:** switches straight to a loaded pistol/secondary and blocks vanilla from cycling back to dry guns (or ping-ponging between two empty guns when carrying loose rounds or backpack mags).
+  - **Desperate CQB Melee Charge & Dry Cover Repacking:** healthy dry combat bots (`>= 55% HP`) right next to an enemy (`<= 7.5m`) draw their melee weapon for a close-range charge instead of turning their back point-blank; dry bots in safe cover (`>= 20m`) carrying loose rounds and an empty rig/pocket mag pack rounds back into their magazine and rejoin the fight.
   - **Corpse Weapon & Ammo Scavenging:** completely dry bots search corpses/ground for loaded weapons or compatible mags, stash dry primaries in their backpack (or drop them), equip the trophy, and rejoin the fight.
   - **Dedicated Meds & Safe Retreat:** bots use dedicated tourniquets/hemostatics, bandages, splints, painkillers, and medkits; retreat to cover when badly wounded (`<48% HP` beyond CQB) while watching the threat angle, abort if rushed `<12m`, or loot corpses for meds when empty.
   - **Extraction & Surrender:** dry or critically crippled bots with no weapons/meds disengage cleanly; cornered unarmed Scavs crouch and surrender.
@@ -55,7 +56,7 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 
 | Mod | Compatibility | Automatic Behavior / Notes |
 |---|---|---|
-| **SPT `5.0.x`** | **Required** | `v2.2.0` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.0.0`. |
+| **SPT `5.0.x`** | **Required** | `v2.2.2` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.1.0`. |
 | **DrakiaXYZ-BigBrain (`>= 2.0.0`)** | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0 (`>= 1.5.0` on SPT 4.1). |
 | **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
 | **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on server startup (`AutoDisableLoadoutsWithApbs`, `AutoDeferHealthToApbs`). Defers PMC loadouts/presets to APBS automatically, and also defers bot HP pools automatically if APBS `normalizedHealthPool.enable` is `true` (otherwise Realistic Bots HP `Head <= 35` stays active). Finite ammo, hostility, responsiveness, waves, and full client AI stay active. |

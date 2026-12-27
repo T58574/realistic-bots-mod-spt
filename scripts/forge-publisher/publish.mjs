@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Standalone Forge Version Publisher for Realistic Bots (SPT 4.1.x).
+ * Standalone Forge Version Publisher for Realistic Bots (SPT 5.0.x).
  *
  * Forge's /api/v0 REST API is read-only (no write endpoints for versions), so
  * this script fetches the latest GitHub Release metadata (zip URL, SHA-256,

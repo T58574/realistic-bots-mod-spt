@@ -6,9 +6,9 @@
 
 Realistic bot health, PMC archetypes, finite ammo, darkness & foliage perception, dynamic combat morale, tactical roaming, and survival AI overhaul for **Single Player Tarkov (`SPT 5.0.x` / Unity 6 / IL2CPP)**.
 
-> Looking for **SPT `4.1.x`**? Use release **`v1.0.0`** from branch `spt-4.1`.
+> Looking for **SPT `4.1.x`**? Use release **`v1.1.0`** from branch `spt-4.1`.
 
-Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2CPP / `DrakiaXYZ-BigBrain 2.0` Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while automatically adapting to **APBS**, **ORBIT**, **Fika**, **Questing Bots**, **SAIN**, and **WTT** with zero manual setup.
+Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2CPP / `DrakiaXYZ-BigBrain 2.0` Client Plugin) designed to deliver intense, human-like firefights **standalone without SAIN**, while automatically adapting to **APBS**, **Gravity**, **ORBIT**, **Fika**, **Questing Bots**, **SAIN**, and **WTT** with zero manual setup.
 
 ---
 
@@ -71,13 +71,13 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path caching (shared increme
   - Pulls idle PMCs and scavs out of spawns/bathrooms to patrol and investigate live gunshots (`85m` PMCs / `38m` scavs) with `3.5–5.5m` squad spread and instant combat yield (`32m`).
 - **Morale & Survival Layer (`RealisticBotsMorale`, priority `76`):**
   - Sits below grenade evasion (`80`), exfiltration (`79`), and jam clearing (`78`).
-  - **Smart Dry-Weapon Handling:** switches directly to a loaded sidearm/secondary without dry rifle ping-pong and blocks vanilla from cycling back to empty firearms.
+  - **Smart Dry-Weapon Handling & Desperate CQB Melee:** switches directly to a loaded sidearm/secondary, blocks all dry-to-dry weapon cycling, triggers a desperate CQB melee rush when a healthy dry combat bot (`>= 55% HP`) is within `7.5m` of an enemy, and packs loose rounds into rig/pocket magazines in safe cover (`>= 20m`).
   - **Corpse Weapon & Ammo Scavenging (`SeekWeapon`):** dry bots search nearby corpses/ground for loaded weapons or compatible mags, stash their dry primary in their backpack (or drop it), equip the trophy, drop empty incompatible mags, and rejoin the fight.
   - **Dedicated Meds & Crippled Survival (`RetreatHeal`, `SeekMeds`):** applies dedicated tourniquets/hemostatics, bandages, splints, painkillers, and medkits; retreats to cover when badly wounded (`<48% HP` beyond CQB) while watching the threat angle, aborts if rushed `<12m`, or scavenges corpses for meds when empty.
   - **Extraction (`Extract`) & Surrender (`Surrender`):** dry or critically crippled (`<25% HP` / untreated heavy bleed) bots with no usable weapons/meds disengage cleanly; cornered unarmed scavs crouch and surrender.
   - **Post-Combat Polish (`RepackMags`, `CombatUpgrade`):** calm bots pack loose rounds into partial mags in cover and swap ruined armor (`<25%`) or weak scav guns for intact gear from nearby corpses.
 - **Active Combat & Human Perception Patches:**
-  - **Night, Indoor Darkness & Foliage Vision (`BotNightAndFoliageVisionPatch`):** scales vision distance and spotting speed using `TOD_Sky`, dark-zone triggers, `AIData.IsInside`, baked Unity `LightProbes`, and foliage occlusion while respecting NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
+  - **Night, Indoor Darkness & Foliage Vision (`BotNightAndFoliageVisionPatch`):** scales vision distance and spotting speed using `TOD_Sky`, dark-zone triggers, `AIData.IsInside`, indoor-only Unity `LightProbes`, and foliage occlusion while respecting NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
   - **Friendly-Fire Guard (`BotFriendlyFirePatch`):** cancels/interrupts bursts when a teammate or friendly bot crosses the firing lane and sidesteps laterally after `0.55s` to clear the lane.
   - **Smart Active-Threat Target Priority (`BotTargetPriorityPatch`):** switches bots off passive observers onto enemies actively shooting or hitting them, with hysteresis and unseen-target guards.
   - **Fair Hearing & Headgear Physics (`BotFairHearingPatch`, `BotGearPerceptionPatch`):** separate multipliers for footsteps, suppressed, and loud gunfire with cached wall occlusion beyond `7.5m`; lowered face shields, cracked visors, deafening helmets, and active headsets dynamically alter vision and hearing.
@@ -92,7 +92,7 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
 
 | Mod | Status | Automatic Behavior / Notes |
 |---|---|---|
-| **SPT `5.0.x`** | **Required** | Built and live-verified on SPT `5.0.0` (EFT `1.3.5.1`, Unity 6, IL2CPP, `.NET 10`). For SPT `4.1.x`, use `v1.0.0`. |
+| **SPT `5.0.x`** | **Required** | Built and live-verified on SPT `5.0.0` (EFT `1.3.5.1`, Unity 6, IL2CPP, `.NET 10`). For SPT `4.1.x`, use `v1.1.0`. |
 | **DrakiaXYZ-BigBrain** (`>= 2.0.0`) | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0. |
 | **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
 | **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on startup (`AutoDisableLoadoutsWithApbs`, `AutoDeferHealthToApbs`). Defers PMC loadouts/presets to APBS, and automatically defers bot HP pools if APBS `normalizedHealthPool.enable` is `true` (otherwise Realistic Bots HP `Head <= 35` stays active). Finite ammo, hostility, responsiveness, waves, and client AI stay active. |
@@ -115,15 +115,15 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
    - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`)
    - `<SPT>/BepInEx/plugins/RealisticBots.Client/` (`RealisticBots.Client.dll`)
 4. Start the SPT server and verify the startup log prints:
-   `[RealisticBots] v2.2.0 APPLIED: ...`
+   `[RealisticBots] v2.2.2 APPLIED: ...`
 
 ---
 
 ## Configuration
 
-- **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (`CapOnly`, `DryRun`, `EnableFiniteAmmo`, `DisableLookThroughGrassGlobally`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
-- **PMC archetypes, APBS compat, hostility & waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`AutoDisableLoadoutsWithApbs`, `ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, `AmmoWeights`, `MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`).
-- **Client AI & auto-compatibility toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle `AutoModCompatibility`, every scenario, darkness/foliage vision, hearing multipliers, tactical roam, target priority, friendly-fire guard, and debug logging live.
+- **Server HP, difficulty & finite ammo:** edit `SPT_Runtime/user/mods/RealisticBots.Server/config.json` (`CapOnly`, `DryRun`, `AutoDeferHealthToApbs`, `EnableFiniteAmmo`, `DisableLookThroughGrassGlobally`, `DisableRandomItemDrop`, per-group HP and difficulty caps).
+- **PMC archetypes, APBS/Gravity compat, hostility & waves:** edit `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json` (`AutoDisableLoadoutsWithApbs`, `AutoDisableLoadoutsAndWavesWithGravity`, `ForceAllPmcsHostile`, `TunePmcResponsiveness`, `DisablePmcSpawnLoot`, `EnableOptionalWttPools`, `AmmoWeights`, `MapBotCapOverrides`, `CustomPmcWavesByMap`, `AdditionalPmcWavesByMap`).
+- **Client AI & auto-compatibility toggles:** press **`F12`** in-game (`RealisticBots.Client`) to toggle `Compatibility -> AutoModCompatibility`, every scenario, darkness/foliage vision, hearing multipliers, tactical roam, target priority, friendly-fire guard, and debug logging live.
 
 ---
 
@@ -135,7 +135,7 @@ Requires **.NET 10 SDK**.
 # Server (builds directly against SPT 5.0.0 NuGet packages)
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (28 xUnit tests)
+# Server unit tests (30 xUnit tests)
 dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
 # Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)

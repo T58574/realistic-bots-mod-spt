@@ -1,41 +1,34 @@
 <#
 .SYNOPSIS
-  Builds, tests, and packages a complete SPT 4.1.x release zip (Server + Client)
-  for Realistic Bots, and optionally creates a GitHub Release & triggers VirusTotal CI.
+  Builds, tests, and packages a local SPT 5.0.x release zip (Server + Client)
+  for Realistic Bots. On GitHub, pushing tag `vX.Y.Z` automatically runs the
+  full cloud build, xUnit tests, VirusTotal scan, and GitHub Release workflow.
 
 .EXAMPLE
-  .\scripts\build-release.ps1 -Version 1.0.0 -SptPath "<path-to-SPT>"
-  .\scripts\build-release.ps1 -Version 1.0.0 -SptPath "<path-to-SPT>" -PublishGitHub
+  .\scripts\build-release.ps1 -Version 2.2.2 -SptPath "<path-to-SPT>"
 #>
 param(
   [Parameter(Mandatory = $true)]
   [string]$Version,
 
-  [string]$SptPath = $env:SptPath,
-
-  [switch]$PublishGitHub
+  [string]$SptPath = $env:SptPath
 )
 
 $ErrorActionPreference = "Stop"
 $Version = $Version.TrimStart("v")
 
 if (-not $SptPath) {
-  throw "Provide -SptPath '<path-to-SPT-install>' or set the SptPath environment variable."
-}
-
-$SptRuntimeDir = Join-Path $SptPath "SPT_Runtime"
-if (-not (Test-Path (Join-Path $SptRuntimeDir "SPTarkov.Server.Core.dll"))) {
-  throw "SPTarkov.Server.Core.dll not found under $SptRuntimeDir"
+  throw "Provide -SptPath '<path-to-SPT-install>' (with BepInEx\plugins\DrakiaXYZ-BigBrain.dll) or set the SptPath environment variable."
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
   Write-Host "=== Building & Testing RealisticBots.Server ($Version) ==="
-  dotnet build src\RealisticBots.Server\RealisticBots.Server.csproj -c Release -p:SptRuntimeDir="$SptRuntimeDir" -p:Version="$Version"
+  dotnet build src\RealisticBots.Server\RealisticBots.Server.csproj -c Release -p:Version="$Version"
   if ($LASTEXITCODE -ne 0) { throw "Server build failed." }
 
-  dotnet test tests\RealisticBots.Server.Tests\RealisticBots.Server.Tests.csproj -c Release -p:SptRuntimeDir="$SptRuntimeDir"
+  dotnet test tests\RealisticBots.Server.Tests\RealisticBots.Server.Tests.csproj -c Release
   if ($LASTEXITCODE -ne 0) { throw "Server tests failed." }
 
   Write-Host "=== Building RealisticBots.Client ($Version) ==="
@@ -71,24 +64,6 @@ try {
   Write-Host "  ZIP:    $zipPath"
   Write-Host "  SHA256: $hash"
   Write-Host "  VT URL: https://www.virustotal.com/gui/file/$hash"
-
-  if ($PublishGitHub) {
-    $tag = "v$Version"
-    Write-Host ""
-    Write-Host "=== Uploading $zipName to GitHub Release $tag ==="
-    gh release view $tag 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-      gh release upload $tag $zipPath $sumsPath --clobber
-    } else {
-      gh release create $tag $zipPath $sumsPath --title "Realistic Bots $tag" --notes "Release $tag (pending VirusTotal scan via CI)."
-    }
-    if ($LASTEXITCODE -ne 0) { throw "gh release upload/create failed." }
-
-    Write-Host "=== Triggering GitHub Actions VirusTotal + Release Notes workflow ==="
-    gh workflow run release.yml -f tag="$tag"
-    if ($LASTEXITCODE -ne 0) { throw "gh workflow run failed." }
-    Write-Host "Done! Run .\scripts\publish-forge.cmd --wait once CI completes."
-  }
 } finally {
   Pop-Location
 }
