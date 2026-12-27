@@ -4,7 +4,7 @@
 
 ## Overview
 
-**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.2.2`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.1.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, see, hear, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**, and with **zero-config automatic compatibility** for major SPT ecosystem mods.
+**Realistic Bots** is a full server + client (`BigBrain`) realism overhaul for **SPT 5.0.x** (`v2.2.3`, Unity 6 / IL2CPP) and **SPT 4.1.x** (`v1.1.0`) designed to make Scavs, PMCs, Raiders, Rogues, and Bosses fight, see, hear, run out of ammo, heal, and react like real operators — **standalone without requiring SAIN**, and with **zero-config automatic compatibility** for major SPT ecosystem mods.
 
 Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bush vision, and bots camping in spawn rooms for 5 minutes, Realistic Bots rebuilds bot survivability, PMC gear archetypes, situational awareness, and tactical combat survival from the ground up.
 
@@ -26,13 +26,18 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
   - Preserves native `pmcBEAR` / `pmcUSEC` roles so **all PMC kill quests, dogtags, and voicelines work cleanly**.
   - Optional validated **WTT-Armory** & **WTT-ContentBackport** pools (auto-detected on startup; zero errors if not installed).
   - Staggered **multi-map PMC waves & balanced `BotMaxPvE` caps** for active raids with smooth frame times.
-- **100% PMC Hostility, No Grass X-Ray & Anti-AFK Calibration:**
-  - Enforces 100% hostility between BEAR/USEC PMCs and Scavs, disables `LookThroughGrass` globally, and fixes vanilla spawn blindness (`7.8s -> 1.0s`), long patrol camp timers, and `1m` rear-hearing radius.
+- **100% PMC Hostility, SPT 5.0 Preset & Skill Normalization (`72` roles):**
+  - Enforces 100% hostility between BEAR/USEC PMCs and Scavs, disables `LookThroughGrass` globally, fixes vanilla spawn blindness (`7.8s -> 1.0s`), long patrol camp timers, `1m` rear-hearing radius, `116m -> 14m` vertical sound distance, daytime lowered NVGs (`82–100% -> 0%`), pristine 100% event-bot durability, elite 5000–5100 RPG skills (`RecoilControl`, `CovertMovement`, `BotSound`, etc.), over-tuned Rogues (`exusec`), drop-shots, and identical PMC difficulty tiers across all 72 SPT 5.0 roles.
 
 ### Client-Side (`RealisticBots.Client`, BigBrain)
-- **Realistic Night, Indoor Darkness & Bush Vision:**
+- **Realistic Night, Indoor Darkness, Foliage & Flashlight/NVG Blinding:**
   - Combines sky light (`TOD_Sky`), EFT dark-zone triggers, indoor state, and indoor-only Unity `LightProbes` so naked-eye bots have reduced vision at night and in unlit interiors (without falsely blinding outdoor bots in overcast/shade) while preserving active NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
   - Applies cached foliage occlusion so bots cannot beam through dense bushes beyond CQB unless you fire or they run thermal optics.
+  - Bright visible weapon flashlights aimed into a bot's eyes dazzle naked-eye bots in darkness/CQB and cause severe NVG whiteout blinding up to `38m` (thermal optics immune).
+- **Anti-ADS-ESP, Turn-Speed Limits & Wear-Based Weapon Malfunctions:**
+  - Disables Tarkov's sixth-sense ADS detection when aiming at an unaware bot from behind or while unseen.
+  - Caps bot rotation speeds per role tier, blocks sideways mid-spin shots, and adds brief shoulder-settle aim delay after sudden `>70°` flank snaps.
+  - Makes low weapon durability (`<93%`) and overheating trigger realistic weapon jams on AI bots (never alters human player jam odds).
 - **Friendly-Fire Guard & Active Target Priority:**
   - Cancels/interrupts bursts when a squadmate or friendly bot crosses the firing lane and issues a lateral sidestep to clear the line of fire.
   - Immediately switches bots off passive observers onto whoever is actively shooting or damaging them, without overwriting `GoalEnemy` with unseen targets behind walls.
@@ -56,7 +61,7 @@ Instead of inflated boss HP pools, infinite hidden reserve ammo, X-ray night/bus
 
 | Mod | Compatibility | Automatic Behavior / Notes |
 |---|---|---|
-| **SPT `5.0.x`** | **Required** | `v2.2.2` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.1.0`. |
+| **SPT `5.0.x`** | **Required** | `v2.2.3` targets SPT `5.0.x` (Unity 6 / IL2CPP). For SPT `4.1.x`, use `v1.1.0`. |
 | **DrakiaXYZ-BigBrain (`>= 2.0.0`)** | **Required** | Hard dependency for `RealisticBots.Client` on SPT 5.0 (`>= 1.5.0` on SPT 4.1). |
 | **DrakiaXYZ-Waypoints** | **Recommended** | Improves NavMesh coverage for roaming, flanking, and cover. |
 | **APBS (Acid's Progressive Bot System)** | **Auto-Compatible** | Detected automatically on server startup (`AutoDisableLoadoutsWithApbs`, `AutoDeferHealthToApbs`). Defers PMC loadouts/presets to APBS automatically, and also defers bot HP pools automatically if APBS `normalizedHealthPool.enable` is `true` (otherwise Realistic Bots HP `Head <= 35` stays active). Finite ammo, hostility, responsiveness, waves, and full client AI stay active. |

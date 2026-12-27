@@ -69,6 +69,14 @@ public class RealisticBotsPatcher(
 
         var effectiveConfig = deferHealthToApbs ? config with { EnableHealthTweaks = false } : config;
         var report = BotPatchEngine.Apply(botTable.Types, effectiveConfig);
+        var coreTweaksApplied = BotPatchEngine.ApplyCoreBotTweaks(botTable.Core, effectiveConfig);
+        var equipFixesApplied = BotPatchEngine.ApplyBotEquipmentFixes(botConfig, effectiveConfig);
+        var pmcTiersSpread = BotPatchEngine.ApplyPmcDifficultyTierSpread(botTable.Types, effectiveConfig);
+
+        if (effectiveConfig.DisablePmcWeaponEnhancements && !effectiveConfig.DryRun)
+        {
+            pmcConfig.WeaponHasEnhancementChancePercent = 0;
+        }
 
         var finiteAmmoSummary = "unchanged";
         if (config.EnableFiniteAmmo)
@@ -121,6 +129,8 @@ public class RealisticBotsPatcher(
             $"[RealisticBots] v{version} {modeLabel}: {report.TouchedRoles.Count} bot roles " +
             $"(HP: {healthSummary}, Energy/Hydration: {report.EnergyHydrationUpdated}, " +
             $"Difficulty: {report.DifficultyUpdated}, ReloadSkill: {report.ReloadSkillUpdated}, " +
+            $"SkillsCapped: {report.SkillsNormalized}, CoreTweaks: {coreTweaksApplied}, " +
+            $"EquipFixes: {equipFixesApplied}, PmcTiers: {pmcTiersSpread}, " +
             $"RandomDropOff: {report.RandomDropDisabled}, ReserveAmmo: {finiteAmmoSummary}, " +
             $"PmcArchetypes: {archetypeSummary}, CapOnly: {config.CapOnly}).");
 

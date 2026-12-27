@@ -19,7 +19,7 @@ Built as a clean two-layer architecture (`.NET 10` Server Mod + `BepInEx 6` IL2C
 - **True finite ammo (`SecureContainerAmmoStackCount = 0` + `SecureAmmoStacks` clamp):** strips SPT 5.0's hidden secure-container ammo stacks across root bot tables and every `DifficultyVariants` (`easy`, `hard`, `impossible`) table so bots fight strictly with the magazines and loose rounds they carry.
 - **No grass X-ray (`DisableLookThroughGrassGlobally: true`):** clears vanilla `Look.LookThroughGrass` across managed bot roles.
 - **BotReload normalization & no random patrol drops:** removes inflated boss `BotReload` bonuses and disables `Patrol.DO_RANDOM_DROP_ITEM`.
-- **Realistic Energy & Hydration ranges** tuned per faction/role.
+- **Realistic Energy, Hydration & Skill Normalization:** tuned per faction/role; caps elite 5000–5100 RPG skills (`RecoilControl`, `CovertMovement`, `BotSound`, `MagDrills`, `FirstAid`, etc.), disables `EternityStamina`, lowers `VERTICAL_DIST_TO_IGNORE_SOUND` (`116m -> 14m`), fixes daytime lowered NVGs (`82–100% -> 0%`), enables tactical lasers & night lights, differentiates SPT 5.0's identical PMC difficulty tiers, reins in Rogues (`exusec`), and covers all 72 SPT 5.0 bot roles.
 
 | Group | Total HP | Head / Thorax | Energy / Hydration |
 |---|---:|---:|---:|
@@ -77,7 +77,8 @@ Runs two clean `DrakiaXYZ-BigBrain` layers with hot-path caching (shared increme
   - **Extraction (`Extract`) & Surrender (`Surrender`):** dry or critically crippled (`<25% HP` / untreated heavy bleed) bots with no usable weapons/meds disengage cleanly; cornered unarmed scavs crouch and surrender.
   - **Post-Combat Polish (`RepackMags`, `CombatUpgrade`):** calm bots pack loose rounds into partial mags in cover and swap ruined armor (`<25%`) or weak scav guns for intact gear from nearby corpses.
 - **Active Combat & Human Perception Patches:**
-  - **Night, Indoor Darkness & Foliage Vision (`BotNightAndFoliageVisionPatch`):** scales vision distance and spotting speed using `TOD_Sky`, dark-zone triggers, `AIData.IsInside`, indoor-only Unity `LightProbes`, and foliage occlusion while respecting NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways (flashlights/flares/gunfire).
+  - **Night, Indoor Darkness, Foliage & Flashlight/NVG Blinding (`BotNightAndFoliageVisionPatch`, `BotFlashlightDazzlePatch`):** scales vision distance and spotting speed using `TOD_Sky`, dark-zone triggers, `AIData.IsInside`, indoor-only Unity `LightProbes`, and foliage occlusion while respecting NVGs, thermal optics, flashlights, cultist/Zryachiy specialists, and target giveaways — plus bright visible weapon flashlights dazzle bots in darkness/CQB and cause severe NVG whiteout blinding up to `38m`.
+  - **Anti-ADS-ESP, Turn-Speed Limits & Wear-Based Weapon Jams (`BotAntiAdsEspPatch`, `BotTurnLimitPatch`, `BotWeaponMalfunctionPatch`):** disables Tarkov's sixth-sense ADS detection from behind/unseen angles, caps `BotSteering` turn rates with flank-snap aim settling and mid-spin shot blocking, and gives AI bots realistic weapon jams on worn (`<93%` durability) or overheated guns (zero effect on human players).
   - **Friendly-Fire Guard (`BotFriendlyFirePatch`):** cancels/interrupts bursts when a teammate or friendly bot crosses the firing lane and sidesteps laterally after `0.55s` to clear the lane.
   - **Smart Active-Threat Target Priority (`BotTargetPriorityPatch`):** switches bots off passive observers onto enemies actively shooting or hitting them, with hysteresis and unseen-target guards.
   - **Fair Hearing & Headgear Physics (`BotFairHearingPatch`, `BotGearPerceptionPatch`):** separate multipliers for footsteps, suppressed, and loud gunfire with cached wall occlusion beyond `7.5m`; lowered face shields, cracked visors, deafening helmets, and active headsets dynamically alter vision and hearing.
@@ -115,7 +116,7 @@ Automatic runtime compatibility is enabled out of the box (`AutoModCompatibility
    - `<SPT>/SPT_Runtime/user/mods/RealisticBots.Server/` (`RealisticBots.Server.dll`, `config.json`, `pmc_archetypes.json`)
    - `<SPT>/BepInEx/plugins/RealisticBots.Client/` (`RealisticBots.Client.dll`)
 4. Start the SPT server and verify the startup log prints:
-   `[RealisticBots] v2.2.2 APPLIED: ...`
+   `[RealisticBots] v2.2.3 APPLIED: ...`
 
 ---
 
@@ -135,7 +136,7 @@ Requires **.NET 10 SDK**.
 # Server (builds directly against SPT 5.0.0 NuGet packages)
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (30 xUnit tests)
+# Server unit tests (35 xUnit tests)
 dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
 # Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)

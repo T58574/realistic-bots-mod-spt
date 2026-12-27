@@ -1,5 +1,7 @@
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Spt.Bots;
+using SPTarkov.Server.Core.Models.Spt.Config;
 
 namespace RealisticBots.Server;
 
@@ -10,6 +12,7 @@ public sealed class PatchReport
     public int EnergyHydrationUpdated { get; set; }
     public int DifficultyUpdated { get; set; }
     public int ReloadSkillUpdated { get; set; }
+    public int SkillsNormalized { get; set; }
     public int RandomDropDisabled { get; set; }
     public List<string> Warnings { get; } = [];
     public List<string> RoleSummaries { get; } = [];
@@ -182,6 +185,12 @@ public static class BotPatchEngine
         {
             report.ReloadSkillUpdated++;
             changes.Add("BotReload removed");
+        }
+
+        if (config.EnableSkillNormalization && config.SkillCaps.Count > 0 && NormalizeCommonSkills(botType, config.SkillCaps, config.CapOnly, config.DryRun))
+        {
+            report.SkillsNormalized++;
+            changes.Add("Skills capped");
         }
 
         if (config.DisableRandomItemDrop && DisableRandomDropItem(botType, config.DryRun))
@@ -405,16 +414,251 @@ public static class BotPatchEngine
 
                     changed = true;
                 }
+
+                if (limits.MaxGainSightCoef.HasValue && core.GainSightCoef.HasValue && core.GainSightCoef.Value > limits.MaxGainSightCoef.Value)
+                {
+                    if (!dryRun)
+                    {
+                        core.GainSightCoef = limits.MaxGainSightCoef.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinWaitInCoverBetweenShotsSec.HasValue
+                    && (!core.WaitInCoverBetweenShotsSec.HasValue || core.WaitInCoverBetweenShotsSec.Value < limits.MinWaitInCoverBetweenShotsSec.Value))
+                {
+                    if (!dryRun)
+                    {
+                        core.WaitInCoverBetweenShotsSec = limits.MinWaitInCoverBetweenShotsSec.Value;
+                    }
+
+                    changed = true;
+                }
             }
 
             var aiming = difficulty.Aiming;
-            if (aiming is not null && limits.MinFirstContactAddSec.HasValue)
+            if (aiming is not null)
             {
-                if (!aiming.FirstContactAddSec.HasValue || aiming.FirstContactAddSec.Value < limits.MinFirstContactAddSec.Value)
+                if (limits.MinFirstContactAddSec.HasValue
+                    && (!aiming.FirstContactAddSec.HasValue || aiming.FirstContactAddSec.Value < limits.MinFirstContactAddSec.Value))
                 {
                     if (!dryRun)
                     {
                         aiming.FirstContactAddSec = limits.MinFirstContactAddSec.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinCoefIfMove.HasValue
+                    && (!aiming.CoefIfMove.HasValue || aiming.CoefIfMove.Value < limits.MinCoefIfMove.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.CoefIfMove = limits.MinCoefIfMove.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinTimeCoefIfMove.HasValue
+                    && (!aiming.TimeCoefIfMove.HasValue || aiming.TimeCoefIfMove.Value < limits.MinTimeCoefIfMove.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.TimeCoefIfMove = limits.MinTimeCoefIfMove.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinMaxAimingUpgradeByTime.HasValue
+                    && (!aiming.MaxAimingUpgradeByTime.HasValue || aiming.MaxAimingUpgradeByTime.Value < limits.MinMaxAimingUpgradeByTime.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.MaxAimingUpgradeByTime = limits.MinMaxAimingUpgradeByTime.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MaxDamageToDiscardAim.HasValue
+                    && (!aiming.DamageToDiscardAim0100.HasValue || aiming.DamageToDiscardAim0100.Value > limits.MaxDamageToDiscardAim.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.DamageToDiscardAim0100 = limits.MaxDamageToDiscardAim.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinTimeDiscardAimSec.HasValue
+                    && (!aiming.MinTimeDiscardAimSec.HasValue || aiming.MinTimeDiscardAimSec.Value < limits.MinTimeDiscardAimSec.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.MinTimeDiscardAimSec = limits.MinTimeDiscardAimSec.Value;
+                        if (aiming.MaxTimeDiscardAimSec.HasValue && aiming.MaxTimeDiscardAimSec.Value < limits.MinTimeDiscardAimSec.Value + 0.35f)
+                        {
+                            aiming.MaxTimeDiscardAimSec = limits.MinTimeDiscardAimSec.Value + 0.35f;
+                        }
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinBaseHitAffectionDelaySec.HasValue
+                    && (!aiming.BaseHitAffectionDelaySec.HasValue || aiming.BaseHitAffectionDelaySec.Value < limits.MinBaseHitAffectionDelaySec.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.BaseHitAffectionDelaySec = limits.MinBaseHitAffectionDelaySec.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinBaseHitAffectionMinAng.HasValue
+                    && (!aiming.BaseHitAffectionMinAng.HasValue || aiming.BaseHitAffectionMinAng.Value < limits.MinBaseHitAffectionMinAng.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.BaseHitAffectionMinAng = limits.MinBaseHitAffectionMinAng.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinBaseHitAffectionMaxAng.HasValue
+                    && (!aiming.BaseHitAffectionMaxAng.HasValue || aiming.BaseHitAffectionMaxAng.Value < limits.MinBaseHitAffectionMaxAng.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.BaseHitAffectionMaxAng = limits.MinBaseHitAffectionMaxAng.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MinNextShotMissChance100.HasValue
+                    && (!aiming.NextShotMissChance100.HasValue || aiming.NextShotMissChance100.Value < limits.MinNextShotMissChance100.Value))
+                {
+                    if (!dryRun)
+                    {
+                        aiming.NextShotMissChance100 = limits.MinNextShotMissChance100.Value;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            var hearing = difficulty.Hearing;
+            if (hearing is not null)
+            {
+                if (limits.MaxHearingCloseDist.HasValue && hearing.CloseDist.HasValue && hearing.CloseDist.Value > limits.MaxHearingCloseDist.Value)
+                {
+                    if (!dryRun)
+                    {
+                        hearing.CloseDist = limits.MaxHearingCloseDist.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MaxHearingFarDist.HasValue && hearing.FarDist.HasValue && hearing.FarDist.Value > limits.MaxHearingFarDist.Value)
+                {
+                    if (!dryRun)
+                    {
+                        hearing.FarDist = limits.MaxHearingFarDist.Value;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            var grenade = difficulty.Grenade;
+            if (grenade is not null && limits.MinDeltaGrenadeStartTime.HasValue)
+            {
+                if (!grenade.DeltaGrenadeStartTime.HasValue || grenade.DeltaGrenadeStartTime.Value < limits.MinDeltaGrenadeStartTime.Value)
+                {
+                    if (!dryRun)
+                    {
+                        grenade.DeltaGrenadeStartTime = limits.MinDeltaGrenadeStartTime.Value;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            var lay = difficulty.Lay;
+            if (lay is not null)
+            {
+                if (limits.MaxAttackLayChance.HasValue && lay.AttackLayChance.HasValue && lay.AttackLayChance.Value > limits.MaxAttackLayChance.Value)
+                {
+                    if (!dryRun)
+                    {
+                        lay.AttackLayChance = limits.MaxAttackLayChance.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.MaxLayChanceDanger.HasValue && lay.LayChanceDanger.HasValue && lay.LayChanceDanger.Value > limits.MaxLayChanceDanger.Value)
+                {
+                    if (!dryRun)
+                    {
+                        lay.LayChanceDanger = limits.MaxLayChanceDanger.Value;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            var move = difficulty.Move;
+            if (move is not null)
+            {
+                if (limits.MaxBaseRotateSpeed.HasValue && move.BaseRotateSpeed.HasValue && move.BaseRotateSpeed.Value > limits.MaxBaseRotateSpeed.Value)
+                {
+                    if (!dryRun)
+                    {
+                        move.BaseRotateSpeed = limits.MaxBaseRotateSpeed.Value;
+                    }
+
+                    changed = true;
+                }
+
+                if (limits.DisableEternityStamina == true && move.EternityStamina == true)
+                {
+                    if (!dryRun)
+                    {
+                        move.EternityStamina = false;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            var shoot = difficulty.Shoot;
+            if (shoot is not null && limits.EnableMissOnMoveAndSprint == true)
+            {
+                if (shoot.MissOnMove != true)
+                {
+                    if (!dryRun)
+                    {
+                        shoot.MissOnMove = true;
+                    }
+
+                    changed = true;
+                }
+
+                if (shoot.MissAfterSprint != true)
+                {
+                    if (!dryRun)
+                    {
+                        shoot.MissAfterSprint = true;
                     }
 
                     changed = true;
@@ -483,6 +727,369 @@ public static class BotPatchEngine
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Caps elite 5000-5100 bot RPG skills (RecoilControl, CovertMovement, BotSound, MagDrills,
+    /// FirstAid, Endurance, Strength, etc.) across managed roles.
+    /// </summary>
+    public static bool NormalizeCommonSkills(
+        BotType botType,
+        IDictionary<string, double> skillCaps,
+        bool capOnly,
+        bool dryRun)
+    {
+        var common = botType.BotSkills?.Common;
+        if (common is null || common.Count == 0 || skillCaps.Count == 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        foreach (var (skillName, range) in common)
+        {
+            if (range is null || !skillCaps.TryGetValue(skillName, out var cap))
+            {
+                continue;
+            }
+
+            var target = Math.Max(0.0, cap);
+            var nextMin = capOnly ? Math.Min(range.Min, target) : target;
+            var nextMax = capOnly ? Math.Min(range.Max, target) : target;
+            if (nextMin > nextMax)
+            {
+                nextMin = nextMax;
+            }
+
+            if (Math.Abs(range.Min - nextMin) >= 0.001 || Math.Abs(range.Max - nextMax) >= 0.001)
+            {
+                changed = true;
+                if (!dryRun)
+                {
+                    range.Min = nextMin;
+                    range.Max = nextMax;
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// Patches global database/bots/core.json realism bounds (e.g. VERTICAL_DIST_TO_IGNORE_SOUND
+    /// 116m -> 14m so bots stop hearing footsteps across dozens of concrete floors).
+    /// </summary>
+    public static int ApplyCoreBotTweaks(CoreBot? coreBot, RealisticBotsConfig config)
+    {
+        if (!config.Enabled || !config.EnableCoreBotTweaks || coreBot is null || config.CoreTweaks is null)
+        {
+            return 0;
+        }
+
+        var changes = 0;
+        if (config.CoreTweaks.MaxVerticalDistToIgnoreSound.HasValue)
+        {
+            var cap = Math.Max(2.0, config.CoreTweaks.MaxVerticalDistToIgnoreSound.Value);
+            var next = config.CapOnly ? Math.Min(coreBot.VERTICALDISTTOIGNORESOUND, cap) : cap;
+            if (Math.Abs(coreBot.VERTICALDISTTOIGNORESOUND - next) >= 0.001)
+            {
+                if (!config.DryRun)
+                {
+                    coreBot.VERTICALDISTTOIGNORESOUND = next;
+                }
+
+                changes++;
+            }
+        }
+
+        if (config.CoreTweaks.MinMovingAimCoef.HasValue)
+        {
+            var floor = Math.Max(0.05, config.CoreTweaks.MinMovingAimCoef.Value);
+            var next = config.CapOnly ? Math.Max(coreBot.MOVINGAIMCOEF, floor) : floor;
+            if (Math.Abs(coreBot.MOVINGAIMCOEF - next) >= 0.001)
+            {
+                if (!config.DryRun)
+                {
+                    coreBot.MOVINGAIMCOEF = next;
+                }
+
+                changes++;
+            }
+        }
+
+        return changes;
+    }
+
+    private static readonly HashSet<string> TacticalLaserEquipmentKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "pmc",
+        "pmcbot",
+        "exusec",
+        "exusecfree",
+        "arenafighterevent",
+        "blackdivision",
+        "pmcbotblackdiv",
+        "pmcbotblackdivseason",
+        "bossbullyblackdiv",
+        "followerbullyblackdiv",
+        "vsrf",
+        "vsrfsniper",
+        "vsrffight"
+    };
+
+    private static readonly HashSet<string> PristineDurabilityRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "blackdivision",
+        "bossbullyblackdiv",
+        "followerbullyblackdiv",
+        "pmcbotblackdiv",
+        "bosswedge",
+        "bosswedgelab",
+        "bossscourgeeventlab"
+    };
+
+    /// <summary>
+    /// Fixes vanilla SPT 5.0 bot.json equipment/durability quirks:
+    /// - Caps daytime NVG activation chance (vanilla leaves PMC=90%, Scav=88%, Raider=82%, BirdEye/VSRF=100% lowered in daylight).
+    /// - Enables tactical lasers on tactical roles (vanilla defaults to 0%) and night flashlights on combat roles (vanilla 0%).
+    /// - Replaces immortal 100%-pristine (0-0 delta) durability on SPT 5.0 event/faction bots with realistic combat wear.
+    /// </summary>
+    public static int ApplyBotEquipmentFixes(BotConfig botConfig, RealisticBotsConfig config)
+    {
+        if (!config.Enabled || !config.EnableBotEquipmentFixes || config.EquipmentFixes is null)
+        {
+            return 0;
+        }
+
+        var fixes = config.EquipmentFixes;
+        var excluded = new HashSet<string>(config.ExcludedRoles, StringComparer.OrdinalIgnoreCase);
+        var changes = 0;
+
+        if (botConfig.Equipment is { Count: > 0 })
+        {
+            foreach (var (roleKey, equip) in botConfig.Equipment)
+            {
+                if (equip is null)
+                {
+                    continue;
+                }
+
+                var roleChanged = false;
+
+                if (fixes.MaxNvgDayActiveChancePercent.HasValue
+                    && equip.NvgIsActiveChanceDayPercent.HasValue
+                    && equip.NvgIsActiveChanceDayPercent.Value > fixes.MaxNvgDayActiveChancePercent.Value)
+                {
+                    if (!config.DryRun)
+                    {
+                        equip.NvgIsActiveChanceDayPercent = Math.Clamp(fixes.MaxNvgDayActiveChancePercent.Value, 0.0, 100.0);
+                    }
+
+                    roleChanged = true;
+                }
+
+                if (!excluded.Contains(roleKey) && !roleKey.StartsWith("infected", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (fixes.TacticalLaserActiveChancePercent.HasValue
+                        && TacticalLaserEquipmentKeys.Contains(roleKey)
+                        && (!equip.LaserIsActiveChancePercent.HasValue || equip.LaserIsActiveChancePercent.Value <= 0.0))
+                    {
+                        if (!config.DryRun)
+                        {
+                            equip.LaserIsActiveChancePercent = Math.Clamp(fixes.TacticalLaserActiveChancePercent.Value, 0.0, 100.0);
+                        }
+
+                        roleChanged = true;
+                    }
+
+                    if (fixes.NightLightActiveChancePercent.HasValue
+                        && equip.LightIsActiveNightChancePercent.HasValue
+                        && equip.LightIsActiveNightChancePercent.Value <= 0.0)
+                    {
+                        if (!config.DryRun)
+                        {
+                            equip.LightIsActiveNightChancePercent = Math.Clamp(fixes.NightLightActiveChancePercent.Value, 0.0, 100.0);
+                        }
+
+                        roleChanged = true;
+                    }
+                }
+
+                if (roleChanged)
+                {
+                    changes++;
+                }
+            }
+        }
+
+        if (fixes.NormalizePristineDurability && botConfig.Durability?.BotDurabilities is { Count: > 0 } durabilities)
+        {
+            foreach (var roleKey in PristineDurabilityRoles)
+            {
+                if (!durabilities.TryGetValue(roleKey, out var entry) || entry is null)
+                {
+                    continue;
+                }
+
+                var isPristineArmor = entry.Armor is not null
+                    && entry.Armor.MinDelta == 0
+                    && entry.Armor.MaxDelta == 0
+                    && entry.Armor.MinLimitPercent >= 100;
+                var isPristineWeapon = entry.Weapon is not null
+                    && entry.Weapon.LowestMax >= 100
+                    && entry.Weapon.MinDelta == 0
+                    && entry.Weapon.MaxDelta == 0;
+
+                if (!isPristineArmor && !isPristineWeapon)
+                {
+                    continue;
+                }
+
+                if (!config.DryRun)
+                {
+                    if (isPristineArmor && entry.Armor is not null)
+                    {
+                        entry.Armor.MinDelta = 0;
+                        entry.Armor.MaxDelta = 15;
+                        entry.Armor.MinLimitPercent = 40;
+                    }
+
+                    if (isPristineWeapon && entry.Weapon is not null)
+                    {
+                        entry.Weapon.LowestMax = 85;
+                        entry.Weapon.HighestMax = 100;
+                        entry.Weapon.MinDelta = 5;
+                        entry.Weapon.MaxDelta = 20;
+                        entry.Weapon.MinLimitPercent = 30;
+                    }
+                }
+
+                changes++;
+            }
+        }
+
+        return changes;
+    }
+
+    /// <summary>
+    /// Differentiates SPT 5.0's identical easy/normal/hard/impossible PMC difficulty tables so PMCs
+    /// naturally span from rattled stranded contractors (easy) to disciplined operators (hard/impossible),
+    /// while remaining strictly inside realistic human bounds.
+    /// </summary>
+    public static int ApplyPmcDifficultyTierSpread(
+        IDictionary<string, BotType?> botTypes,
+        RealisticBotsConfig config)
+    {
+        if (!config.Enabled || !config.EnablePmcDifficultyTierSpread)
+        {
+            return 0;
+        }
+
+        var updatedTiers = 0;
+        foreach (var role in new[] { "pmcbear", "pmcusec" })
+        {
+            BotType? botType = null;
+            foreach (var (k, v) in botTypes)
+            {
+                if (k.Equals(role, StringComparison.OrdinalIgnoreCase))
+                {
+                    botType = v;
+                    break;
+                }
+            }
+
+            if (botType?.BotDifficulty is null || botType.BotDifficulty.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var (tierName, diff) in botType.BotDifficulty)
+            {
+                if (diff is null) continue;
+                var tier = tierName.ToLowerInvariant();
+                if (tier is not ("easy" or "hard" or "impossible"))
+                {
+                    continue;
+                }
+
+                if (!config.DryRun)
+                {
+                    if (tier == "easy")
+                    {
+                        if (diff.Core is not null)
+                        {
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 142f, 125f);
+                            diff.Core.VisibleAngle = Math.Min(diff.Core.VisibleAngle ?? 160f, 140f);
+                            diff.Core.AccuratySpeed = Math.Max(diff.Core.AccuratySpeed ?? 0.2f, 0.36f);
+                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.045f, 0.065f);
+                            diff.Core.WaitInCoverBetweenShotsSec = Math.Max(diff.Core.WaitInCoverBetweenShotsSec ?? 0.8f, 1.15f);
+                        }
+
+                        if (diff.Aiming is not null)
+                        {
+                            diff.Aiming.FirstContactAddSec = Math.Max(diff.Aiming.FirstContactAddSec ?? 0.1f, 0.48f);
+                            diff.Aiming.CoefIfMove = Math.Max(diff.Aiming.CoefIfMove ?? 1.55f, 1.80f);
+                            diff.Aiming.MaxAimingUpgradeByTime = Math.Max(diff.Aiming.MaxAimingUpgradeByTime ?? 0.55f, 0.80f);
+                            diff.Aiming.BaseHitAffectionDelaySec = Math.Max(diff.Aiming.BaseHitAffectionDelaySec ?? 0.7f, 0.95f);
+                        }
+
+                        if (diff.Move is not null)
+                        {
+                            diff.Move.BaseRotateSpeed = Math.Min(diff.Move.BaseRotateSpeed ?? 195f, 175f);
+                        }
+                    }
+                    else if (tier == "hard")
+                    {
+                        if (diff.Core is not null)
+                        {
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 145f, 145f);
+                            diff.Core.AccuratySpeed = Math.Clamp(diff.Core.AccuratySpeed ?? 0.25f, 0.24f, 0.28f);
+                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.045f, 0.045f);
+                            diff.Core.WaitInCoverBetweenShotsSec = Math.Max(diff.Core.WaitInCoverBetweenShotsSec ?? 0.75f, 0.75f);
+                        }
+
+                        if (diff.Aiming is not null)
+                        {
+                            diff.Aiming.FirstContactAddSec = Math.Max(diff.Aiming.FirstContactAddSec ?? 0.28f, 0.28f);
+                            diff.Aiming.CoefIfMove = Math.Max(diff.Aiming.CoefIfMove ?? 1.5f, 1.50f);
+                            diff.Aiming.MaxAimingUpgradeByTime = Math.Max(diff.Aiming.MaxAimingUpgradeByTime ?? 0.50f, 0.50f);
+                        }
+
+                        if (diff.Move is not null)
+                        {
+                            diff.Move.BaseRotateSpeed = Math.Min(diff.Move.BaseRotateSpeed ?? 200f, 200f);
+                        }
+                    }
+                    else if (tier == "impossible")
+                    {
+                        if (diff.Core is not null)
+                        {
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 155f, 155f);
+                            diff.Core.GainSightCoef = Math.Min(diff.Core.GainSightCoef ?? 1.35, 1.35);
+                            diff.Core.AccuratySpeed = Math.Clamp(diff.Core.AccuratySpeed ?? 0.22f, 0.22f, 0.26f);
+                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.04f, 0.04f);
+                            diff.Core.WaitInCoverBetweenShotsSec = Math.Max(diff.Core.WaitInCoverBetweenShotsSec ?? 0.65f, 0.65f);
+                        }
+
+                        if (diff.Aiming is not null)
+                        {
+                            diff.Aiming.FirstContactAddSec = Math.Max(diff.Aiming.FirstContactAddSec ?? 0.22f, 0.22f);
+                            diff.Aiming.CoefIfMove = Math.Max(diff.Aiming.CoefIfMove ?? 1.45f, 1.45f);
+                            diff.Aiming.MaxAimingUpgradeByTime = Math.Max(diff.Aiming.MaxAimingUpgradeByTime ?? 0.45f, 0.45f);
+                        }
+
+                        if (diff.Move is not null)
+                        {
+                            diff.Move.BaseRotateSpeed = Math.Min(diff.Move.BaseRotateSpeed ?? 210f, 210f);
+                        }
+                    }
+                }
+
+                updatedTiers++;
+            }
+        }
+
+        return updatedTiers;
     }
 
     public static bool DisableRandomDropItem(BotType botType, bool dryRun)
@@ -653,9 +1260,28 @@ public static class BotPatchEngine
             MaxVisibleDistance = overrideCfg?.MaxVisibleDistance ?? baseCfg?.MaxVisibleDistance,
             MaxVisibleAngle = overrideCfg?.MaxVisibleAngle ?? baseCfg?.MaxVisibleAngle,
             MaxHearingSense = overrideCfg?.MaxHearingSense ?? baseCfg?.MaxHearingSense,
+            MaxGainSightCoef = overrideCfg?.MaxGainSightCoef ?? baseCfg?.MaxGainSightCoef,
             MinScatteringPerMeter = overrideCfg?.MinScatteringPerMeter ?? baseCfg?.MinScatteringPerMeter,
             MinAccuracySpeed = overrideCfg?.MinAccuracySpeed ?? baseCfg?.MinAccuracySpeed,
+            MinWaitInCoverBetweenShotsSec = overrideCfg?.MinWaitInCoverBetweenShotsSec ?? baseCfg?.MinWaitInCoverBetweenShotsSec,
             MinFirstContactAddSec = overrideCfg?.MinFirstContactAddSec ?? baseCfg?.MinFirstContactAddSec,
+            MinCoefIfMove = overrideCfg?.MinCoefIfMove ?? baseCfg?.MinCoefIfMove,
+            MinTimeCoefIfMove = overrideCfg?.MinTimeCoefIfMove ?? baseCfg?.MinTimeCoefIfMove,
+            MinMaxAimingUpgradeByTime = overrideCfg?.MinMaxAimingUpgradeByTime ?? baseCfg?.MinMaxAimingUpgradeByTime,
+            MaxDamageToDiscardAim = overrideCfg?.MaxDamageToDiscardAim ?? baseCfg?.MaxDamageToDiscardAim,
+            MinTimeDiscardAimSec = overrideCfg?.MinTimeDiscardAimSec ?? baseCfg?.MinTimeDiscardAimSec,
+            MinBaseHitAffectionDelaySec = overrideCfg?.MinBaseHitAffectionDelaySec ?? baseCfg?.MinBaseHitAffectionDelaySec,
+            MinBaseHitAffectionMinAng = overrideCfg?.MinBaseHitAffectionMinAng ?? baseCfg?.MinBaseHitAffectionMinAng,
+            MinBaseHitAffectionMaxAng = overrideCfg?.MinBaseHitAffectionMaxAng ?? baseCfg?.MinBaseHitAffectionMaxAng,
+            MinNextShotMissChance100 = overrideCfg?.MinNextShotMissChance100 ?? baseCfg?.MinNextShotMissChance100,
+            MaxHearingCloseDist = overrideCfg?.MaxHearingCloseDist ?? baseCfg?.MaxHearingCloseDist,
+            MaxHearingFarDist = overrideCfg?.MaxHearingFarDist ?? baseCfg?.MaxHearingFarDist,
+            MinDeltaGrenadeStartTime = overrideCfg?.MinDeltaGrenadeStartTime ?? baseCfg?.MinDeltaGrenadeStartTime,
+            MaxAttackLayChance = overrideCfg?.MaxAttackLayChance ?? baseCfg?.MaxAttackLayChance,
+            MaxLayChanceDanger = overrideCfg?.MaxLayChanceDanger ?? baseCfg?.MaxLayChanceDanger,
+            MaxBaseRotateSpeed = overrideCfg?.MaxBaseRotateSpeed ?? baseCfg?.MaxBaseRotateSpeed,
+            DisableEternityStamina = overrideCfg?.DisableEternityStamina ?? baseCfg?.DisableEternityStamina,
+            EnableMissOnMoveAndSprint = overrideCfg?.EnableMissOnMoveAndSprint ?? baseCfg?.EnableMissOnMoveAndSprint,
             MaxFarDistance = overrideCfg?.MaxFarDistance ?? baseCfg?.MaxFarDistance,
             MaxMiddleDistance = overrideCfg?.MaxMiddleDistance ?? baseCfg?.MaxMiddleDistance,
             MaxVisibleDistanceWithLight = overrideCfg?.MaxVisibleDistanceWithLight ?? baseCfg?.MaxVisibleDistanceWithLight,

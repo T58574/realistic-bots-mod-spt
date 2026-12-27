@@ -7,6 +7,36 @@
   "EnableEnergyHydrationTweaks": true,
   "EnableDifficultyTweaks": true,
   "EnableReloadSkillNormalization": true,
+  "EnableSkillNormalization": true,
+  "SkillCaps": {
+    "RecoilControl": 1500,
+    "CovertMovement": 1200,
+    "ProneMovement": 1200,
+    "BotSound": 500,
+    "MagDrills": 1500,
+    "FirstAid": 1500,
+    "FieldMedicine": 1500,
+    "Endurance": 2000,
+    "Strength": 2000,
+    "Vitality": 2000,
+    "Health": 2000,
+    "StressResistance": 2000,
+    "Immunity": 2000
+  },
+  "EnableCoreBotTweaks": true,
+  "CoreTweaks": {
+    "MaxVerticalDistToIgnoreSound": 14.0,
+    "MinMovingAimCoef": 0.45
+  },
+  "EnableBotEquipmentFixes": true,
+  "EquipmentFixes": {
+    "MaxNvgDayActiveChancePercent": 0.0,
+    "TacticalLaserActiveChancePercent": 35.0,
+    "NightLightActiveChancePercent": 75.0,
+    "NormalizePristineDurability": true
+  },
+  "EnablePmcDifficultyTierSpread": true,
+  "DisablePmcWeaponEnhancements": true,
   "EnableFiniteAmmo": true,
   "SecureContainerAmmoStackCount": 0,
   "DisableRandomItemDrop": true,
@@ -23,13 +53,14 @@
     "infectedcivil",
     "infectedlaborant",
     "infectedpmc",
+    "infectedscreamer",
     "infectedtagilla",
     "tagillahelperagro"
   ],
   "Groups": {
     "scavs": {
       "Enabled": true,
-      "Roles": ["assault"],
+      "Roles": ["assault", "assaulttutorial", "civilian"],
       "BodyParts": {
         "Head": 30,
         "Chest": 65,
@@ -41,7 +72,13 @@
       },
       "Energy": { "Min": 40, "Max": 65 },
       "Hydration": { "Min": 40, "Max": 65 },
-      "NormalizeReloadSkill": false
+      "NormalizeReloadSkill": false,
+      "Difficulty": {
+        "MaxAttackLayChance": 8,
+        "MaxLayChanceDanger": 16,
+        "MaxBaseRotateSpeed": 165,
+        "EnableMissOnMoveAndSprint": true
+      }
     },
     "marksman_scavs": {
       "Enabled": true,
@@ -57,7 +94,12 @@
       },
       "Energy": { "Min": 55, "Max": 80 },
       "Hydration": { "Min": 55, "Max": 80 },
-      "NormalizeReloadSkill": false
+      "NormalizeReloadSkill": false,
+      "Difficulty": {
+        "MaxAttackLayChance": 12,
+        "MaxLayChanceDanger": 20,
+        "MaxBaseRotateSpeed": 170
+      }
     },
     "cursed_scavs": {
       "Enabled": true,
@@ -73,7 +115,13 @@
       },
       "Energy": { "Min": 40, "Max": 65 },
       "Hydration": { "Min": 40, "Max": 65 },
-      "NormalizeReloadSkill": false
+      "NormalizeReloadSkill": false,
+      "Difficulty": {
+        "MaxAttackLayChance": 8,
+        "MaxLayChanceDanger": 16,
+        "MaxBaseRotateSpeed": 170,
+        "EnableMissOnMoveAndSprint": true
+      }
     },
     "pmc": {
       "Enabled": true,
@@ -89,7 +137,24 @@
       },
       "Energy": { "Min": 75, "Max": 100 },
       "Hydration": { "Min": 75, "Max": 100 },
-      "NormalizeReloadSkill": false
+      "NormalizeReloadSkill": false,
+      "Difficulty": {
+        "MinWaitInCoverBetweenShotsSec": 0.8,
+        "MinFirstContactAddSec": 0.25,
+        "MinCoefIfMove": 1.55,
+        "MinTimeCoefIfMove": 1.35,
+        "MinMaxAimingUpgradeByTime": 0.55,
+        "MaxDamageToDiscardAim": 45,
+        "MinTimeDiscardAimSec": 0.85,
+        "MinBaseHitAffectionDelaySec": 0.7,
+        "MinBaseHitAffectionMinAng": 8,
+        "MinBaseHitAffectionMaxAng": 18,
+        "MinDeltaGrenadeStartTime": 0.55,
+        "MaxAttackLayChance": 8,
+        "MaxLayChanceDanger": 18,
+        "MaxBaseRotateSpeed": 195,
+        "EnableMissOnMoveAndSprint": true
+      }
     },
     "raiders": {
       "Enabled": true,
@@ -105,11 +170,28 @@
       },
       "Energy": { "Min": 60, "Max": 80 },
       "Hydration": { "Min": 60, "Max": 80 },
-      "NormalizeReloadSkill": true
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MinWaitInCoverBetweenShotsSec": 0.75,
+        "MinFirstContactAddSec": 0.25,
+        "MinCoefIfMove": 1.5,
+        "MinTimeCoefIfMove": 1.3,
+        "MinMaxAimingUpgradeByTime": 0.5,
+        "MaxDamageToDiscardAim": 50,
+        "MinTimeDiscardAimSec": 0.75,
+        "MinBaseHitAffectionDelaySec": 0.65,
+        "MinBaseHitAffectionMinAng": 7,
+        "MinBaseHitAffectionMaxAng": 16,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxLayChanceDanger": 18,
+        "MaxBaseRotateSpeed": 205,
+        "EnableMissOnMoveAndSprint": true
+      }
     },
     "rogues": {
       "Enabled": true,
-      "Roles": ["exusec"],
+      "Roles": ["exusec", "exusecfree"],
       "BodyParts": {
         "Head": 35,
         "Chest": 85,
@@ -121,7 +203,34 @@
       },
       "Energy": { "Min": 85, "Max": 100 },
       "Hydration": { "Min": 85, "Max": 100 },
-      "NormalizeReloadSkill": true
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 155,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 2.9,
+        "MaxGainSightCoef": 1.45,
+        "MaxFarDistance": 180,
+        "MaxHearingCloseDist": 30,
+        "MaxHearingFarDist": 65,
+        "MinAccuracySpeed": 0.25,
+        "MinWaitInCoverBetweenShotsSec": 0.75,
+        "MinFirstContactAddSec": 0.3,
+        "MinCoefIfMove": 1.55,
+        "MinTimeCoefIfMove": 1.3,
+        "MinMaxAimingUpgradeByTime": 0.55,
+        "MaxDamageToDiscardAim": 50,
+        "MinTimeDiscardAimSec": 0.8,
+        "MinBaseHitAffectionDelaySec": 0.65,
+        "MinBaseHitAffectionMinAng": 7,
+        "MinBaseHitAffectionMaxAng": 16,
+        "MinNextShotMissChance100": 65,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxLayChanceDanger": 18,
+        "MaxBaseRotateSpeed": 205,
+        "EnableMissOnMoveAndSprint": true,
+        "DisableLookThroughGrass": true
+      }
     },
     "bloodhounds": {
       "Enabled": true,
@@ -137,7 +246,110 @@
       },
       "Energy": { "Min": 75, "Max": 100 },
       "Hydration": { "Min": 75, "Max": 100 },
-      "NormalizeReloadSkill": true
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MinCoefIfMove": 1.5,
+        "MinMaxAimingUpgradeByTime": 0.5,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 205,
+        "EnableMissOnMoveAndSprint": true
+      }
+    },
+    "black_division": {
+      "Enabled": true,
+      "Roles": ["blackdivision", "pmcbotblackdiv", "bossbullyblackdiv", "followerbullyblackdiv"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 80, "Max": 100 },
+      "Hydration": { "Min": 80, "Max": 100 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 145,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 2.9,
+        "MaxGainSightCoef": 1.45,
+        "MinAccuracySpeed": 0.25,
+        "MinFirstContactAddSec": 0.28,
+        "MinCoefIfMove": 1.5,
+        "MinMaxAimingUpgradeByTime": 0.5,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 205,
+        "EnableMissOnMoveAndSprint": true,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "vsrf_and_sentries": {
+      "Enabled": true,
+      "Roles": ["vsrf", "vsrfsniper", "sentry"],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 55,
+        "RightArm": 55,
+        "LeftLeg": 60,
+        "RightLeg": 60
+      },
+      "Energy": { "Min": 75, "Max": 95 },
+      "Hydration": { "Min": 75, "Max": 95 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 155,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 2.8,
+        "MinAccuracySpeed": 0.28,
+        "MinFirstContactAddSec": 0.3,
+        "MinCoefIfMove": 1.55,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 195,
+        "EnableMissOnMoveAndSprint": true,
+        "DisableLookThroughGrass": true
+      }
+    },
+    "boss_event_spt5": {
+      "Enabled": true,
+      "Roles": [
+        "bosswedge",
+        "bosswedgelab",
+        "followerwedgelab",
+        "bossscourgeeventlab",
+        "followerscourgeeventlab",
+        "followertagilla"
+      ],
+      "BodyParts": {
+        "Head": 35,
+        "Chest": 85,
+        "Stomach": 70,
+        "LeftArm": 60,
+        "RightArm": 60,
+        "LeftLeg": 65,
+        "RightLeg": 65
+      },
+      "Energy": { "Min": 70, "Max": 95 },
+      "Hydration": { "Min": 70, "Max": 95 },
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxVisibleDistance": 135,
+        "MaxVisibleAngle": 145,
+        "MaxHearingSense": 2.9,
+        "MinAccuracySpeed": 0.3,
+        "MinFirstContactAddSec": 0.3,
+        "MinCoefIfMove": 1.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 205,
+        "EnableMissOnMoveAndSprint": true,
+        "DisableLookThroughGrass": true
+      }
     },
     "boss_reshala": {
       "Enabled": true,
@@ -224,6 +436,11 @@
         "MaxHearingSense": 3.0,
         "MinAccuracySpeed": 0.3,
         "MinFirstContactAddSec": 0.3,
+        "MinCoefIfMove": 1.45,
+        "MinDeltaGrenadeStartTime": 0.45,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 210,
+        "EnableMissOnMoveAndSprint": true,
         "DisableLookThroughGrass": true
       }
     },
@@ -277,6 +494,12 @@
         "MaxHearingSense": 2.8,
         "MinAccuracySpeed": 0.32,
         "MinFirstContactAddSec": 0.35,
+        "MinCoefIfMove": 1.5,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 205,
+        "DisableEternityStamina": true,
+        "EnableMissOnMoveAndSprint": true,
         "DisableLookThroughGrass": true
       }
     },
@@ -320,7 +543,12 @@
       },
       "Energy": { "Min": 50, "Max": 75 },
       "Hydration": { "Min": 50, "Max": 75 },
-      "NormalizeReloadSkill": true
+      "NormalizeReloadSkill": true,
+      "Difficulty": {
+        "MaxAttackLayChance": 10,
+        "MaxBaseRotateSpeed": 205,
+        "DisableEternityStamina": true
+      }
     },
     "cultist_priest": {
       "Enabled": true,
@@ -343,6 +571,12 @@
         "MaxHearingSense": 2.8,
         "MinAccuracySpeed": 0.32,
         "MinFirstContactAddSec": 0.35,
+        "MinCoefIfMove": 1.5,
+        "MinDeltaGrenadeStartTime": 0.5,
+        "MaxAttackLayChance": 8,
+        "MaxBaseRotateSpeed": 205,
+        "DisableEternityStamina": true,
+        "EnableMissOnMoveAndSprint": true,
         "DisableLookThroughGrass": true
       }
     }

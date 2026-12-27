@@ -343,6 +343,24 @@ public static class BotNightAndFoliageVision
             }
         }
 
+        // 3. Flashlight dazzling & NVG whiteout blinding (active visible Spot Light aimed into bot's face/NVGs).
+        if (targetHasLight
+            && (RealisticBotsClientPlugin.EnableFlashlightDazzle.Value
+                || RealisticBotsClientPlugin.EnableNvgFlashlightBlind.Value))
+        {
+            var dazzleMult = BotFlashlightDazzle.EvaluateAndApply(
+                bot,
+                target,
+                enemyAiData,
+                clampedDistance,
+                outdoorLight,
+                targetInside);
+            if (dazzleMult < 0.999f)
+            {
+                mult *= dazzleMult;
+            }
+        }
+
         cache.CachedMult = mult;
         return mult;
     }
@@ -440,7 +458,9 @@ public sealed class BotFoliageAndDarknessEnemyPatch : ModulePatch
         }
 
         if (!RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value
-            && !RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value)
+            && !RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value
+            && !RealisticBotsClientPlugin.EnableFlashlightDazzle.Value
+            && !RealisticBotsClientPlugin.EnableNvgFlashlightBlind.Value)
         {
             return;
         }

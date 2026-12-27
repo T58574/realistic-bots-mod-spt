@@ -16,7 +16,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "2.2.2";
+    public const string PluginVersion = "2.2.3";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -113,6 +113,14 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<float> DarknessMinVisionMultiplier { get; private set; }
     internal static ConfigEntry<bool> EnableFoliageVisionPenalty { get; private set; }
     internal static ConfigEntry<float> FoliageVisionMultiplier { get; private set; }
+    internal static ConfigEntry<bool> EnableFlashlightDazzle { get; private set; }
+    internal static ConfigEntry<bool> EnableNvgFlashlightBlind { get; private set; }
+    internal static ConfigEntry<bool> EnableAntiAdsEsp { get; private set; }
+    internal static ConfigEntry<bool> EnableTurnSpeedLimit { get; private set; }
+    internal static ConfigEntry<float> MaxCombatTurnSpeedDegPerSec { get; private set; }
+    internal static ConfigEntry<float> FlankSnapAimDelaySec { get; private set; }
+    internal static ConfigEntry<bool> EnableWearWeaponMalfunctions { get; private set; }
+    internal static ConfigEntry<float> BotMalfunctionChanceMultiplier { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -203,6 +211,15 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         DarknessMinVisionMultiplier = Config.Bind("Perception", "DarknessMinVisionMultiplier", 0.26f, new ConfigDescription("Minimum vision distance multiplier in pitch darkness without NVG/flashlight/thermal.", new AcceptableValueRange<float>(0.15f, 0.80f)));
         EnableFoliageVisionPenalty = Config.Bind("Perception", "EnableFoliageVisionPenalty", true, "Heavily reduce bot vision acquisition speed through dense bushes and foliage beyond CQB unless the target fires or the bot has a thermal optic.");
         FoliageVisionMultiplier = Config.Bind("Perception", "FoliageVisionMultiplier", 0.16f, new ConfigDescription("Vision gain speed multiplier when dense foliage/bushes obscure the target.", new AcceptableValueRange<float>(0.05f, 0.85f)));
+        EnableFlashlightDazzle = Config.Bind("Perception", "EnableFlashlightDazzle", true, "Shining a bright visible weapon flashlight directly into a bot's face at close/mid range dazzles their vision and aim (thermal optics immune).");
+        EnableNvgFlashlightBlind = Config.Bind("Perception", "EnableNvgFlashlightBlind", true, "Shining a visible flashlight directly into a bot wearing active Night Vision causes severe NVG whiteout blinding, brief fire block, contusion, and aim disruption.");
+        EnableAntiAdsEsp = Config.Bind("Perception", "EnableAntiAdsEsp", true, "Disables Tarkov's ADS sixth-sense ESP so bots cannot detect a player aiming at them from behind or while unseen.");
+
+        EnableTurnSpeedLimit = Config.Bind("Combat", "EnableTurnSpeedLimit", true, "Limits superhuman bot turn speeds, blocks mid-spin sideways shots (>32 deg), and adds brief shoulder-settle aim delay after sudden large-angle flank snaps (>70 deg).");
+        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 190f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 300f)));
+        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.42f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >70 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
+        EnableWearWeaponMalfunctions = Config.Bind("Combat", "EnableWearWeaponMalfunctions", true, "Makes low weapon durability (<93%) and overheating trigger realistic weapon jams on AI bots (never alters human player malfunction rates).");
+        BotMalfunctionChanceMultiplier = Config.Bind("Combat", "BotMalfunctionChanceMultiplier", 1.0f, new ConfigDescription("Multiplier for AI bot wear-based weapon malfunction odds.", new AcceptableValueRange<float>(0.25f, 3.0f)));
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
@@ -219,6 +236,13 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new LookSensorSafetyPatch());
         EnablePatch(new BotGearVisionPatch());
         EnablePatch(new BotFoliageAndDarknessEnemyPatch());
+        EnablePatch(new BotAntiAdsEspDoCheckPatch());
+        EnablePatch(new BotAntiAdsEspPeriodPatch());
+        EnablePatch(new BotSteeringActivatePatch());
+        EnablePatch(new BotSteeringRotateSpeedPatch());
+        EnablePatch(new BotFlankSnapShootPatch());
+        EnablePatch(new BotWearMalfunctionChancePatch());
+        EnablePatch(new BotMalfunctionValidatedPatch());
         EnablePatch(new BotFairHearingPatch());
         EnablePatch(new BotFriendlyFireShootPatch());
         EnablePatch(new BotFriendlyFireBurstGuardPatch());
