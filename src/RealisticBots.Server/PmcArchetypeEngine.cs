@@ -11,6 +11,110 @@ public static class PmcArchetypeEngine
 {
     private static readonly string[] ScavAndRaiderEnemies = ["assault", "assaultGroup", "pmcBot"];
 
+    /// <summary>
+    /// Detects Acid's Progressive Bot System (APBS) from loaded assembly names, mod GUIDs, or user/mods folder names
+    /// so RealisticBots can automatically defer PMC loadout/gear generation to APBS without conflicts.
+    /// </summary>
+    public static bool IsApbsPresent(IEnumerable<string?> assemblyOrModNames)
+    {
+        foreach (var name in assemblyOrModNames)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            if (name.Contains("progressivebotsystem", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Detects Gravity (com.realfeels.gravity / Gravity.Server) from loaded assembly names, mod GUIDs,
+    /// or user/mods folder names so RealisticBots automatically defers PMC loadouts and spawn waves to Gravity
+    /// while keeping hostility, responsiveness, HP, finite ammo, and client AI active.
+    /// </summary>
+    public static bool IsGravityPresent(IEnumerable<string?> assemblyOrModNames)
+    {
+        foreach (var raw in assemblyOrModNames)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            var name = raw.Trim();
+            if (name.Equals("Gravity", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Gravity.Server", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("com.realfeels.gravity", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Gravity-", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Gravity_", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".Gravity", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("-Gravity", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Parses an APBS config.json string and returns true when normalizedHealthPool.enable is true.
+    /// Tolerates JSON comments and trailing commas; returns false on missing/invalid content.
+    /// </summary>
+    public static bool IsApbsNormalizedHealthEnabled(string? jsonContent)
+    {
+        if (string.IsNullOrWhiteSpace(jsonContent))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(
+                jsonContent,
+                new System.Text.Json.JsonDocumentOptions
+                {
+                    CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true
+                });
+
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (!prop.Name.Equals("normalizedHealthPool", StringComparison.OrdinalIgnoreCase)
+                    || prop.Value.ValueKind != System.Text.Json.JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                foreach (var inner in prop.Value.EnumerateObject())
+                {
+                    if (inner.Name.Equals("enable", StringComparison.OrdinalIgnoreCase)
+                        && inner.Value.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
+                    {
+                        return inner.Value.GetBoolean();
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Keep startup resilient if user edited APBS config with invalid JSON.
+        }
+
+        return false;
+    }
+
     private static readonly HashSet<string> NonPlayableLocationIds = new(StringComparer.OrdinalIgnoreCase)
     {
         "hideout",
@@ -522,7 +626,9 @@ public static class PmcArchetypeEngine
                     slotMap[slotName] = allowed;
                 }
 
-                if (allowed.Count == 0)
+                // Seed required fallback candidates whenever slot is empty or only has 1 preset item
+                // (prevents empty required slots if a single preset item is blacklisted or conflicts).
+                if (allowed.Count <= 1)
                 {
                     foreach (var modTpl in candidates)
                     {

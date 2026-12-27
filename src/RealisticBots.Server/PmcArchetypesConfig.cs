@@ -5,6 +5,8 @@ namespace RealisticBots.Server;
 public sealed class PmcArchetypesConfig
 {
     public bool Enabled { get; set; } = true;
+    public bool AutoDisableLoadoutsWithApbs { get; set; } = true;
+    public bool AutoDisableLoadoutsAndWavesWithGravity { get; set; } = true;
     public bool DisableLevelBasedEquipmentScaling { get; set; } = true;
     public bool DisablePmcSpawnLoot { get; set; } = true;
     public bool ForceAllPmcsHostile { get; set; } = true;

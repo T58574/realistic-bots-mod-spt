@@ -1,0 +1,736 @@
+using System.Collections.Concurrent;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Services.Bot;
+
+namespace RealisticBots.Server;
+
+public sealed class BossRolledContext
+{
+    public required string RoleKey { get; init; }
+    public required string ArchetypeKey { get; init; }
+    public required BossRoleConfig RoleConfig { get; init; }
+    public required BossArchetypeSpec Spec { get; init; }
+}
+
+public static class BossArchetypeRuntime
+{
+    internal static BossArchetypesConfig? Config { get; private set; }
+    internal static bool DebugLogging { get; private set; }
+    internal static ItemHelper? ItemHelper { get; private set; }
+    internal static BotInventoryContainerService? ContainerService { get; private set; }
+    internal static PmcModCatalog? ModCatalog { get; private set; }
+    internal static IDictionary<MongoId, TemplateItem>? TemplateItems { get; private set; }
+    internal static ISptLogger<RealisticBotsPatcher>? Logger { get; private set; }
+
+    public static ConcurrentDictionary<string, string> GeneratedBossArchetypes { get; } = new();
+
+    [ThreadStatic]
+    private static BossRolledContext? _currentContext;
+
+    internal static BossRolledContext? CurrentContext
+    {
+        get => _currentContext;
+        set => _currentContext = value;
+    }
+
+    private static bool _patchesEnabled;
+
+    public static void Initialize(
+        BossArchetypesConfig config,
+        bool debugLogging,
+        ItemHelper itemHelper,
+        BotInventoryContainerService containerService,
+        PmcModCatalog modCatalog,
+        IDictionary<MongoId, TemplateItem> templateItems,
+        ISptLogger<RealisticBotsPatcher> logger)
+    {
+        Config = config;
+        DebugLogging = debugLogging;
+        ItemHelper = itemHelper;
+        ContainerService = containerService;
+        ModCatalog = modCatalog;
+        TemplateItems = templateItems;
+        Logger = logger;
+
+        if (!_patchesEnabled)
+        {
+            // Shared patches in PmcArchetypePatches handle both PMC and Boss contexts;
+            // enable them here too in case PMC archetypes were deferred (e.g. APBS/Gravity) while bosses remain active.
+            PmcArchetypeRuntime.EnsureHarmonyPatchesEnabled();
+            _patchesEnabled = true;
+        }
+    }
+}
+
+public readonly record struct BossSpawnOverrideResult(int UpdatedEntries, int TouchedMaps);
+
+public static class BossArchetypeEngine
+{
+    private static readonly HashSet<string> StandardMapBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bosstagilla",
+        "bosstagillaagro",
+        "bosskilla",
+        "bosskillaagro",
+        "bossbully",
+        "bosskojaniy",
+        "bossgluhar",
+        "bosssanitar",
+        "bossboar",
+        "bosskolontay"
+    };
+
+    private static readonly HashSet<string> RoamingBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bossknight",
+        "bosspartisan"
+    };
+
+    private static readonly HashSet<string> CultistBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sectantpriest"
+    };
+
+    /// <summary>
+    /// Overrides BossChance across map BossLocationSpawn entries for genuine map bosses.
+    /// Never touches PMCs, raiders, rogues, regular scavs, or event zombies unless explicitly listed in PerBossChancePercent.
+    /// </summary>
+    public static BossSpawnOverrideResult ApplyBossSpawnChanceOverrides(
+        IEnumerable<KeyValuePair<string, Location>>? locations,
+        BossSpawnChanceOverrideConfig? cfg)
+    {
+        if (locations is null || cfg is null || !cfg.Enabled)
+        {
+            return default;
+        }
+
+        var defaultChance = Math.Clamp(cfg.DefaultChancePercent, 0d, 100d);
+        var perBoss = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (cfg.PerBossChancePercent is not null)
+        {
+            foreach (var (k, v) in cfg.PerBossChancePercent)
+            {
+                if (!string.IsNullOrWhiteSpace(k))
+                {
+                    perBoss[k] = Math.Clamp(v, 0d, 100d);
+                }
+            }
+        }
+
+        var updatedEntries = 0;
+        var touchedMaps = 0;
+
+        foreach (var (_, location) in locations)
+        {
+            var spawns = location?.Base?.BossLocationSpawn;
+            if (spawns is null || spawns.Count == 0)
+            {
+                continue;
+            }
+
+            var mapTouched = false;
+            foreach (var spawn in spawns)
+            {
+                var name = spawn?.BossName;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                double targetChance;
+                if (perBoss.TryGetValue(name, out var explicitChance))
+                {
+                    targetChance = explicitChance;
+                }
+                else if (StandardMapBossRoles.Contains(name)
+                    || (cfg.IncludeGoonsAndPartisan && RoamingBossRoles.Contains(name))
+                    || (cfg.IncludeCultists && CultistBossRoles.Contains(name)))
+                {
+                    targetChance = defaultChance;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (!cfg.IncludeZeroChanceSpawns && spawn!.BossChance <= 0d)
+                {
+                    continue;
+                }
+
+                spawn!.BossChance = targetChance;
+                updatedEntries++;
+                mapTouched = true;
+            }
+
+            if (mapTouched)
+            {
+                touchedMaps++;
+            }
+        }
+
+        return new BossSpawnOverrideResult(updatedEntries, touchedMaps);
+    }
+
+    private static readonly string[] ArmorPlateAndInsertSlots =
+    [
+        "Front_plate",
+        "Back_plate",
+        "Left_side_plate",
+        "Right_side_plate",
+        "Soft_armor_front",
+        "Soft_armor_back",
+        "Soft_armor_left",
+        "Soft_armor_right",
+        "Groin",
+        "Groin_back",
+        "Collar",
+        "Shoulder_l",
+        "Shoulder_r",
+        "Helmet_top",
+        "Helmet_back",
+        "Helmet_ears",
+        "mod_equipment",
+        "mod_equipment_000",
+        "mod_equipment_001"
+    ];
+
+    /// <summary>
+    /// Resolves a bot role name (including case-insensitive AliasRoles such as bosstagillaagro -> bosstagilla)
+    /// to its configured BossRoleConfig, or null if unmanaged/disabled.
+    /// </summary>
+    public static bool TryResolveBossRole(
+        BossArchetypesConfig? cfg,
+        string? role,
+        out string canonicalKey,
+        out BossRoleConfig? roleConfig)
+    {
+        canonicalKey = string.Empty;
+        roleConfig = null;
+        if (cfg is null || !cfg.Enabled || string.IsNullOrWhiteSpace(role))
+        {
+            return false;
+        }
+
+        // Never rely on Dictionary comparer surviving System.Text.Json deserialization (which constructs Ordinal dictionaries);
+        // always match canonical keys and alias roles case-insensitively (e.g. SPT passes "bossTagilla" / "bossTagillaAgro").
+        foreach (var (key, entry) in cfg.Bosses)
+        {
+            if (entry is null || !entry.Enabled || entry.Archetypes.Count == 0)
+            {
+                continue;
+            }
+
+            if (string.Equals(key, role, StringComparison.OrdinalIgnoreCase)
+                || entry.AliasRoles.Any(a => string.Equals(a, role, StringComparison.OrdinalIgnoreCase)))
+            {
+                canonicalKey = key;
+                roleConfig = entry;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static List<string> GetAllTargetRoles(BossArchetypesConfig cfg)
+    {
+        var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, entry) in cfg.Bosses)
+        {
+            if (entry is null || !entry.Enabled)
+            {
+                continue;
+            }
+
+            roles.Add(key);
+            foreach (var alias in entry.AliasRoles)
+            {
+                if (!string.IsNullOrWhiteSpace(alias))
+                {
+                    roles.Add(alias);
+                }
+            }
+        }
+
+        return roles.ToList();
+    }
+
+    public static HashSet<string> CollectAllWeaponIds(BossRoleConfig roleCfg)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var spec in roleCfg.Archetypes.Values)
+        {
+            foreach (var w in spec.PrimaryWeapons) ids.Add(w);
+            foreach (var w in spec.Sidearms) ids.Add(w);
+        }
+
+        return ids;
+    }
+
+    public static HashSet<string> CollectAllEquipmentIds(BossRoleConfig roleCfg)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var spec in roleCfg.Archetypes.Values)
+        {
+            foreach (var x in spec.Headwear) ids.Add(x);
+            foreach (var x in spec.FaceCover) ids.Add(x);
+            foreach (var x in spec.ArmorVests) ids.Add(x);
+            foreach (var x in spec.TacticalVests) ids.Add(x);
+            foreach (var x in spec.ArmoredRigs) ids.Add(x);
+            foreach (var x in spec.Earpiece) ids.Add(x);
+        }
+
+        return ids;
+    }
+
+    public static BossArchetypeSpec? PickWeightedArchetype(
+        BossRoleConfig roleCfg,
+        Random rng,
+        out string pickedKey)
+    {
+        pickedKey = string.Empty;
+        var candidates = roleCfg.Archetypes
+            .Where(kv => kv.Value is not null && kv.Value.Weight > 0 && kv.Value.PrimaryWeapons.Count > 0)
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var total = candidates.Sum(kv => kv.Value.Weight);
+        var roll = rng.Next(total);
+        var acc = 0;
+        foreach (var (key, spec) in candidates)
+        {
+            acc += spec.Weight;
+            if (roll < acc)
+            {
+                pickedKey = key;
+                return spec;
+            }
+        }
+
+        pickedKey = candidates[^1].Key;
+        return candidates[^1].Value;
+    }
+
+    /// <summary>
+    /// Seeds armor plates, soft armor inserts, helmet inserts, and explicit ForcedEquipmentMods
+    /// (such as Killa's Maska-1SCh class-6 face shield) into a boss BotType's inventory mods table
+    /// so every configured armor/helmet spawns fully protected with zero missing slots.
+    /// </summary>
+    public static int SeedBossEquipmentMods(
+        BotType botType,
+        BossRoleConfig roleCfg,
+        IDictionary<MongoId, TemplateItem> templateItems)
+    {
+        botType.BotInventory.Mods ??= new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>();
+        var added = 0;
+
+        var equipIds = CollectAllEquipmentIds(roleCfg);
+        foreach (var rawId in equipIds)
+        {
+            if (!MongoId.IsValidMongoId(rawId))
+            {
+                continue;
+            }
+
+            var eqTpl = new MongoId(rawId);
+            if (!templateItems.TryGetValue(eqTpl, out var template) || template?.Properties?.Slots is null)
+            {
+                continue;
+            }
+
+            if (!botType.BotInventory.Mods.TryGetValue(eqTpl, out var slotMap))
+            {
+                slotMap = new Dictionary<string, HashSet<MongoId>>();
+                botType.BotInventory.Mods[eqTpl] = slotMap;
+            }
+
+            foreach (var slot in template.Properties.Slots)
+            {
+                if (string.IsNullOrWhiteSpace(slot?.Name))
+                {
+                    continue;
+                }
+
+                var filter = slot.Properties?.Filters?.FirstOrDefault();
+                if (filter is null)
+                {
+                    continue;
+                }
+
+                // Prefer the item's official default Plate (for armor plates/soft inserts), else first filter entry for required slots.
+                var candidates = new List<MongoId>();
+                if (filter.Plate.HasValue && !filter.Plate.Value.IsEmpty)
+                {
+                    candidates.Add(filter.Plate.Value);
+                }
+                else if (slot.Required == true && filter.Filter is { Count: > 0 })
+                {
+                    candidates.Add(filter.Filter.First());
+                }
+
+                if (candidates.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!slotMap.TryGetValue(slot.Name, out var modSet))
+                {
+                    modSet = [];
+                    slotMap[slot.Name] = modSet;
+                }
+
+                foreach (var c in candidates)
+                {
+                    if (modSet.Add(c))
+                    {
+                        added++;
+                    }
+                }
+            }
+        }
+
+        // Apply explicit ForcedEquipmentMods (e.g. Killa Maska-1SCh KE -> Killa class-6 face shield).
+        foreach (var (rawParent, slots) in roleCfg.ForcedEquipmentMods)
+        {
+            if (!MongoId.IsValidMongoId(rawParent))
+            {
+                continue;
+            }
+
+            var parentTpl = new MongoId(rawParent);
+            if (!botType.BotInventory.Mods.TryGetValue(parentTpl, out var slotMap))
+            {
+                slotMap = new Dictionary<string, HashSet<MongoId>>();
+                botType.BotInventory.Mods[parentTpl] = slotMap;
+            }
+
+            foreach (var (slotName, modIds) in slots)
+            {
+                var forcedSet = new HashSet<MongoId>();
+                foreach (var rawMod in modIds)
+                {
+                    if (MongoId.IsValidMongoId(rawMod))
+                    {
+                        forcedSet.Add(new MongoId(rawMod));
+                    }
+                }
+
+                if (forcedSet.Count > 0)
+                {
+                    slotMap[slotName] = forcedSet;
+                    added += forcedSet.Count;
+                }
+            }
+        }
+
+        // Ensure armor plates, inserts, and face shields have 100% spawn chance on this boss.
+        botType.BotChances.EquipmentModsChances ??= new Dictionary<string, double>();
+        botType.BotChances.WeaponModsChances ??= new Dictionary<string, double>();
+        foreach (var slotName in ArmorPlateAndInsertSlots)
+        {
+            botType.BotChances.EquipmentModsChances[slotName] = 100;
+        }
+
+        return added;
+    }
+
+    /// <summary>
+    /// Mutates a cloned boss BotType template in-place inside BotGenerator.GenerateBot Prefix
+    /// to apply a rolled boss archetype cleanly with big-caliber weapons, heavy armor/rigs,
+    /// guaranteed visor/plates, and generous spare magazines.
+    /// </summary>
+    public static BossRolledContext? ApplyArchetypeToBotTemplate(
+        BotType botTemplate,
+        BossArchetypesConfig cfg,
+        string? role,
+        Random rng,
+        PmcModCatalog? modCatalog = null)
+    {
+        if (!TryResolveBossRole(cfg, role, out var canonicalKey, out var roleCfg) || roleCfg is null)
+        {
+            return null;
+        }
+
+        var spec = PickWeightedArchetype(roleCfg, rng, out var archKey);
+        if (spec is null)
+        {
+            return null;
+        }
+
+        var eq = botTemplate.BotInventory.Equipment;
+        var eqChances = botTemplate.BotChances.EquipmentChances;
+
+        // 1. Primary & Sidearm weapons + guaranteed Scabbard (e.g. Tagilla sledgehammer).
+        SetEqualWeights(eq, EquipmentSlots.FirstPrimaryWeapon, spec.PrimaryWeapons);
+        eqChances["FirstPrimaryWeapon"] = 100;
+        eqChances["SecondPrimaryWeapon"] = 0;
+
+        if (spec.Sidearms.Count > 0 && spec.SidearmChancePercent > 0)
+        {
+            SetEqualWeights(eq, EquipmentSlots.Holster, spec.Sidearms);
+            eqChances["Holster"] = spec.SidearmChancePercent;
+        }
+        else
+        {
+            eq[EquipmentSlots.Holster] = new Dictionary<MongoId, double>();
+            eqChances["Holster"] = 0;
+        }
+
+        if (!string.IsNullOrWhiteSpace(roleCfg.Scabbard) && MongoId.IsValidMongoId(roleCfg.Scabbard))
+        {
+            SetEqualWeights(eq, EquipmentSlots.Scabbard, [roleCfg.Scabbard]);
+            eqChances["Scabbard"] = 100;
+        }
+
+        // 2. Headwear, FaceCover & Earpiece (mutually clean so Killa helmet never clips with welding masks).
+        if (spec.Headwear.Count > 0 && spec.HeadwearChancePercent > 0)
+        {
+            SetEqualWeights(eq, EquipmentSlots.Headwear, spec.Headwear);
+            eqChances["Headwear"] = spec.HeadwearChancePercent;
+        }
+        else
+        {
+            eq[EquipmentSlots.Headwear] = new Dictionary<MongoId, double>();
+            eqChances["Headwear"] = 0;
+        }
+
+        if (spec.FaceCover.Count > 0 && spec.FaceCoverChancePercent > 0)
+        {
+            SetEqualWeights(eq, EquipmentSlots.FaceCover, spec.FaceCover);
+            eqChances["FaceCover"] = spec.FaceCoverChancePercent;
+        }
+        else
+        {
+            eq[EquipmentSlots.FaceCover] = new Dictionary<MongoId, double>();
+            eqChances["FaceCover"] = 0;
+        }
+
+        if (spec.Earpiece.Count > 0 && spec.EarpieceChancePercent > 0)
+        {
+            SetEqualWeights(eq, EquipmentSlots.Earpiece, spec.Earpiece);
+            eqChances["Earpiece"] = spec.EarpieceChancePercent;
+        }
+        else
+        {
+            eq[EquipmentSlots.Earpiece] = new Dictionary<MongoId, double>();
+            eqChances["Earpiece"] = 0;
+        }
+
+        // 3. Body Armor + Rig OR Armored Rig.
+        var useSeparateArmor = spec.ArmorVests.Count > 0 && spec.TacticalVests.Count > 0;
+        if (useSeparateArmor)
+        {
+            SetEqualWeights(eq, EquipmentSlots.ArmorVest, spec.ArmorVests);
+            SetEqualWeights(eq, EquipmentSlots.TacticalVest, spec.TacticalVests);
+            eqChances["ArmorVest"] = 100;
+            eqChances["TacticalVest"] = 100;
+        }
+        else if (spec.ArmoredRigs.Count > 0)
+        {
+            eq[EquipmentSlots.ArmorVest] = new Dictionary<MongoId, double>();
+            SetEqualWeights(eq, EquipmentSlots.TacticalVest, spec.ArmoredRigs);
+            eqChances["ArmorVest"] = 0;
+            eqChances["TacticalVest"] = 100;
+        }
+
+        // 4. Weighted big-caliber ammo pools.
+        if (roleCfg.AmmoWeights.Count > 0)
+        {
+            botTemplate.BotInventory.Ammo ??= new Dictionary<string, Dictionary<MongoId, double>>();
+            foreach (var (caliber, ammoMap) in roleCfg.AmmoWeights)
+            {
+                var dict = new Dictionary<MongoId, double>();
+                foreach (var (rawId, w) in ammoMap)
+                {
+                    if (w > 0 && MongoId.IsValidMongoId(rawId))
+                    {
+                        dict[new MongoId(rawId)] = w;
+                    }
+                }
+
+                if (dict.Count > 0)
+                {
+                    botTemplate.BotInventory.Ammo[caliber] = dict;
+                }
+            }
+        }
+
+        // 5. Generous spare magazines, grenades, and medical pools in rig/pockets.
+        var genItems = botTemplate.BotGeneration?.Items;
+        if (genItems is not null)
+        {
+            genItems.Magazines = BuildUniformRangeGen(spec.PrimaryMagazines.Min, spec.PrimaryMagazines.Max);
+            genItems.Grenades = BuildUniformRangeGen(spec.GrenadeCount.Min, spec.GrenadeCount.Max);
+            if (spec.Medkits.Count > 0)
+            {
+                genItems.Healing = BuildUniformRangeGen(1, 2);
+            }
+
+            if (spec.Tourniquets.Count > 0)
+            {
+                genItems.Drugs = BuildUniformRangeGen(1, 1);
+            }
+
+            if (spec.Stims.Count > 0)
+            {
+                genItems.Stims = BuildUniformRangeGen(spec.StimCount.Min, spec.StimCount.Max);
+            }
+        }
+
+        if (botTemplate.BotInventory.Items is not null)
+        {
+            var pocketAndRigPool = new Dictionary<MongoId, double>();
+            foreach (var raw in spec.Grenades)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
+            }
+
+            foreach (var raw in spec.Medkits)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
+            }
+
+            foreach (var raw in spec.Tourniquets)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
+            }
+
+            foreach (var raw in spec.Stims)
+            {
+                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
+            }
+
+            if (pocketAndRigPool.Count > 0)
+            {
+                botTemplate.BotInventory.Items.TacticalVest = new Dictionary<MongoId, double>(pocketAndRigPool);
+                botTemplate.BotInventory.Items.Pockets = new Dictionary<MongoId, double>(pocketAndRigPool);
+            }
+        }
+
+        // 6. CQB weapon mod chances (1x optics, lights, suppressors, guaranteed helmet visor & plates).
+        var wpnChances = botTemplate.BotChances.WeaponModsChances;
+        wpnChances["mod_scope"] = spec.OpticChancePercent;
+        wpnChances["mod_scope_000"] = spec.OpticChancePercent;
+        wpnChances["mod_tactical"] = spec.FlashlightChancePercent;
+        wpnChances["mod_tactical_000"] = spec.FlashlightChancePercent;
+        wpnChances["mod_tactical_001"] = spec.FlashlightChancePercent;
+        wpnChances["mod_tactical_002"] = spec.FlashlightChancePercent;
+        wpnChances["mod_muzzle"] = 100;
+        wpnChances["mod_foregrip"] = 85;
+        wpnChances["mod_stock"] = 100;
+        wpnChances["mod_stock_000"] = 100;
+        wpnChances["mod_stock_akms"] = 100;
+        wpnChances["mod_pistol_grip"] = 100;
+        wpnChances["mod_magazine"] = 100;
+
+        botTemplate.BotChances.EquipmentModsChances ??= new Dictionary<string, double>();
+        foreach (var slotName in ArmorPlateAndInsertSlots)
+        {
+            botTemplate.BotChances.EquipmentModsChances[slotName] = 100;
+        }
+
+        // Keep CQB sights 1x-only if modCatalog is available so Tagilla doesn't mount a 4x scope on Factory.
+        if (spec.IsCqb && modCatalog is not null && botTemplate.BotInventory.Mods is not null)
+        {
+            var cqbMods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>(botTemplate.BotInventory.Mods.Count);
+            foreach (var (parentId, slotMap) in botTemplate.BotInventory.Mods)
+            {
+                var clonedSlots = new Dictionary<string, HashSet<MongoId>>(slotMap.Count);
+                foreach (var (slotName, modSet) in slotMap)
+                {
+                    if (slotName.StartsWith("mod_scope", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var filtered = modSet.Where(id => modCatalog.OneXOptics.Contains(id)).ToHashSet();
+                        clonedSlots[slotName] = filtered.Count > 0 ? filtered : new HashSet<MongoId>(modSet);
+                    }
+                    else
+                    {
+                        clonedSlots[slotName] = new HashSet<MongoId>(modSet);
+                    }
+                }
+
+                cqbMods[parentId] = clonedSlots;
+            }
+
+            botTemplate.BotInventory.Mods = cqbMods;
+        }
+
+        return new BossRolledContext
+        {
+            RoleKey = canonicalKey,
+            ArchetypeKey = archKey,
+            RoleConfig = roleCfg,
+            Spec = spec
+        };
+    }
+
+    public static List<string> RollGuaranteedKitTpls(BossRolledContext ctx, Random rng)
+    {
+        var result = new List<string>(8);
+        var spec = ctx.Spec;
+
+        if (spec.Medkits.Count > 0)
+        {
+            result.Add(spec.Medkits[rng.Next(spec.Medkits.Count)]);
+        }
+
+        if (spec.Tourniquets.Count > 0)
+        {
+            result.Add(spec.Tourniquets[rng.Next(spec.Tourniquets.Count)]);
+        }
+
+        if (spec.Stims.Count > 0)
+        {
+            var count = rng.Next(Math.Max(0, spec.StimCount.Min), Math.Max(spec.StimCount.Min, spec.StimCount.Max) + 1);
+            for (var i = 0; i < count; i++)
+            {
+                result.Add(spec.Stims[rng.Next(spec.Stims.Count)]);
+            }
+        }
+
+        return result;
+    }
+
+    private static void SetEqualWeights(
+        Dictionary<EquipmentSlots, Dictionary<MongoId, double>> equipment,
+        EquipmentSlots slot,
+        List<string> ids)
+    {
+        var dict = new Dictionary<MongoId, double>();
+        foreach (var raw in ids)
+        {
+            if (MongoId.IsValidMongoId(raw))
+            {
+                dict[new MongoId(raw)] = 1;
+            }
+        }
+
+        equipment[slot] = dict;
+    }
+
+    private static GenerationData BuildUniformRangeGen(int min, int max)
+    {
+        var lo = Math.Max(0, min);
+        var hi = Math.Max(lo, max);
+        var weights = new Dictionary<double, double>();
+        for (var v = lo; v <= hi; v++)
+        {
+            weights[v] = 1;
+        }
+
+        return new GenerationData
+        {
+            Weights = weights,
+            Whitelist = new Dictionary<MongoId, double>()
+        };
+    }
+}

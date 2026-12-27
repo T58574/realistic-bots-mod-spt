@@ -3,6 +3,8 @@ using RealisticBots.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Bot.GlobalSettings;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Spt.Bots;
+using SPTarkov.Server.Core.Models.Spt.Config;
 using Xunit;
 
 namespace RealisticBots.Server.Tests;
@@ -365,5 +367,232 @@ public class BotPatchEngineTests
         Assert.Equal(1, report.DifficultyUpdated);
         Assert.False(bots["pmcbear"]!.BotDifficulty["normal"].Look.LookThroughGrass);
         Assert.True(bots["assault"]!.BotDifficulty["normal"].Look.LookThroughGrass);
+    }
+
+    [Fact]
+    public void NormalizeCommonSkills_CapsEliteSkillsWithoutBuffingLowSkills()
+    {
+        var rogue = MakeBot();
+        rogue.BotSkills.Common["RecoilControl"] = new MinMax<double>(5100, 5100);
+        rogue.BotSkills.Common["BotSound"] = new MinMax<double>(2000, 2000);
+        rogue.BotSkills.Common["Endurance"] = new MinMax<double>(800, 1000);
+
+        var bots = new Dictionary<string, BotType?> { ["exusec"] = rogue };
+        var cfg = new RealisticBotsConfig
+        {
+            CapOnly = true,
+            EnableSkillNormalization = true,
+            SkillCaps = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["RecoilControl"] = 1500,
+                ["BotSound"] = 500,
+                ["Endurance"] = 2000
+            },
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["rogues"] = new GroupConfig { Roles = ["exusec"] }
+            }
+        };
+
+        var report = BotPatchEngine.Apply(bots, cfg);
+        Assert.Equal(1, report.SkillsNormalized);
+        Assert.Equal(1500, rogue.BotSkills.Common["RecoilControl"].Max);
+        Assert.Equal(500, rogue.BotSkills.Common["BotSound"].Max);
+        Assert.Equal(1000, rogue.BotSkills.Common["Endurance"].Max);
+    }
+
+    [Fact]
+    public void ApplyCoreBotTweaks_CapsVerticalSoundDistanceAndFloorsMovingAimCoef()
+    {
+        var core = (CoreBot)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(CoreBot));
+        core.VERTICALDISTTOIGNORESOUND = 116.0;
+        core.MOVINGAIMCOEF = 0.23;
+
+        var cfg = new RealisticBotsConfig
+        {
+            EnableCoreBotTweaks = true,
+            CoreTweaks = new CoreBotTweaksConfig
+            {
+                MaxVerticalDistToIgnoreSound = 14.0,
+                MinMovingAimCoef = 0.45
+            }
+        };
+
+        var changes = BotPatchEngine.ApplyCoreBotTweaks(core, cfg);
+        Assert.Equal(2, changes);
+        Assert.Equal(14.0, core.VERTICALDISTTOIGNORESOUND);
+        Assert.Equal(0.45, core.MOVINGAIMCOEF);
+    }
+
+    [Fact]
+    public void ApplyBotEquipmentFixes_FixesDaytimeNvgLightsLasersAndTagilla()
+    {
+        var botConfig = (BotConfig)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BotConfig));
+        botConfig.Equipment = new Dictionary<string, EquipmentFilters?>
+        {
+            ["pmc"] = new EquipmentFilters
+            {
+                NvgIsActiveChanceDayPercent = 90,
+                LaserIsActiveChancePercent = 0,
+                LightIsActiveNightChancePercent = 0
+            },
+            ["assault"] = new EquipmentFilters
+            {
+                NvgIsActiveChanceDayPercent = 88,
+                LaserIsActiveChancePercent = 0,
+                LightIsActiveNightChancePercent = 0
+            },
+            ["bosstagilla"] = new EquipmentFilters
+            {
+                LightIsActiveDayChancePercent = 0,
+                LaserIsActiveChancePercent = 0,
+                LightIsActiveNightChancePercent = 0
+            },
+            ["infectedassault"] = new EquipmentFilters
+            {
+                NvgIsActiveChanceDayPercent = 80,
+                LightIsActiveNightChancePercent = 0
+            }
+        };
+
+        var cfg = new RealisticBotsConfig
+        {
+            EnableBotEquipmentFixes = true,
+            ExcludedRoles = ["infectedassault"],
+            EquipmentFixes = new BotEquipmentFixesConfig
+            {
+                MaxNvgDayActiveChancePercent = 0,
+                TacticalLaserActiveChancePercent = 35,
+                NightLightActiveChancePercent = 75,
+                NormalizePristineDurability = true
+            }
+        };
+
+        var changes = BotPatchEngine.ApplyBotEquipmentFixes(botConfig, cfg);
+        Assert.Equal(4, changes);
+        Assert.Equal(0, botConfig.Equipment["pmc"]!.NvgIsActiveChanceDayPercent);
+        Assert.Equal(35, botConfig.Equipment["pmc"]!.LaserIsActiveChancePercent);
+        Assert.Equal(75, botConfig.Equipment["pmc"]!.LightIsActiveNightChancePercent);
+        Assert.Equal(0, botConfig.Equipment["assault"]!.NvgIsActiveChanceDayPercent);
+        Assert.Equal(0, botConfig.Equipment["assault"]!.LaserIsActiveChancePercent);
+        Assert.Equal(75, botConfig.Equipment["assault"]!.LightIsActiveNightChancePercent);
+        Assert.Equal(55, botConfig.Equipment["bosstagilla"]!.LightIsActiveDayChancePercent);
+        Assert.Equal(65, botConfig.Equipment["bosstagilla"]!.LaserIsActiveChancePercent);
+        Assert.Equal(0, botConfig.Equipment["infectedassault"]!.LightIsActiveNightChancePercent);
+    }
+
+    [Fact]
+    public void ApplyPmcDifficultyTierSpread_DifferentiatesPmcTiers()
+    {
+        var pmc = MakeBot();
+        pmc.BotDifficulty["easy"] = MakeBot().BotDifficulty["normal"];
+        pmc.BotDifficulty["hard"] = MakeBot().BotDifficulty["normal"];
+        pmc.BotDifficulty["impossible"] = MakeBot().BotDifficulty["normal"];
+
+        var bots = new Dictionary<string, BotType?> { ["pmcbear"] = pmc };
+        var cfg = new RealisticBotsConfig { EnablePmcDifficultyTierSpread = true };
+
+        var updated = BotPatchEngine.ApplyPmcDifficultyTierSpread(bots, cfg);
+        Assert.Equal(3, updated);
+        Assert.True(pmc.BotDifficulty["easy"].Aiming.FirstContactAddSec > pmc.BotDifficulty["impossible"].Aiming.FirstContactAddSec);
+        Assert.True(pmc.BotDifficulty["easy"].Core.AccuratySpeed > pmc.BotDifficulty["impossible"].Core.AccuratySpeed);
+        Assert.True(pmc.BotDifficulty["easy"].Move.BaseRotateSpeed < pmc.BotDifficulty["impossible"].Move.BaseRotateSpeed);
+    }
+
+    [Fact]
+    public void ApplyDifficulty_AppliesNewMovementAimPunchTurnSpeedAndRogueBounds()
+    {
+        var rogue = MakeBot(visibleDistance: 222, visibleAngle: 180, hearingSense: 10.9f);
+        var diff = rogue.BotDifficulty["normal"];
+        diff.Core.WaitInCoverBetweenShotsSec = 0.3f;
+        diff.Aiming.CoefIfMove = 1.0f;
+        diff.Aiming.MaxAimingUpgradeByTime = 0.25f;
+        diff.Aiming.DamageToDiscardAim0100 = 86f;
+        diff.Aiming.MinTimeDiscardAimSec = 0.3f;
+        diff.Aiming.BaseHitAffectionDelaySec = 0.07f;
+        diff.Aiming.BaseHitAffectionMinAng = 2f;
+        diff.Aiming.BaseHitAffectionMaxAng = 4f;
+        diff.Aiming.NextShotMissChance100 = 10f;
+        diff.Hearing.CloseDist = 96f;
+        diff.Hearing.FarDist = 176f;
+        diff.Grenade.DeltaGrenadeStartTime = 0.01f;
+        diff.Lay.AttackLayChance = 25f;
+        diff.Lay.LayChanceDanger = 40f;
+        diff.Move.BaseRotateSpeed = 270f;
+        diff.Move.EternityStamina = true;
+        diff.Shoot.MissOnMove = false;
+        diff.Shoot.MissAfterSprint = false;
+
+        var bots = new Dictionary<string, BotType?> { ["exusec"] = rogue };
+        var cfg = new RealisticBotsConfig
+        {
+            Groups = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["rogues"] = new GroupConfig
+                {
+                    Roles = ["exusec"],
+                    Difficulty = new DifficultyLimitsConfig
+                    {
+                        MaxVisibleDistance = 155,
+                        MaxHearingSense = 2.9f,
+                        MinWaitInCoverBetweenShotsSec = 0.75f,
+                        MinCoefIfMove = 1.55f,
+                        MinMaxAimingUpgradeByTime = 0.55f,
+                        MaxDamageToDiscardAim = 50f,
+                        MinTimeDiscardAimSec = 0.8f,
+                        MinBaseHitAffectionDelaySec = 0.65f,
+                        MinBaseHitAffectionMinAng = 7f,
+                        MinBaseHitAffectionMaxAng = 16f,
+                        MinNextShotMissChance100 = 65f,
+                        MaxHearingCloseDist = 30f,
+                        MaxHearingFarDist = 65f,
+                        MinDeltaGrenadeStartTime = 0.5f,
+                        MaxAttackLayChance = 8f,
+                        MaxLayChanceDanger = 18f,
+                        MaxBaseRotateSpeed = 205f,
+                        DisableEternityStamina = true,
+                        EnableMissOnMoveAndSprint = true
+                    }
+                }
+            }
+        };
+
+        var report = BotPatchEngine.Apply(bots, cfg);
+        Assert.Equal(1, report.DifficultyUpdated);
+        Assert.Equal(0.75f, diff.Core.WaitInCoverBetweenShotsSec);
+        Assert.Equal(1.55f, diff.Aiming.CoefIfMove);
+        Assert.Equal(0.55f, diff.Aiming.MaxAimingUpgradeByTime);
+        Assert.Equal(50f, diff.Aiming.DamageToDiscardAim0100);
+        Assert.Equal(0.8f, diff.Aiming.MinTimeDiscardAimSec);
+        Assert.Equal(0.65f, diff.Aiming.BaseHitAffectionDelaySec);
+        Assert.Equal(7f, diff.Aiming.BaseHitAffectionMinAng);
+        Assert.Equal(16f, diff.Aiming.BaseHitAffectionMaxAng);
+        Assert.Equal(65f, diff.Aiming.NextShotMissChance100);
+        Assert.Equal(30f, diff.Hearing.CloseDist);
+        Assert.Equal(65f, diff.Hearing.FarDist);
+        Assert.Equal(0.5f, diff.Grenade.DeltaGrenadeStartTime);
+        Assert.Equal(8f, diff.Lay.AttackLayChance);
+        Assert.Equal(18f, diff.Lay.LayChanceDanger);
+        Assert.Equal(205f, diff.Move.BaseRotateSpeed);
+        Assert.False(diff.Move.EternityStamina);
+        Assert.True(diff.Shoot.MissOnMove);
+        Assert.True(diff.Shoot.MissAfterSprint);
+    }
+
+    [Fact]
+    public void ApbsAndGravityDetection_WorkAsExpected()
+    {
+        Assert.True(PmcArchetypeEngine.IsApbsPresent(["RealisticBots.Server", "acidphantasm-progressivebotsystem"]));
+        Assert.True(PmcArchetypeEngine.IsApbsPresent(["com.acidphantasm.progressivebotsystem"]));
+        Assert.False(PmcArchetypeEngine.IsApbsPresent(["RealisticBots.Server", "mpstark-dynamicmaps", null, ""]));
+
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["RealisticBots.Server", "Gravity.Server"]));
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["com.realfeels.gravity"]));
+        Assert.True(PmcArchetypeEngine.IsGravityPresent(["Gravity"]));
+        Assert.False(PmcArchetypeEngine.IsGravityPresent(["RealisticBots.Server", "ZeroGravityPhysics", null, ""]));
+
+        Assert.True(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("""{ "normalizedHealthPool": { "enable": true, "healthHead": 35 } }"""));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("""{ "normalizedHealthPool": { "enable": false } }"""));
+        Assert.False(PmcArchetypeEngine.IsApbsNormalizedHealthEnabled("not valid json"));
     }
 }
