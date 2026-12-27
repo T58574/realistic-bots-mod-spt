@@ -13,7 +13,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.t58574.realistic-bots";
     public const string PluginName = "RealisticBots.Client";
-    public const string PluginVersion = "1.1.0";
+    public const string PluginVersion = "1.2.0";
     public const int MoraleLayerPriority = 76;
     public const int TacticalRoamLayerPriority = 12;
 
@@ -74,6 +74,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
 
     internal static ManualLogSource Log { get; private set; }
     internal static ConfigEntry<bool> EnablePlugin { get; private set; }
+    internal static ConfigEntry<bool> AutoModCompatibility { get; private set; }
     internal static ConfigEntry<bool> DebugLogging { get; private set; }
     internal static ConfigEntry<bool> DisableKollontayAura { get; private set; }
     internal static ConfigEntry<bool> EnableSpawnEffects { get; private set; }
@@ -81,6 +82,8 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<bool> EnableOutOfAmmoPanic { get; private set; }
     internal static ConfigEntry<bool> EnableFleeBehavior { get; private set; }
     internal static ConfigEntry<bool> EnableExpandedVoices { get; private set; }
+    internal static ConfigEntry<bool> EnableCombatChatterAndBanter { get; private set; }
+    internal static ConfigEntry<float> VoiceChatterFrequency { get; private set; }
     internal static ConfigEntry<bool> EnableFairHearing { get; private set; }
 
     internal static ConfigEntry<bool> EnableRetreatHeal { get; private set; }
@@ -109,6 +112,14 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
     internal static ConfigEntry<float> DarknessMinVisionMultiplier { get; private set; }
     internal static ConfigEntry<bool> EnableFoliageVisionPenalty { get; private set; }
     internal static ConfigEntry<float> FoliageVisionMultiplier { get; private set; }
+    internal static ConfigEntry<bool> EnableFlashlightDazzle { get; private set; }
+    internal static ConfigEntry<bool> EnableNvgFlashlightBlind { get; private set; }
+    internal static ConfigEntry<bool> EnableAntiAdsEsp { get; private set; }
+    internal static ConfigEntry<bool> EnableTurnSpeedLimit { get; private set; }
+    internal static ConfigEntry<float> MaxCombatTurnSpeedDegPerSec { get; private set; }
+    internal static ConfigEntry<float> FlankSnapAimDelaySec { get; private set; }
+    internal static ConfigEntry<bool> EnableWearWeaponMalfunctions { get; private set; }
+    internal static ConfigEntry<float> BotMalfunctionChanceMultiplier { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -141,6 +152,7 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         Log = Logger;
 
         EnablePlugin = Config.Bind("General", "EnablePlugin", true, "Master toggle for RealisticBots client patches.");
+        AutoModCompatibility = Config.Bind("General", "AutoModCompatibility", true, "Automatically detect Fika, ORBIT, Questing Bots, and SAIN and defer overlapping features cleanly.");
         DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, med survival, repacking, extraction, and voice lines.");
 
         DisableKollontayAura = Config.Bind("Bosses", "DisableKollontayAura", true, "Disable Kollontay's forced weapon misfire / panic aura.");
@@ -170,6 +182,8 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         FleeDistanceMeters = Config.Bind("Flee", "FleeDistanceMeters", 28f, new ConfigDescription("Target distance (meters) bots retreat away from threat.", new AcceptableValueRange<float>(12f, 60f)));
         ScavengeSearchRadiusMeters = Config.Bind("FiniteAmmo", "ScavengeSearchRadiusMeters", 45f, new ConfigDescription("Max distance (meters) dry/wounded bots search for corpses or loose weapons/meds.", new AcceptableValueRange<float>(10f, 100f)));
         EnableExpandedVoices = Config.Bind("Voices", "EnableExpandedVoices", true, "Enable expanded contextual voice reactions (silences stealth cultists/Zryachiy and filters solo squad callouts).");
+        EnableCombatChatterAndBanter = Config.Bind("Voices", "EnableCombatChatterAndBanter", true, "Enable organic patrol mumbling, ongoing combat chatter, standoff taunts, boss war cries, kill/grenade/malfunction callouts, squad acknowledgments, and reactive replies to player/enemy voices. Automatically deferred to SAIN when AutoModCompatibility is enabled.");
+        VoiceChatterFrequency = Config.Bind("Voices", "VoiceChatterFrequency", 1.0f, new ConfigDescription("Frequency multiplier for ambient mumbling, combat chatter, taunts, and voice banter.", new AcceptableValueRange<float>(0.25f, 2.5f)));
 
         EnableRetreatHeal = Config.Bind("Scenarios", "EnableRetreatHeal", true, "Wounded tactical bots (<60% HP) retreat to cover via BigBrain, crouch, and heal safely (aborting if rushed).");
         EnableAllyDeathMorale = Config.Bind("Scenarios", "EnableAllyDeathMorale", true, "Squadmates react when a boss or ally is killed.");
@@ -198,6 +212,15 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         DarknessMinVisionMultiplier = Config.Bind("Perception", "DarknessMinVisionMultiplier", 0.26f, new ConfigDescription("Minimum vision distance multiplier in pitch darkness without NVG/flashlight/thermal.", new AcceptableValueRange<float>(0.15f, 0.80f)));
         EnableFoliageVisionPenalty = Config.Bind("Perception", "EnableFoliageVisionPenalty", true, "Heavily reduce bot vision acquisition speed through dense bushes and foliage beyond CQB unless the target fires or the bot has a thermal optic.");
         FoliageVisionMultiplier = Config.Bind("Perception", "FoliageVisionMultiplier", 0.16f, new ConfigDescription("Vision gain speed multiplier when dense foliage/bushes obscure the target.", new AcceptableValueRange<float>(0.05f, 0.85f)));
+        EnableFlashlightDazzle = Config.Bind("Perception", "EnableFlashlightDazzle", true, "Shining an active visible weapon flashlight directly into a bot's face in darkness/indoors or close CQB slows vision acquisition and adds brief aim disruption.");
+        EnableNvgFlashlightBlind = Config.Bind("Perception", "EnableNvgFlashlightBlind", true, "Shining an active visible flashlight directly into a bot wearing active NVGs causes severe whiteout blinding, brief fire block, aim delay, missed shots, and a shocked callout (thermals unaffected).");
+        EnableAntiAdsEsp = Config.Bind("Perception", "EnableAntiAdsEsp", true, "Disables Tarkov's ADS sixth-sense ESP so bots cannot detect a player aiming at them from behind or while unseen.");
+
+        EnableTurnSpeedLimit = Config.Bind("Combat", "EnableTurnSpeedLimit", true, "Limits superhuman bot turn speeds, blocks mid-spin sideways shots (>32 deg), and adds brief shoulder-settle aim delay after sudden large-angle flank snaps (>100 deg). Automatically deferred to SAIN when AutoModCompatibility is enabled.");
+        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 215f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 300f)));
+        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.28f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >100 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
+        EnableWearWeaponMalfunctions = Config.Bind("Combat", "EnableWearWeaponMalfunctions", true, "Makes low weapon durability (<93%) and overheating trigger realistic weapon jams on AI bots (never alters human player malfunction rates).");
+        BotMalfunctionChanceMultiplier = Config.Bind("Combat", "BotMalfunctionChanceMultiplier", 1.0f, new ConfigDescription("Multiplier for AI bot wear-based weapon malfunction odds.", new AcceptableValueRange<float>(0.25f, 3.0f)));
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
@@ -212,8 +235,10 @@ public sealed class RealisticBotsClientPlugin : BaseUnityPlugin
         var harmony = new Harmony(PluginGuid);
         harmony.PatchAll();
 
+        ModCompatibility.RefreshDetection(isRaidStart: false);
+
         Log.LogInfo(
-            $"{PluginName} {PluginVersion} loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +
+            $"{PluginName} {PluginVersion} (SPT 4.1.7 / Mono) loaded with BigBrain layers '{RealisticBotsMoraleLayer.LayerName}' " +
             $"(priority {MoraleLayerPriority}, {SupportedBrains.Count} brains) and '{RealisticBotsTacticalRoamLayer.LayerName}' " +
             $"(priority {TacticalRoamLayerPriority}, {RoamBrains.Count} brains).");
     }

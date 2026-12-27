@@ -2,6 +2,23 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [1.2.0] - 2026-12-27 (SPT 4.1.7 Backport of v2.3.0)
+### Added
+- **Data-Driven Boss Archetype Engine (`boss_archetypes.json`, `BossArchetypeEngine`, `BossArchetypesConfig`):** Tagilla (`bosstagilla` / `bosstagillaagro`) receives 4 dark Class 5-6 big-caliber archetypes (`HeavyBreacher`, `Juggernaut`, `BrothersMaskJuggernaut` with Killa Maska-1SCh KE + visor without welding mask clipping, `Berserker`), 5-6 spare mags, guaranteed medkits/tourniquet/stims (with grenade-eviction fallback so bosses never spawn without meds), and case-insensitive role resolution. Optional `BossSpawnChanceOverride` defaults to `Enabled: false`.
+- **Organic Voice Chatter & Banter (`BotVoiceMap`, `BotVoiceChatterPatch`):** direct 6-arg `Player.Say` with accurate `ETagStatus` masks (bypassing `BotTalk.TrySay` throttles), ambient patrol mumbling, ongoing combat chatter, standoff taunts, boss war cries, kill/grenade/malfunction/injury/noise callouts, squad acknowledgments, and reactive replies to player `F1` or enemy voices (16m anti-crowd window, configurable `EnableCombatChatterAndBanter` and `VoiceChatterFrequency` in F12, automatically deferred to SAIN).
+- **Realism Combat & Perception Patches:**
+  - `BotFlashlightDazzlePatch`: active visible flashlight glare & NVG whiteout blinding (up to 38m, `FlashlightBlinded` voice cue, thermals unaffected).
+  - `BotAntiAdsEspPatch`: blocks unseen/behind-back ADS sixth-sense alerts (`BotEnemyLookData`).
+  - `BotTurnLimitPatch`: caps `BotSteering` turn speeds (`215 deg/s` baseline), blocks >32° mid-spin sideways shots, adds `0.28s` shoulder-settle delay on >100° flank snaps (automatically deferred to SAIN).
+  - `BotWeaponMalfunctionPatch`: realistic durability (<93%) and overheat malfunction floors strictly for AI bots (18s per-bot jam cooldown, never alters player guns).
+- **Server Realism Calibration (`BotPatchEngine`, `config.json`):** `boss_juggernaut_600` (600 HP, Head 40 for `bosstagilla` / `bosstagillaagro`), `SkillCaps` elite RPG skill normalization, `core.json` tweaks (`VERTICAL_DIST_TO_IGNORE_SOUND` 116m -> 14m, `MOVING_AIM_COEF` floor 0.45), `bot.json` equipment fixes (daytime NVGs off, tactical lasers on tactical/boss roles, night & Tagilla Factory lights, pristine durability normalization), Rogue (`exusec`) & movement/aim-punch/drop-shot/turn-speed bounds, PMC difficulty tier spread, and `DisablePmcWeaponEnhancements`.
+- **Automatic Mod Compatibility (`ModCompatibility` + Server APBS/Gravity detection):** BepInEx 5 `Chainloader.PluginInfos` detection for **Fika** (`com.fika.core`: pauses remote clients, pauses host corpse/repack mutations for co-op sync, enables multi-human vulnerability pushes), **ORBIT** (defers `TacticalRoam`, `CombatGearUpgrade`, `ExtractWhenDry`), **Questing Bots** (defers `TacticalRoam`), and **SAIN** (defers `TacticalRoam`, `FairHearing`, `VoiceChatterAndBanter`, `TurnSpeedLimit`). Server auto-defers loadouts to APBS/Gravity, waves to Gravity, and HP pools to APBS when `normalizedHealthPool.enable = true`.
+- **Performance & Dry-Bot Overhaul:** `BotLootIndex` (amortized 64-item/tick spatial index), zero-alloc `GetCachedActiveBots()`, `BotIdStateStore<T>`, `EnsureStandingUp`, `<25% HP` / heavy-bleed extract gate, unseen `GoalEnemy` guard, dedicated hemostatic/bandage/splint treatment, indoor-only `LightProbes` + 22m dim vision floor, `LookSensorSafetyPatch` `BotState != Active` guard, `RigAndPocketSlots`-only ammo check with `SupportsInternalOrChamberReload`, dry-to-dry slot-switch blocking, desperate CQB melee rush (including cornered dry bots at extracts `<= 7.5m`), and dry cover mag repacking.
+
+### Fixed
+- Kept SPT 4.1.7 compatibility strictly intact: omitted SPT 5.0-only bot roles (`config.json`), `GainSightCoef`, `DifficultyVariants`, `EquipmentBuilds`/`WeaponBuilds`, `SecureAmmoStacks`, `ETagFilter`, and `OnCough`/`OnTearGasCough`.
+- Resolved obfuscated Mono EFT 4.1.7 component owner/player/prefab fields by reflection type scan (`BotReflectionHelper`).
+
 ## [1.1.0] - 2026-12-26 (SPT 4.1.7 Backport of v2.1.0)
 ### Added
 - **Friendly-Fire Guard (`BotFriendlyFirePatch`, `EnableFriendlyFireGuard`):** stops squadmates and nearby friendly bots from shooting through each other in `ShootData.Shoot()` and mid-burst in `ShootData.ManualUpdate()`, with lateral NavMesh sidestepping when persistently blocked.
