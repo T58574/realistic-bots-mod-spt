@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Services.Bot;
@@ -66,8 +67,116 @@ public static class BossArchetypeRuntime
     }
 }
 
+public readonly record struct BossSpawnOverrideResult(int UpdatedEntries, int TouchedMaps);
+
 public static class BossArchetypeEngine
 {
+    private static readonly HashSet<string> StandardMapBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bosstagilla",
+        "bosstagillaagro",
+        "bosskilla",
+        "bosskillaagro",
+        "bossbully",
+        "bosskojaniy",
+        "bossgluhar",
+        "bosssanitar",
+        "bossboar",
+        "bosskolontay"
+    };
+
+    private static readonly HashSet<string> RoamingBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bossknight",
+        "bosspartisan"
+    };
+
+    private static readonly HashSet<string> CultistBossRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sectantpriest"
+    };
+
+    /// <summary>
+    /// Overrides BossChance across map BossLocationSpawn entries for genuine map bosses.
+    /// Never touches PMCs, raiders, rogues, regular scavs, or event zombies unless explicitly listed in PerBossChancePercent.
+    /// </summary>
+    public static BossSpawnOverrideResult ApplyBossSpawnChanceOverrides(
+        IEnumerable<KeyValuePair<string, Location>>? locations,
+        BossSpawnChanceOverrideConfig? cfg)
+    {
+        if (locations is null || cfg is null || !cfg.Enabled)
+        {
+            return default;
+        }
+
+        var defaultChance = Math.Clamp(cfg.DefaultChancePercent, 0d, 100d);
+        var perBoss = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (cfg.PerBossChancePercent is not null)
+        {
+            foreach (var (k, v) in cfg.PerBossChancePercent)
+            {
+                if (!string.IsNullOrWhiteSpace(k))
+                {
+                    perBoss[k] = Math.Clamp(v, 0d, 100d);
+                }
+            }
+        }
+
+        var updatedEntries = 0;
+        var touchedMaps = 0;
+
+        foreach (var (_, location) in locations)
+        {
+            var spawns = location?.Base?.BossLocationSpawn;
+            if (spawns is null || spawns.Count == 0)
+            {
+                continue;
+            }
+
+            var mapTouched = false;
+            foreach (var spawn in spawns)
+            {
+                var name = spawn?.BossName;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                double targetChance;
+                if (perBoss.TryGetValue(name, out var explicitChance))
+                {
+                    targetChance = explicitChance;
+                }
+                else if (StandardMapBossRoles.Contains(name)
+                    || (cfg.IncludeGoonsAndPartisan && RoamingBossRoles.Contains(name))
+                    || (cfg.IncludeCultists && CultistBossRoles.Contains(name)))
+                {
+                    targetChance = defaultChance;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (!cfg.IncludeZeroChanceSpawns && spawn!.BossChance <= 0d)
+                {
+                    continue;
+                }
+
+                spawn!.BossChance = targetChance;
+                updatedEntries++;
+                mapTouched = true;
+            }
+
+            if (mapTouched)
+            {
+                touchedMaps++;
+            }
+        }
+
+        return new BossSpawnOverrideResult(updatedEntries, touchedMaps);
+    }
+
     private static readonly string[] ArmorPlateAndInsertSlots =
     [
         "Front_plate",

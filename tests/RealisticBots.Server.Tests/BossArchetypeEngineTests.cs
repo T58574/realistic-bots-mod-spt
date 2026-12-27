@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using Xunit;
@@ -151,5 +153,73 @@ public class BossArchetypeEngineTests
         var bp = elite.BodyParts!;
         Assert.Equal(35, bp.Head);
         Assert.Equal(500, bp.Head + bp.Chest + bp.Stomach + bp.LeftArm + bp.RightArm + bp.LeftLeg + bp.RightLeg);
+    }
+
+    private static Location CreateTestLocation(params BossLocationSpawn[] spawns)
+    {
+        var loc = (Location)RuntimeHelpers.GetUninitializedObject(typeof(Location));
+        var locBase = (LocationBase)RuntimeHelpers.GetUninitializedObject(typeof(LocationBase));
+        locBase.BossLocationSpawn = [.. spawns];
+        loc.Base = locBase;
+        return loc;
+    }
+
+    [Fact]
+    public void ApplyBossSpawnChanceOverrides_SetsMapBossesTo100AndLeavesPmcsRaidersAndZeroSpawnsUntouched()
+    {
+        var factory = CreateTestLocation(
+            new BossLocationSpawn { BossName = "bossTagilla", BossChance = 50 },
+            new BossLocationSpawn { BossName = "pmcBEAR", BossChance = 75 },
+            new BossLocationSpawn { BossName = "sectantPriest", BossChance = 12 });
+        var sandboxHigh = CreateTestLocation(
+            new BossLocationSpawn { BossName = "bossKolontay", BossChance = 0 },
+            new BossLocationSpawn { BossName = "bossKnight", BossChance = 25 },
+            new BossLocationSpawn { BossName = "pmcBot", BossChance = 40 },
+            new BossLocationSpawn { BossName = "infectedTagilla", BossChance = 75 });
+
+        var locations = new Dictionary<string, Location>
+        {
+            ["factory4_day"] = factory,
+            ["sandbox_high"] = sandboxHigh
+        };
+
+        var cfg = new BossSpawnChanceOverrideConfig
+        {
+            Enabled = true,
+            DefaultChancePercent = 100,
+            IncludeGoonsAndPartisan = true,
+            IncludeCultists = false,
+            IncludeZeroChanceSpawns = false,
+            PerBossChancePercent = new Dictionary<string, double>
+            {
+                ["BOSSTAGILLA"] = 100
+            }
+        };
+
+        var res = BossArchetypeEngine.ApplyBossSpawnChanceOverrides(locations, cfg);
+
+        Assert.Equal(2, res.UpdatedEntries);
+        Assert.Equal(2, res.TouchedMaps);
+        Assert.Equal(100, factory.Base.BossLocationSpawn[0].BossChance);
+        Assert.Equal(75, factory.Base.BossLocationSpawn[1].BossChance); // pmcBEAR untouched
+        Assert.Equal(12, factory.Base.BossLocationSpawn[2].BossChance); // cultist untouched when IncludeCultists=false
+        Assert.Equal(0, sandboxHigh.Base.BossLocationSpawn[0].BossChance); // 0% spawn untouched when IncludeZeroChanceSpawns=false
+        Assert.Equal(100, sandboxHigh.Base.BossLocationSpawn[1].BossChance); // bossKnight updated
+        Assert.Equal(40, sandboxHigh.Base.BossLocationSpawn[2].BossChance); // pmcBot untouched
+        Assert.Equal(75, sandboxHigh.Base.BossLocationSpawn[3].BossChance); // infectedTagilla untouched
+    }
+
+    [Fact]
+    public void ApplyBossSpawnChanceOverrides_DisabledReturnsZero()
+    {
+        var factory = CreateTestLocation(
+            new BossLocationSpawn { BossName = "bossTagilla", BossChance = 50 });
+
+        var res = BossArchetypeEngine.ApplyBossSpawnChanceOverrides(
+            new Dictionary<string, Location> { ["factory4_day"] = factory },
+            new BossSpawnChanceOverrideConfig { Enabled = false, DefaultChancePercent = 100 });
+
+        Assert.Equal(0, res.UpdatedEntries);
+        Assert.Equal(50, factory.Base.BossLocationSpawn[0].BossChance);
     }
 }

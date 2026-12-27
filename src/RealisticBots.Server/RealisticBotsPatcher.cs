@@ -325,19 +325,46 @@ public class RealisticBotsPatcher(
             return "load-error";
         }
 
-        if (bossConfig is null || !bossConfig.Enabled || bossConfig.Bosses.Count == 0)
+        if (bossConfig is null || !bossConfig.Enabled)
         {
             return "disabled";
         }
 
+        var spawnOverrideSummary = string.Empty;
+        var spawnCfg = bossConfig.BossSpawnChanceOverride;
+        if (spawnCfg is { Enabled: true })
+        {
+            if (bossConfig.AutoDisableWithGravity && gravityInstalled)
+            {
+                spawnOverrideSummary = ", spawnChance:deferred-to-Gravity";
+            }
+            else if (!mainConfig.DryRun)
+            {
+                var res = BossArchetypeEngine.ApplyBossSpawnChanceOverrides(locationTable.GetDictionary(), spawnCfg);
+                spawnOverrideSummary = $", spawnChance:{res.UpdatedEntries} entries/{res.TouchedMaps} maps ({Math.Clamp(spawnCfg.DefaultChancePercent, 0d, 100d):0}%)";
+                logger.Info(
+                    $"[RealisticBots] BossSpawnChanceOverride active: updated {res.UpdatedEntries} boss spawn entries across {res.TouchedMaps} maps " +
+                    $"(default={Math.Clamp(spawnCfg.DefaultChancePercent, 0d, 100d):0}%, goons/partisan={spawnCfg.IncludeGoonsAndPartisan}, cultists={spawnCfg.IncludeCultists}).");
+            }
+            else
+            {
+                spawnOverrideSummary = ", spawnChance:dry-run";
+            }
+        }
+
+        if (bossConfig.Bosses.Count == 0)
+        {
+            return string.IsNullOrEmpty(spawnOverrideSummary) ? "disabled" : $"0 presets{spawnOverrideSummary}";
+        }
+
         if (bossConfig.AutoDisableWithApbs && apbsInstalled)
         {
-            return "deferred-to-APBS";
+            return $"deferred-to-APBS{spawnOverrideSummary}";
         }
 
         if (bossConfig.AutoDisableWithGravity && gravityInstalled)
         {
-            return "deferred-to-Gravity";
+            return $"deferred-to-Gravity{spawnOverrideSummary}";
         }
 
         var rolesPatched = 0;
@@ -421,7 +448,7 @@ public class RealisticBotsPatcher(
                 logger);
         }
 
-        return $"{totalArchetypes} presets across {rolesPatched} boss roles (modSeeds:{seededMods})";
+        return $"{totalArchetypes} presets across {rolesPatched} boss roles (modSeeds:{seededMods}){spawnOverrideSummary}";
     }
 
     private static bool DetectApbsInstalled(string modPath, out string? apbsFolder)

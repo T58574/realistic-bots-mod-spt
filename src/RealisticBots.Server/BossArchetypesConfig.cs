@@ -11,7 +11,22 @@ public sealed class BossArchetypesConfig
     public bool Enabled { get; set; } = true;
     public bool AutoDisableWithApbs { get; set; } = true;
     public bool AutoDisableWithGravity { get; set; } = true;
+    public BossSpawnChanceOverrideConfig BossSpawnChanceOverride { get; set; } = new();
     public Dictionary<string, BossRoleConfig> Bosses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Optional map boss spawn chance override (e.g. force 100% boss spawns across maps).
+/// Only touches genuine map bosses (never PMCs, raiders, rogues, regular scavs, or event zombies).
+/// </summary>
+public sealed class BossSpawnChanceOverrideConfig
+{
+    public bool Enabled { get; set; } = false;
+    public double DefaultChancePercent { get; set; } = 100;
+    public bool IncludeGoonsAndPartisan { get; set; } = true;
+    public bool IncludeCultists { get; set; } = false;
+    public bool IncludeZeroChanceSpawns { get; set; } = false;
+    public Dictionary<string, double> PerBossChancePercent { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class BossRoleConfig

@@ -2,6 +2,14 @@
   "Enabled": true,
   "AutoDisableWithApbs": true,
   "AutoDisableWithGravity": true,
+  "BossSpawnChanceOverride": {
+    "Enabled": false,
+    "DefaultChancePercent": 100,
+    "IncludeGoonsAndPartisan": true,
+    "IncludeCultists": false,
+    "IncludeZeroChanceSpawns": false,
+    "PerBossChancePercent": {}
+  },
   "Bosses": {
     "bosstagilla": {
       "Enabled": true,
