@@ -4,26 +4,32 @@
 
 # Realistic Bots for SPT
 
-Makes Tarkov's AI feel like real humans instead of X-ray bullet sponges — **standalone without needing SAIN**, while automatically getting along with **APBS**, **Gravity**, **ORBIT**, **Fika**, **Questing Bots**, **SAIN**, and **WTT**.
+Standalone Tarkov AI overhaul that does not require SAIN. It also detects and defers to APBS, Gravity, ORBIT, Fika, Questing Bots, SAIN, and WTT when they are installed.
 
-- **SPT `5.0.x`** (`main` branch): latest **`v2.3.0`**
-- **SPT `4.1.x`** (`spt-4.1` branch): dedicated backport (`v1.2.0` / `v1.1.0`)
+- SPT `5.0.x` (`main` branch): `v2.3.0`
+- SPT `4.1.x` (`spt-4.1` branch): `v1.2.0` / `v1.1.0`
 
-## Highlights
-- **Fair HP & real finite ammo** — no more 1000+ HP bullet-sponge heads or infinite hidden ammo. Bots run dry, swap to sidearms, loot corpses for guns/meds, repack mags in cover, extract, or charge with melee when cornered.
-- **Human eyes & ears** — dark rooms and night actually blind naked-eye bots (while NVG PMCs see), dense bushes hide you, no 180° sixth-sense when you aim at their back, weapon flashlights dazzle and white-out NVGs, and worn AI guns jam.
-- **Alive raids & chatter** — BEAR/USEC PMCs fight each other, flank, cover wounded teammates, use tourniquets/bandages/medkits, mumble on patrol, trash-talk in gunfights, and even answer back if you hit `F1` nearby.
-- **Overhauled Tagilla + optional 100% boss spawns** — Tagilla is now a proper 600 HP Factory juggernaut in dark Class 5–6 armor with heavy calibers (and a rare chance to wear his brother Killa's helmet). Optional 1-line toggle for 100% boss spawns across maps.
-- **Zero-config mod compatibility** — auto-detects APBS, Gravity, ORBIT, Fika (Beta), Questing Bots, SAIN, and WTT.
+## What it changes
 
-## Quick Install
-1. Install **DrakiaXYZ-BigBrain** (required) and **DrakiaXYZ-Waypoints** (recommended).
-2. Download the release zip matching your SPT version and extract it into your SPT root folder.
-3. Launch the game and tweak anything live with **`F12` → `RealisticBots.Client`**.
+| Area | Behavior |
+|---|---|
+| Health and ammo | Grounded HP pools (`320` scavs, `440` PMCs, `500` elite bosses, `600` Tagilla) with `30-35 HP` heads (`40` on Tagilla). Hidden infinite container ammo is removed; dry bots switch to sidearms, loot loaded weapons, repack mags in cover, extract, or melee-rush up close. |
+| Vision and hearing | Naked-eye bots lose range in darkness and unlit interiors while NVG and thermal PMCs keep sight. Dense bushes block vision beyond CQB. Aiming at an unaware bot's back does not alert it. Flashlights dazzle bots and blind NVGs up to `38m`. Vertical footstep hearing drops from `116m` to `14m`. |
+| Combat and chatter | BEAR and USEC PMCs fight each other, flank, cover healing squadmates, apply tourniquets/bandages/medkits, and jam on worn (`<93%`) or overheated guns. Bots mumble on patrol, call out combat events, and answer nearby `F1` lines. |
+| Tagilla and boss spawns | Tagilla gets `600 HP` (`40 HP` head), Class 5-6 dark armor presets, heavy-caliber weapons, guaranteed medkits, and a `16%` chance to wear Killa's helmet. `boss_archetypes.json` includes an optional off-by-default switch for custom or `100%` boss spawn chances. |
+| Mod compatibility | Auto-detects APBS, Gravity, ORBIT, Fika (Beta), Questing Bots, SAIN, and WTT on startup or raid load. |
+
+## Install
+
+1. Install `DrakiaXYZ-BigBrain` (required) and `DrakiaXYZ-Waypoints` (recommended).
+2. Extract the release zip matching your SPT version into the SPT root folder.
+3. Adjust live client settings in game with `F12` -> `RealisticBots.Client`.
 
 ## Documentation
-- **For Players:** [Full Feature Guide, Compatibility & Tips](docs/FORGE_DESCRIPTION.md) · [Changelog](CHANGELOG.md)
-- **For Developers:** [Architecture, Build, Config Specs & Engineering Log](docs/DEV.md)
+
+- Players: [Feature guide and compatibility](docs/FORGE_DESCRIPTION.md) · [Changelog](CHANGELOG.md)
+- Developers: [Architecture, build, and engineering log](docs/DEV.md)
 
 ## License
+
 MIT

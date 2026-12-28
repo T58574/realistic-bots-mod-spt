@@ -6,7 +6,7 @@
 
 ---
 
-## Architecture Overview
+## Architecture
 
 Two-layer design keeping database/generation rules on the server and runtime AI/perception on the client:
 
@@ -23,7 +23,7 @@ Two-layer design keeping database/generation rules on the server and runtime AI/
 
 ---
 
-## Building, Testing & Release Pipeline
+## Build, test, and release
 
 Requires **.NET 10 SDK**.
 
@@ -47,16 +47,16 @@ dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:
 
 ---
 
-## Active Decisions & Constraints
-- `2026-12-26`: **Unified Server/Client versioning** — all 4 version targets must match the release tag; enforced by `release.yml`. Source: `verified-earlier`.
-- `2026-12-26`: **SPT 5.0 IL2CPP constraints** — `BasePlugin` + `ModulePatch` (`SPT0014`), `BotIdStateStore<T>` instead of `ConditionalWeakTable`, first-tick spawn effects (`SPT0001`), `ClientFirearmController.QuickReloadMag` (`SPT0002`), `Player.OnDead` squad morale, safe extract low-profile hold instead of `BotLeaveData.RemoveFromMap`. Source: `verified-earlier`.
-- `2026-12-27`: **Zero-config mod compatibility** — automatic detection & deferral for APBS, Gravity, Fika, ORBIT, Questing Bots, and SAIN on startup/raid start so users never manually break hostility or responsiveness toggles. Source: `verified-this-turn`.
-- `2026-12-27`: **Direct `Player.Say` voice routing** — bypasses `BotTalk.TrySay` queue/group throttling using contextual `ETagStatus` masks (`Unaware`/`Aware`/`Combat`, faction, solo/coop, health) with a `16m` spatial throttle, silent stealth roles, and SAIN auto-deferral. Source: `verified-this-turn`.
-- `2026-12-27`: **Data-driven boss archetypes (`boss_archetypes.json`)** — case-insensitive role lookup (surviving `System.Text.Json` Ordinal dictionaries), `EquipmentBuilds`/`WeaponBuilds` cleared per boss, med pools seeded + grenade eviction fallback so bosses never spawn without meds. Source: `verified-this-turn`.
+## Active decisions and constraints
+- `2026-12-26`: Unified Server/Client versioning. All 4 version targets must match the release tag; enforced by `release.yml`.
+- `2026-12-26`: SPT 5.0 IL2CPP constraints: `BasePlugin` + `ModulePatch` (`SPT0014`), `BotIdStateStore<T>` instead of `ConditionalWeakTable`, first-tick spawn effects (`SPT0001`), `ClientFirearmController.QuickReloadMag` (`SPT0002`), `Player.OnDead` squad morale, and safe extract low-profile hold instead of `BotLeaveData.RemoveFromMap`.
+- `2026-12-27`: Automatic mod compatibility. Detects and defers to APBS, Gravity, Fika, ORBIT, Questing Bots, and SAIN on startup/raid start so users do not break hostility or responsiveness toggles by hand.
+- `2026-12-27`: Direct `Player.Say` voice routing. Bypasses `BotTalk.TrySay` queue/group throttling using contextual `ETagStatus` masks (`Unaware`/`Aware`/`Combat`, faction, solo/coop, health) with a `16m` spatial throttle, silent stealth roles, and SAIN auto-deferral.
+- `2026-12-27`: Data-driven boss archetypes (`boss_archetypes.json`). Uses case-insensitive role lookup (surviving `System.Text.Json` Ordinal dictionaries), clears `EquipmentBuilds`/`WeaponBuilds` per boss, and seeds med pools with a grenade-eviction fallback so bosses always spawn with meds.
 
 ---
 
-## Incident Lessons & Risks
+## Incident lessons and risks
 - `2026-12-25` (`v0.3.0` stack overflow): never call `BotReload.CanReload` / `CheckHaveAmmoForReload` inside reload/selector hooks; keep ammo checks read-only with a `[ThreadStatic]` guard.
 - `2026-12-25` (`v0.6.0` blinking corpse slots): always pass `simulate: true` to `ItemManipulator` / `Magazine.Apply` and chain follow-ups in `TryRunNetworkTransaction` callbacks with timeout guards.
 - `2026-12-27` (`v2.1.0` Customs stutters, prone crawling, post-kill freezes): fixed via incremental `BotLootIndex`, cached raycasts/probes/snapshots, `EnsureStandingUp` (`BotLay.GetUp(false)`), `<25% HP` / heavy-bleed extract gate, unseen-target `GoalEnemy` guard, and `DifficultyVariants` mod/ammo seeding (`~130 FPS` Customs vs `~89 FPS` vanilla).
@@ -67,7 +67,7 @@ dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:
 
 ---
 
-## Backlog & Verification Log
+## Backlog and verification log
 - **Next milestones:** expand `boss_archetypes.json` to other bosses (Killa, Reshala, Shturman, Gluhar, Sanitar, Kaban) and upgrade overall weapon/gear arsenal in `v2.4+`.
 - **Verification log:**
   - `2026-12-27`: `v2.2.0` published on GitHub + VirusTotal + Forge (`#3754`).

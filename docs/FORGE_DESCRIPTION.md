@@ -1,73 +1,72 @@
-# Realistic Bots — Stop Fighting Aimbot Terminators
+# Realistic Bots
 
-> Ready to copy-paste onto The Forge (`sp-mod.com`).
+> Source text for The Forge (`sp-mod.com`).
 
-Tired of scavs spotting you through pitch-black hallways and thick bushes, bots shooting forever out of thin air, bosses tanking headshots like concrete walls, or PMCs sitting AFK in a bathroom for 15 minutes?
+Realistic Bots puts Scavs, PMCs, Raiders, Rogues, and Bosses under the same core rules as the player: finite ammo, working darkness and foliage, capped turn speeds, and grounded HP. It runs standalone without SAIN.
 
-**Realistic Bots** makes Scavs, PMCs, Raiders, Rogues, and Bosses play by the same rules you do — **without turning Tarkov into an arcade shooter** and **without requiring SAIN**. Just drop it in and raids immediately feel alive.
-
-- **For SPT `5.0.x`:** download `v2.3.0`
-- **For SPT `4.1.x`:** download `v1.2.0` (or `v1.1.0`)
+- SPT `5.0.x`: download `v2.3.0`
+- SPT `4.1.x`: download `v1.2.0` (or `v1.1.0`)
 
 ---
 
-## What Actually Changes In Your Raids
+## Gameplay changes
 
-### 1. Bots Run Out of Ammo (For Real)
-In vanilla Tarkov, bots carry hidden infinite ammo in their secure container. Not anymore.
-- Bots only fight with the real magazines and bullets in their rig and pockets.
-- When a bot runs dry, it switches straight to its sidearm. If every gun is empty, it looks for a loaded weapon on a nearby body, hides in safe cover to pack loose bullets into a mag, heads for an extract — or pulls its knife and rushes you if you corner it up close.
-- Worn scav guns and overheated barrels actually **jam** on AI bots too (your own guns are never touched).
+### Finite ammo and jams
+Vanilla bots pull infinite ammo from a hidden secure container. Realistic Bots removes it.
+- Bots shoot only the magazines and loose rounds in their rig and pockets.
+- When a gun runs dry, the bot switches to its sidearm. If every gun is empty, it searches nearby bodies for a loaded weapon, repacks loose rounds in cover, heads for an extract, or charges with melee if cornered within `7.5m`.
+- Worn (`<93%` durability) and overheated weapons jam on AI bots. Player malfunction rates are untouched.
 
-### 2. Human Eyes, Human Ears, No BS
-- **Darkness matters:** scavs in dark corridors or at night actually struggle to see you, while PMCs wearing NVGs or using flashlights spot you normally.
-- **Bushes actually work:** bots stop beaming you straight through dense foliage unless you give yourself away by shooting or they have a thermal optic.
-- **No more 180° ADS sixth-sense:** aiming at an unaware bot's back won't magically alert it anymore.
-- **Human turn speed:** flanking works — bots can't snap 180 degrees and laser you mid-spin.
-- **Flashlight & NVG blinding:** shine a bright weapon flashlight into a bot's face in CQB or in the dark to throw off its aim — shine it into a bot wearing NVGs and you'll white-out blind it.
-- **Fair hearing:** footsteps no longer travel through 10 concrete floors, walls muffle sound, active headsets boost hearing, and heavy helmets/face shields actually narrow vision and muffle sound for bots too.
+### Vision and hearing
+- Darkness reduces naked-eye bot sight outdoors at night and inside unlit buildings. PMCs with NVGs, thermals, or flashlights keep normal visibility.
+- Dense bushes block bot sight beyond CQB unless you fire or the bot carries a thermal optic.
+- Aiming at an unaware bot from behind no longer triggers the ADS sixth-sense alert.
+- Turn speed is capped by role tier so flanking works instead of instant mid-spin shots.
+- Weapon flashlights dazzle bots in darkness and CQB, and blind NVG users up to `38m` (thermals stay unaffected).
+- Vertical sound detection drops from `116m` to `14m`. Walls muffle noise, active headsets boost hearing, and heavy helmets or lowered face shields narrow FOV and muffle sound for bots too.
 
-### 3. Live Firefights, Survival & Voice Chatter
-- **Real PMC wars:** BEAR and USEC PMCs actually hunt each other and scavs across the map instead of awkwardly walking past each other or camping spawn rooms.
-- **Smart survival:** wounded bots pull back to cover, stop heavy bleeds with tourniquets/bandages, pop painkillers, heal with medkits, and loot corpses for meds or better armor when calm. Squadmates hold the line to cover a healing ally and stop shooting when a teammate walks in front of their barrel.
-- **Aggressive when they hear you slip up:** reload, heal, or dry-click right next to an aware PMC/boss and they might push you.
-- **Bots actually talk now:** scavs mumble and cough on patrol, PMCs call out contacts, kills, jams, grenades, and bleeds, bosses scream in gunfights, squadmates reply to each other — and if you hit **`F1`** near an enemy bot or boss, they'll talk back. *(Cultists and Zryachiy stay completely silent as they should.)*
+### Firefights, survival, and voice lines
+- BEAR and USEC PMCs fight each other and scavs across the map instead of ignoring each other or sitting in spawn rooms.
+- Wounded bots fall back to cover, stop heavy bleeds with tourniquets or bandages, use painkillers and medkits, and loot corpses for meds or intact armor after combat. Squadmates hold the line for a healing ally and stop bursts when a friendly crosses their firing lane.
+- Aggressive PMCs and bosses within about `18m` may push if they already know about you and hear a reload, heal, dry-click, or jam.
+- Scavs mumble and cough on patrol. PMCs call out contacts, kills, jams, grenades, and bleeds. Bosses taunt in gunfights, squadmates answer each other, and nearby bots react when you hit `F1`. Cultists and Zryachiy stay silent.
 
-### 4. Grounded Health, Faction-Real PMCs & Overhauled Tagilla
-- **Fair HP:** Scavs (`320`), Sniper Scavs (`360`), Raiders (`400`), PMCs & Rogues (`440`), Elite Bosses (`500`) — heads stay grounded (`30–35 HP`) so helmets and good shots matter. No more Rogues sniping you across Lighthouse from 220 meters either.
-- **Authentic PMCs (quests & dogtags stay intact):** BEAR runs RF weapons & Russian LMGs (PKM/PKP/RPK-16/RPD); USEC runs NATO kits. CQB maps (Factory/Labs) get compact 1x-optic builds with lights/lasers; night raids get real NVGs, suppressors, and rare thermals. Four distinct archetypes (**Assault**, **Recon**, **Stranded**, **Lone Pro**) with zero random junk spawn loot.
-- **Tagilla Overhaul:** instead of running around Factory with a tiny rig and an AKS-74U, Tagilla is now a **600 HP** (40 HP head) industrial juggernaut in dark Class 5–6 full-body armor carrying big calibers only (auto-shotguns, ASh-12, KS-23M, RPD/PKM, AK-103/104, RSh-12), plenty of mags, stims, and guaranteed medkits — plus a rare chance to show up wearing his brother Killa's helmet.
-- **Optional 100% Boss Spawns:** want bosses on every raid? Flip one setting in `boss_archetypes.json` (off by default so normal progression isn't broken).
+### Health pools, PMC loadouts, and Tagilla
+- HP totals are capped per role: Scavs `320`, Sniper Scavs `360`, Raiders `400`, PMCs and Rogues `440`, Elite Bosses `500`. Heads stay at `30-35 HP`. Rogue (`exusec`) visible distance is capped at `155m`.
+- Native `pmcBEAR` and `pmcUSEC` roles stay intact for quests and dogtags. BEAR spawns with RF weapons and Russian LMGs (PKM, PKP, RPK-16, RPD); USEC spawns with NATO kits. Factory and Labs get compact 1x-optic builds with lights and lasers, while night raids get NVGs, suppressors, and rare thermals. Four archetypes (`Assault`, `Recon`, `Stranded`, `LonePro`) replace random junk spawn loot.
+- Tagilla is rebuilt with `600 HP` (`40 HP` head), dark Class 5-6 full-body armor presets, heavy calibers (auto-shotguns, ASh-12, KS-23M, RPD/PKM, AK-103/104, RSh-12), stims, guaranteed medkits, and a `16%` chance to wear Killa's helmet.
+- Optional boss spawn override is off by default. Set `"Enabled": true` under `BossSpawnChanceOverride` in `boss_archetypes.json` to force `100%` or custom spawn chances on map bosses.
 
 ---
 
-## Compatibility (Zero Setup Required)
+## Mod compatibility
 
-Realistic Bots automatically detects popular mods and steps out of their way — no manual config editing needed.
+Realistic Bots detects supported mods at startup or raid load and defers overlapping systems automatically.
 
-| Mod | Works? | What Happens Automatically |
+| Mod | Status | Automatic behavior |
 |---|---|---|
-| **DrakiaXYZ-BigBrain** | **Required** | Needed for the client AI (`>= 2.0.0` on SPT 5.0, `>= 1.5.x` on SPT 4.1). |
-| **DrakiaXYZ-Waypoints** | **Recommended** | Better navigation and cover paths on all maps. |
-| **APBS** | **Auto-Compatible** | Lets APBS handle PMC/boss gear automatically, and defers HP if you enabled APBS normalized health. Finite ammo, hostility, and client AI stay on. |
-| **Gravity** | **Auto-Compatible** | Lets Gravity handle PMC/boss loadouts, waves, and bot caps while keeping 100% PMC hostility, finite ammo, HP, and client AI active. |
-| **ORBIT** | **Auto-Compatible** | Defers roaming, gear upgrades, and bot extraction to ORBIT while keeping combat AI, morale, vision/hearing, and friendly-fire guard active. |
-| **Fika (Co-op)** | **Auto-Detected (Beta)** | Remote clients automatically pause local AI; host pauses corpse-item swaps to prevent desync while keeping combat AI active for all players. |
-| **Questing Bots** | **Auto-Compatible** | Defers idle roaming to Questing Bots automatically. |
-| **SAIN** | **Auto-Compatible** | Automatically defers roaming, hearing, voice chatter, and turn limits to SAIN. |
-| **WTT-Armory / ContentBackport** | **Auto-Compatible** | Automatically uses WTT gear if installed; skips cleanly if not. |
-| **Looting Bots** | **Compatible** | Tip: set `"PmcSpawnWithLoot": false` in Looting Bots server config. |
-| **AI Limit** | **Be Careful** | Very low active bot caps (like `6` on Factory) can freeze patrolling bots. |
+| DrakiaXYZ-BigBrain | Required | Client AI dependency (`>= 2.0.0` on SPT 5.0, `>= 1.5.x` on SPT 4.1). |
+| DrakiaXYZ-Waypoints | Recommended | Better navigation and cover paths on all maps. |
+| APBS | Compatible | Defers PMC/boss gear to APBS, plus HP if APBS `normalizedHealthPool` is enabled. Finite ammo, hostility, and client AI stay on. |
+| Gravity | Compatible | Defers PMC/boss loadouts, waves, boss spawn overrides, and bot caps while keeping PMC hostility, finite ammo, HP, and client AI on. |
+| ORBIT | Compatible | Defers roaming, gear upgrades, and bot extraction to ORBIT. Combat AI, morale, vision/hearing, and friendly-fire guard stay on. |
+| Fika (co-op) | Beta | Remote clients pause local AI. Host pauses corpse-item swaps to avoid desync while keeping combat AI active. |
+| Questing Bots | Compatible | Defers idle roaming to Questing Bots. |
+| SAIN | Compatible | Defers roaming, hearing, voice chatter, and turn limits to SAIN. |
+| WTT-Armory / ContentBackport | Compatible | Uses WTT items when installed and skips cleanly otherwise. |
+| Looting Bots | Compatible | Set `"PmcSpawnWithLoot": false` in the Looting Bots server config. |
+| AI Limit | Caveat | Very low active bot caps (such as `6` on Factory) can freeze patrolling bots. |
 
 ---
 
-## Install in 2 Steps
+## Install
 
-1. Make sure **DrakiaXYZ-BigBrain** (and ideally **DrakiaXYZ-Waypoints**) is installed.
-2. Extract the zip straight into your SPT root folder (`SPT_Runtime/user/mods/RealisticBots.Server/` and `BepInEx/plugins/RealisticBots.Client/`).
+1. Install DrakiaXYZ-BigBrain (and DrakiaXYZ-Waypoints if you want better cover paths).
+2. Extract the release zip into your SPT root folder (`SPT_Runtime/user/mods/RealisticBots.Server/` and `BepInEx/plugins/RealisticBots.Client/`).
 
-## Quick Settings You Might Want
-- **In-game (`F12` → `RealisticBots.Client`):** toggle any feature live, adjust how chatty bots are (`VoiceChatterFrequency`), tune darkness/hearing, or turn off `AutoModCompatibility` if you want full manual control.
-- **100% Boss Spawns:** open `SPT_Runtime/user/mods/RealisticBots.Server/boss_archetypes.json` and change `"BossSpawnChanceOverride": { "Enabled": true }`.
-- **Health & Finite Ammo:** `SPT_Runtime/user/mods/RealisticBots.Server/config.json`.
-- **PMC Archetypes & Waves:** `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json`.
+## Configuration
+
+- Live client toggles (`F12` -> `RealisticBots.Client`): turn features on or off, tune `VoiceChatterFrequency`, darkness/hearing multipliers, or disable `AutoModCompatibility` for manual control.
+- Boss spawns and Tagilla presets: `SPT_Runtime/user/mods/RealisticBots.Server/boss_archetypes.json`
+- HP pools and finite ammo: `SPT_Runtime/user/mods/RealisticBots.Server/config.json`
+- PMC archetypes and waves: `SPT_Runtime/user/mods/RealisticBots.Server/pmc_archetypes.json`

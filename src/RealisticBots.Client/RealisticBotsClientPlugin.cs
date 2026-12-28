@@ -156,7 +156,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
 
         EnablePlugin = Config.Bind("General", "EnablePlugin", true, "Master toggle for RealisticBots client patches.");
         DebugLogging = Config.Bind("General", "DebugLogging", false, "Log applied bot effects, BigBrain intents, scavenging, med survival, repacking, extraction, and voice lines.");
-        AutoModCompatibility = Config.Bind("Compatibility", "AutoModCompatibility", true, "Automatically detect Fika (co-op), ORBIT, Questing Bots, and SAIN and defer overlapping features (roaming, corpse looting/repacking, extraction, hearing) so mods work together out of the box.");
+        AutoModCompatibility = Config.Bind("Compatibility", "AutoModCompatibility", true, "Automatically detect Fika (co-op), ORBIT, Questing Bots, and SAIN and defer overlapping features (roaming, corpse looting/repacking, extraction, hearing) to avoid feature overlap.");
 
         DisableKollontayAura = Config.Bind("Bosses", "DisableKollontayAura", true, "Disable Kollontay's forced weapon misfire / panic aura.");
         EnableSpawnEffects = Config.Bind("SpawnEffects", "EnableSpawnEffects", true, "Apply randomized realistic status effects to bots on activation.");
