@@ -20,6 +20,8 @@ public static class BotFleeController
         public Vector3 TargetPos;
         public float NextTickTime;
         public float NextDryHandleTime;
+        public float NextDryContinueTime;
+        public float NextCrippledContinueTime;
         public float NextHealTime;
         public float LastAmmoCheckTime = -10f;
         public bool CachedHasAmmo = true;
@@ -280,6 +282,14 @@ public static class BotFleeController
         return bot != null && States.TryGet(bot, out var state) && state.IsCrippledDisengaged;
     }
 
+    public static bool HasActiveIntentReadOnly(BotOwner bot)
+    {
+        return bot != null
+            && States.TryGet(bot, out var state)
+            && state.Intent != BotMoraleIntent.None
+            && Time.time < state.IntentUntil;
+    }
+
     public static bool HasActiveIntent(BotOwner bot)
     {
         if (bot == null || !States.TryGet(bot, out var state))
@@ -287,7 +297,8 @@ public static class BotFleeController
             return false;
         }
 
-        if (state.Intent != BotMoraleIntent.None && Time.time < state.IntentUntil)
+        var now = Time.time;
+        if (state.Intent != BotMoraleIntent.None && now < state.IntentUntil)
         {
             return true;
         }
@@ -297,16 +308,38 @@ public static class BotFleeController
             state.Intent = BotMoraleIntent.None;
         }
 
-        // Never release a dry bot back to vanilla combat layers.
+        // Never release a dry bot back to vanilla combat layers (throttled when fallback releases so IsActive never thrashes 60-120 Hz).
         if (state.IsDryDisengaged)
         {
-            return ContinueDryBehaviorInternal(bot, state, null);
+            if (now < state.NextDryContinueTime)
+            {
+                return false;
+            }
+
+            if (ContinueDryBehaviorInternal(bot, state, null))
+            {
+                return true;
+            }
+
+            state.NextDryContinueTime = now + 3.0f;
+            return false;
         }
 
-        // Never release a critically crippled bot with no meds back into suicidal combat.
+        // Never release a critically crippled bot with no meds back into suicidal combat (throttled on fallback).
         if (state.IsCrippledDisengaged)
         {
-            return ContinueCrippledBehaviorInternal(bot, state);
+            if (now < state.NextCrippledContinueTime)
+            {
+                return false;
+            }
+
+            if (ContinueCrippledBehaviorInternal(bot, state))
+            {
+                return true;
+            }
+
+            state.NextCrippledContinueTime = now + 3.0f;
+            return false;
         }
 
         return false;
@@ -439,6 +472,7 @@ public static class BotFleeController
             return;
         }
 
+        var botId = bot.Id;
         lock (ActiveBotsLock)
         {
             for (var i = ActiveBots.Count - 1; i >= 0; i--)
@@ -449,7 +483,7 @@ public static class BotFleeController
                     continue;
                 }
 
-                if (ReferenceEquals(existing, bot))
+                if (existing.Id == botId)
                 {
                     return;
                 }
@@ -705,7 +739,8 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == bot.Id)
             {
                 continue;
             }
@@ -715,7 +750,10 @@ public static class BotFleeController
                 return true;
             }
 
-            if (States.TryGet(member, out var mState) && mState.Intent != BotMoraleIntent.None
+            // Only compare TargetPos when the squadmate's intent actually stores a movement destination (not threatPos!).
+            if (States.TryGet(member, out var mState)
+                && mState.Intent is BotMoraleIntent.SeekWeapon or BotMoraleIntent.SeekMeds or BotMoraleIntent.CombatUpgrade or BotMoraleIntent.TacticalFlank or BotMoraleIntent.Extract
+                && Time.time < mState.IntentUntil
                 && (mState.TargetPos - point).sqrMagnitude < minDistSq)
             {
                 return true;
@@ -1009,7 +1047,8 @@ public static class BotFleeController
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, retreatingBot))
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == retreatingBot.Id)
             {
                 continue;
             }
@@ -1065,9 +1104,10 @@ public static class BotFleeController
                 ClearIntent(bestAlly);
             }
 
-            if (bestAlly.HealthController is ActiveHealthController ahc)
+            var allyAhc = bestAlly.HealthController.AsIl2Cpp<ActiveHealthController>();
+            if (allyAhc != null)
             {
-                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 8f, 3f, 1f, null);
+                allyAhc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 8f, 3f, 1f, null);
             }
 
             BotVoiceMap.TrySpeak(bestAlly, VoiceSituation.CoveringAlly, 6f, force: true);
@@ -1105,27 +1145,13 @@ public static class BotFleeController
         var playerPos = player.Position;
         var playerHead = playerPos + Vector3.up * 1.2f;
 
-        List<BotOwner> snapshot;
-        lock (ActiveBotsLock)
-        {
-            snapshot = new List<BotOwner>(ActiveBots.Count);
-            for (var i = ActiveBots.Count - 1; i >= 0; i--)
-            {
-                if (!ActiveBots[i].TryGetTarget(out var candidate) || candidate == null || candidate.IsDead)
-                {
-                    ActiveBots.RemoveAt(i);
-                    continue;
-                }
-
-                snapshot.Add(candidate);
-            }
-        }
+        var snapshot = GetCachedActiveBots();
 
         var pushed = 0;
         for (var i = 0; i < snapshot.Count && pushed < 2; i++)
         {
             var bot = snapshot[i];
-            if (bot == null || bot.IsDead)
+            if (bot == null || bot.IsDead || BotAiLimiter.IsBotAsleep(bot))
             {
                 continue;
             }
@@ -1191,9 +1217,10 @@ public static class BotFleeController
                     ClearIntent(bot);
                 }
 
-                if (bot.HealthController is ActiveHealthController ahc)
+                var botAhc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+                if (botAhc != null)
                 {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 12f, 4f, 1f, null);
+                    botAhc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 12f, 4f, 1f, null);
                 }
 
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.PushDryEnemy, 6f, force: true);
@@ -1228,25 +1255,12 @@ public static class BotFleeController
         var maxDistSq = 28f * 28f;
         var drySide = dryBot.Profile?.Info?.Side;
 
-        List<BotOwner> snapshot;
-        lock (ActiveBotsLock)
-        {
-            snapshot = new List<BotOwner>(ActiveBots.Count);
-            for (var i = ActiveBots.Count - 1; i >= 0; i--)
-            {
-                if (!ActiveBots[i].TryGetTarget(out var candidate) || candidate == null || candidate.IsDead)
-                {
-                    ActiveBots.RemoveAt(i);
-                    continue;
-                }
+        var snapshot = GetCachedActiveBots();
 
-                snapshot.Add(candidate);
-            }
-        }
-
-        foreach (var other in snapshot)
+        for (var i = 0; i < snapshot.Count; i++)
         {
-            if (ReferenceEquals(other, dryBot) || other.Profile?.Info?.Side == drySide)
+            var other = snapshot[i];
+            if (other == null || other.IsDead || other.Id == dryBot.Id || BotAiLimiter.IsBotAsleep(other) || other.Profile?.Info?.Side == drySide)
             {
                 continue;
             }
@@ -1487,8 +1501,11 @@ public static class BotFleeController
             state.NextAmbientVoiceTime = now + (minDelay + (float)(Rng.NextDouble() * spanDelay)) / freq;
         }
 
-        // Check if dry bot rearmed (via our scavenge or Looting Bots).
-        if ((state.HandledEmpty || state.IsDryDisengaged) && now - state.LastAmmoCheckTime >= 2.5f && HasAnyAmmoLeft(bot, forceRefresh: true))
+        // Check if dry bot rearmed (via our scavenge or Looting Bots); don't abort an active cover-repack after just 1-4 rounds!
+        if ((state.HandledEmpty || state.IsDryDisengaged)
+            && state.Intent != BotMoraleIntent.RepackMags
+            && now - state.LastAmmoCheckTime >= 2.5f
+            && HasAnyAmmoLeft(bot, forceRefresh: true))
         {
             ClearIntent(bot, clearDryState: true);
             BotVoiceMap.TrySpeak(bot, VoiceSituation.BackInFight, 5f, force: true);
@@ -1604,11 +1621,12 @@ public static class BotFleeController
             }
 
             var bestDistSq = bestDist * bestDist;
+            var currentGoalPtr = currentGoal.Pointer;
             foreach (var kv in infos)
             {
                 var person = kv.Key;
                 var info = kv.Value;
-                if (person == null || info == null || ReferenceEquals(info, currentGoal))
+                if (person == null || info == null || info.Pointer == currentGoalPtr)
                 {
                     continue;
                 }
@@ -1824,7 +1842,8 @@ public static class BotFleeController
 
         try
         {
-            if (bot.HealthController is ActiveHealthController ahc)
+            var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+            if (ahc != null)
             {
                 ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, durationSec, 5f, 1f, null);
             }
@@ -1890,7 +1909,8 @@ public static class BotFleeController
             state.BerserkUntil = Mathf.Max(state.BerserkUntil, now + durationSec);
             try
             {
-                if (bot.HealthController is ActiveHealthController ahc)
+                var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+                if (ahc != null)
                 {
                     ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, durationSec, 5f, 1f, null);
                 }

@@ -19,6 +19,7 @@ public static class BotLootIndex
     public sealed class Entry
     {
         public string Id;
+        public IntPtr Ptr;
         public LootItem Loot;
         public Corpse Corpse;
         public Vector3 Position;
@@ -32,12 +33,14 @@ public static class BotLootIndex
     private static readonly List<Entry> Corpses = new(32);
     private static readonly List<Entry> LooseWeaponsAndAmmo = new(64);
     private static readonly List<Entry> LooseMeds = new(64);
-    private static readonly Dictionary<string, Entry> KnownById = new(160, StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<IntPtr, Entry> KnownByPtr = new(160);
 
     private static float _nextTickTime;
     private static int _scanCursor;
     private static int _lastLootCount;
-    private static int _pruneCursor;
+    private static int _corpsePruneCursor;
+    private static int _weaponPruneCursor;
+    private static int _medPruneCursor;
     private static bool _prioritizeTail;
 
     static BotLootIndex()
@@ -50,11 +53,13 @@ public static class BotLootIndex
         Corpses.Clear();
         LooseWeaponsAndAmmo.Clear();
         LooseMeds.Clear();
-        KnownById.Clear();
+        KnownByPtr.Clear();
         _nextTickTime = 0f;
         _scanCursor = 0;
         _lastLootCount = 0;
-        _pruneCursor = 0;
+        _corpsePruneCursor = 0;
+        _weaponPruneCursor = 0;
+        _medPruneCursor = 0;
         _prioritizeTail = false;
     }
 
@@ -139,10 +144,10 @@ public static class BotLootIndex
             }
         }
 
-        // 3. Lightly prune picked-up or destroyed entries across the small managed lists.
-        PruneSlice(Corpses);
-        PruneSlice(LooseWeaponsAndAmmo);
-        PruneSlice(LooseMeds);
+        // 3. Lightly prune picked-up or destroyed entries with independent cursors per list.
+        PruneSlice(Corpses, ref _corpsePruneCursor);
+        PruneSlice(LooseWeaponsAndAmmo, ref _weaponPruneCursor);
+        PruneSlice(LooseMeds, ref _medPruneCursor);
     }
 
     public static IReadOnlyList<Entry> GetCorpses()
@@ -187,14 +192,18 @@ public static class BotLootIndex
             return;
         }
 
-        var id = loot.ItemId ?? loot.name;
-        if (string.IsNullOrEmpty(id))
+        var ptr = loot.Pointer;
+        if (ptr == IntPtr.Zero)
         {
             return;
         }
 
+        var id = !string.IsNullOrEmpty(loot.ItemId)
+            ? loot.ItemId
+            : $"{loot.name}_{ptr.ToInt64():X}";
+
         var pos = loot.transform.position;
-        if (KnownById.TryGetValue(id, out var existing))
+        if (KnownByPtr.TryGetValue(ptr, out var existing))
         {
             existing.Loot = loot;
             existing.Corpse = corpse;
@@ -205,12 +214,13 @@ public static class BotLootIndex
         var entry = new Entry
         {
             Id = id,
+            Ptr = ptr,
             Loot = loot,
             Corpse = corpse,
             Position = pos
         };
 
-        KnownById[id] = entry;
+        KnownByPtr[ptr] = entry;
         if (corpse != null)
         {
             Corpses.Add(entry);
@@ -225,7 +235,7 @@ public static class BotLootIndex
         }
     }
 
-    private static void PruneSlice(List<Entry> list)
+    private static void PruneSlice(List<Entry> list, ref int cursor)
     {
         if (list.Count == 0)
         {
@@ -235,12 +245,12 @@ public static class BotLootIndex
         var checks = Math.Min(MaxPruneChecksPerTick, list.Count);
         for (var i = 0; i < checks && list.Count > 0; i++)
         {
-            if (_pruneCursor >= list.Count)
+            if (cursor >= list.Count)
             {
-                _pruneCursor = 0;
+                cursor = 0;
             }
 
-            var entry = list[_pruneCursor];
+            var entry = list[cursor];
             var alive = false;
             try
             {
@@ -257,14 +267,14 @@ public static class BotLootIndex
 
             if (!alive)
             {
-                KnownById.Remove(entry.Id);
+                KnownByPtr.Remove(entry.Ptr);
                 var lastIdx = list.Count - 1;
-                list[_pruneCursor] = list[lastIdx];
+                list[cursor] = list[lastIdx];
                 list.RemoveAt(lastIdx);
             }
             else
             {
-                _pruneCursor++;
+                cursor++;
             }
         }
     }

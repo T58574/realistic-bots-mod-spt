@@ -403,7 +403,7 @@ public static class BotRoamController
             return false;
         }
 
-        if (bot.Memory?.GoalEnemy != null || BotFleeController.HasActiveIntent(bot))
+        if (bot.Memory?.GoalEnemy != null || BotFleeController.HasActiveIntentReadOnly(bot))
         {
             StopRoam(bot, 4f);
             state.NextEvalTime = now + 0.8f;
@@ -574,7 +574,8 @@ public static class BotRoamController
         state.Destination = destination;
         state.FocusPos = focusPos;
         state.IsInvestigatingGunfire = isGunfire;
-        state.RoamUntil = now + (isGunfire ? 20f : 18f);
+        var legDist = Vector3.Distance(bot.Position, destination);
+        state.RoamUntil = now + Mathf.Clamp(legDist * 0.65f + 8f, isGunfire ? 20f : 18f, 45f);
         if (isGunfire)
         {
             state.NextGunfireInvestigateTime = now + 35f;
@@ -601,12 +602,24 @@ public static class BotRoamController
             return false;
         }
 
-        if (group.Member(0) is not BotOwner leader || leader.IsDead || ReferenceEquals(leader, bot))
+        RoamState leaderState = null;
+        var count = group.MembersCount;
+        for (var i = 0; i < count; i++)
         {
-            return false;
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == bot.Id)
+            {
+                continue;
+            }
+
+            if (States.TryGet(member, out var candidateState) && candidateState.IsRoaming)
+            {
+                leaderState = candidateState;
+                break;
+            }
         }
 
-        if (!States.TryGet(leader, out var leaderState) || !leaderState.IsRoaming)
+        if (leaderState == null)
         {
             return false;
         }

@@ -21,7 +21,12 @@ public static class BotTurnLimitHelper
     {
         public Vector3 AnchorLookDir;
         public float AnchorTime;
+        public Vector3 PrevSampleLookDir;
+        public float PrevSampleTime;
+        public float NextSampleTime;
         public float NextFlankPenaltyTime;
+        public float CachedMaxTurnSpeed;
+        public float CachedBaseCap;
         public bool Initialized;
     }
 
@@ -35,20 +40,85 @@ public static class BotTurnLimitHelper
             return baseCap;
         }
 
-        var role = BotFleeController.GetLowerRole(bot);
-        if (BotFleeController.IsCowardRole(role) || role == "marksman" || role == "cursedassault")
+        var state = States.GetOrCreate(bot);
+        if (state.CachedMaxTurnSpeed > 0f && Mathf.Approximately(state.CachedBaseCap, baseCap))
         {
-            return Mathf.Max(85f, baseCap * 0.85f);
+            return state.CachedMaxTurnSpeed;
         }
 
-        if (role.StartsWith("boss", StringComparison.Ordinal)
+        var role = BotFleeController.GetLowerRole(bot);
+        float maxTurn;
+        if (BotFleeController.IsCowardRole(role) || role == "marksman" || role == "cursedassault")
+        {
+            maxTurn = Mathf.Max(85f, baseCap * 0.85f);
+        }
+        else if (role.StartsWith("boss", StringComparison.Ordinal)
             || role.StartsWith("sectant", StringComparison.Ordinal)
             || role is "exusec" or "exusecfree" or "pmcbot" or "blackdivision" or "pmcbotblackdiv")
         {
-            return Mathf.Min(260f, baseCap * 1.12f);
+            maxTurn = Mathf.Min(330f, baseCap * 1.12f);
+        }
+        else
+        {
+            maxTurn = baseCap;
         }
 
-        return baseCap;
+        state.CachedBaseCap = baseCap;
+        state.CachedMaxTurnSpeed = maxTurn;
+        return maxTurn;
+    }
+
+    /// <summary>
+    /// Samples the bot's facing direction periodically during steering so flank-snap detection
+    /// has a live ~1.2s rolling anchor even when the bot was patrolling or holding an angle before turning.
+    /// </summary>
+    public static void SampleFacingForFlank(BotOwner bot)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+        if (now < state.NextSampleTime)
+        {
+            return;
+        }
+
+        state.NextSampleTime = now + 0.25f;
+
+        var flatLook = bot.LookDirection;
+        flatLook.y = 0f;
+        if (flatLook.sqrMagnitude < 0.001f)
+        {
+            return;
+        }
+
+        flatLook.Normalize();
+        if (!state.Initialized)
+        {
+            state.AnchorLookDir = flatLook;
+            state.AnchorTime = now;
+            state.PrevSampleLookDir = flatLook;
+            state.PrevSampleTime = now;
+            state.Initialized = true;
+            return;
+        }
+
+        // Advance anchor smoothly every ~0.65s so we always compare against facing 0.65-1.30s ago.
+        if (now - state.AnchorTime >= 1.25f)
+        {
+            state.AnchorLookDir = state.PrevSampleLookDir;
+            state.AnchorTime = state.PrevSampleTime;
+            state.PrevSampleLookDir = flatLook;
+            state.PrevSampleTime = now;
+        }
+        else if (now - state.PrevSampleTime >= 0.60f)
+        {
+            state.PrevSampleLookDir = flatLook;
+            state.PrevSampleTime = now;
+        }
     }
 
     public static bool IsBossOrEliteRole(string lowerRole) =>
@@ -112,10 +182,12 @@ public static class BotTurnLimitHelper
         var elapsed = now - state.AnchorTime;
         var swingDeg = Vector3.Angle(state.AnchorLookDir, flatLook);
 
-        if (elapsed <= 0.85f && swingDeg >= 100f)
+        if (elapsed <= 1.35f && swingDeg >= 95f)
         {
             state.AnchorLookDir = flatLook;
             state.AnchorTime = now;
+            state.PrevSampleLookDir = flatLook;
+            state.PrevSampleTime = now;
 
             if (now >= state.NextFlankPenaltyTime)
             {
@@ -154,10 +226,12 @@ public static class BotTurnLimitHelper
                 return false;
             }
         }
-        else if (elapsed > 0.85f)
+        else if (elapsed > 1.35f)
         {
             state.AnchorLookDir = flatLook;
             state.AnchorTime = now;
+            state.PrevSampleLookDir = flatLook;
+            state.PrevSampleTime = now;
         }
 
         return true;
@@ -219,10 +293,25 @@ public sealed class BotSteeringRotateSpeedPatch : ModulePatch
             return;
         }
 
-        var maxTurn = BotTurnLimitHelper.GetMaxTurnSpeedForBot(__instance._owner);
-        if (__instance.Speed > maxTurn)
+        try
         {
-            __instance.Speed = maxTurn;
+            var bot = __instance._owner;
+            if (bot == null || bot.IsDead)
+            {
+                return;
+            }
+
+            var maxTurn = BotTurnLimitHelper.GetMaxTurnSpeedForBot(bot);
+            if (__instance.Speed > maxTurn)
+            {
+                __instance.Speed = maxTurn;
+            }
+
+            BotTurnLimitHelper.SampleFacingForFlank(bot);
+        }
+        catch
+        {
+            // Keep BotSteering.Steering safe on every frame.
         }
     }
 }

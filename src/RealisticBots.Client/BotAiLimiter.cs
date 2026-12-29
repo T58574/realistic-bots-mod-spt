@@ -50,6 +50,7 @@ public static class BotAiLimiter
         public BotTier Tier;
         public bool Exempt;
         public bool Asleep;
+        public bool SleptByCap;
         public bool CouldStandBy;
         public BotStandByType SavedStandBy;
         public float FirstActiveTime = -1f;
@@ -61,6 +62,7 @@ public static class BotAiLimiter
     {
         public TrackedBot Bot;
         public bool Sleep;
+        public bool ByCap;
         public string Reason;
     }
 
@@ -175,7 +177,15 @@ public static class BotAiLimiter
             {
                 if (op.Sleep)
                 {
-                    SleepBot(op.Bot, op.Reason);
+                    // Re-validate immediately before sleeping in case the bot died, started fighting, or began a hand op while queued.
+                    if (op.Bot.Player.HealthController is not { IsAlive: true }
+                        || op.Bot.Owner.BotState != EBotState.Active
+                        || !CanSleepNow(op.Bot, me, now))
+                    {
+                        continue;
+                    }
+
+                    SleepBot(op.Bot, op.Reason, op.ByCap);
                 }
                 else
                 {
@@ -364,7 +374,8 @@ public static class BotAiLimiter
 
             var limit = GetBotDistanceLimit(bot, scavDist, pmcDist, sleepBosses);
             var inScope = false;
-            if (isScoped && distSq > 1f)
+            var maxScopeWakeDist = limit > 0f ? Mathf.Min(450f, limit * 1.6f) : 450f;
+            if (isScoped && distSq > 1f && distSq <= maxScopeWakeDist * maxScopeWakeDist)
             {
                 inScope = Vector3.Angle(lookDir, toBot) < ScopeWakeAngleDeg;
             }
@@ -376,7 +387,7 @@ public static class BotAiLimiter
             if (bot.Asleep)
             {
                 string wakeReason = null;
-                if (sleepingPaused || limit <= 0f)
+                if (sleepingPaused || (limit <= 0f && !bot.SleptByCap))
                 {
                     wakeReason = !_sleepAllowedByAliveCount ? $"low alive count ({aliveTrackedCount})" : "disabled for role/map";
                 }
@@ -384,7 +395,21 @@ public static class BotAiLimiter
                 {
                     wakeReason = $"in scope ({Mathf.Sqrt(distSq):F0}m)";
                 }
-                else if (distSq < (limit * WakeDistanceFactor) * (limit * WakeDistanceFactor))
+                else if (bot.SleptByCap)
+                {
+                    // Avoid infinite sleep/wake ping-pong on cap-slept bots between HardCapMinSafeDist and limit*0.82:
+                    // only wake when player closes inside safe distance OR hard cap has spare headroom.
+                    var capWakeDist = HardCapMinSafeDist * WakeDistanceFactor;
+                    if (distSq < capWakeDist * capWakeDist)
+                    {
+                        wakeReason = $"approached cap-safe ({Mathf.Sqrt(distSq):F0}m)";
+                    }
+                    else if (maxActiveCap <= 0 || (currentAwakeCount < maxActiveCap && (limit <= 0f || distSq < (limit * WakeDistanceFactor) * (limit * WakeDistanceFactor))))
+                    {
+                        wakeReason = $"cap headroom ({Mathf.Sqrt(distSq):F0}m)";
+                    }
+                }
+                else if (limit > 0f && distSq < (limit * WakeDistanceFactor) * (limit * WakeDistanceFactor))
                 {
                     wakeReason = $"approached ({Mathf.Sqrt(distSq):F0}m)";
                 }
@@ -392,6 +417,7 @@ public static class BotAiLimiter
                 if (wakeReason != null && now - bot.LastStateChangeTime >= (inScope ? 0.35f : MinAsleepSec))
                 {
                     PendingOps.Enqueue(new PendingOp { Bot = bot, Sleep = false, Reason = wakeReason });
+                    currentAwakeCount++;
                 }
 
                 continue;
@@ -401,7 +427,7 @@ public static class BotAiLimiter
 
             if (!sleepingPaused && limit > 0f && distSq > limit * limit && !inScope && CanSleepNow(bot, me, now))
             {
-                PendingOps.Enqueue(new PendingOp { Bot = bot, Sleep = true, Reason = $"far ({Mathf.Sqrt(distSq):F0}m > {limit:0}m)" });
+                PendingOps.Enqueue(new PendingOp { Bot = bot, Sleep = true, ByCap = false, Reason = $"far ({Mathf.Sqrt(distSq):F0}m > {limit:0}m)" });
                 currentAwakeCount--;
                 continue;
             }
@@ -425,7 +451,7 @@ public static class BotAiLimiter
             for (var i = 0; i < CapCandidates.Count && excess > 0; i++)
             {
                 var c = CapCandidates[i];
-                PendingOps.Enqueue(new PendingOp { Bot = c, Sleep = true, Reason = $"cap {maxActiveCap} ({Mathf.Sqrt(c.LastDistSq):F0}m)" });
+                PendingOps.Enqueue(new PendingOp { Bot = c, Sleep = true, ByCap = true, Reason = $"cap {maxActiveCap} ({Mathf.Sqrt(c.LastDistSq):F0}m)" });
                 excess--;
             }
         }
@@ -487,8 +513,17 @@ public static class BotAiLimiter
             return false;
         }
 
-        // Never freeze a bot mid-reload or mid-med animation (prevents broken HandsController on wake).
-        if (owner.WeaponManager?.Reload?.Reloading == true)
+        // Never freeze a bot mid-reload, mid-weapon-switch, mid-grenade, mid-door, or mid-med animation
+        // (SetActive(false) cancels active Unity coroutines and can permanently wedge HandsController on wake).
+        var wm = owner.WeaponManager;
+        if (wm != null && (wm.Reload?.Reloading == true
+            || wm.Selector?.IsChanging == true
+            || wm.Grenades?.ThrowindNow == true))
+        {
+            return false;
+        }
+
+        if (owner.Medecine?.Using == true || owner.DoorOpener?.Interacting == true)
         {
             return false;
         }
@@ -509,10 +544,11 @@ public static class BotAiLimiter
         return true;
     }
 
-    private static void SleepBot(TrackedBot bot, string reason)
+    private static void SleepBot(TrackedBot bot, string reason, bool byCap)
     {
         var owner = bot.Owner;
         bot.Asleep = true;
+        bot.SleptByCap = byCap;
         bot.LastStateChangeTime = Time.time;
         AsleepBotIds.Add(bot.BotId);
 
@@ -540,6 +576,7 @@ public static class BotAiLimiter
         var owner = bot.Owner;
         var sleptFor = Time.time - bot.LastStateChangeTime;
         bot.Asleep = false;
+        bot.SleptByCap = false;
         bot.LastStateChangeTime = Time.time;
         AsleepBotIds.Remove(bot.BotId);
 
@@ -640,7 +677,7 @@ public static class BotAiLimiter
     private static BotTier ClassifyTier(WildSpawnType role, string roleName)
     {
         if (role is WildSpawnType.pmcBEAR or WildSpawnType.pmcUSEC or WildSpawnType.pmcBot
-            or WildSpawnType.exUsec or WildSpawnType.marksman)
+            or WildSpawnType.exUsec or WildSpawnType.marksman or WildSpawnType.arenaFighterEvent)
         {
             return BotTier.PmcOrSniper;
         }

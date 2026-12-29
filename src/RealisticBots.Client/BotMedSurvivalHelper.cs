@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Comfort.Common;
 using EFT;
 using EFT.HealthSystem;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
 using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 using UnityEngine.AI;
@@ -109,7 +112,12 @@ public static class BotMedSurvivalHelper
                         continue;
                     }
 
-                    var name = eff.GetType().Name;
+                    var name = GetIl2CppEffectClassName(eff);
+                    if (string.IsNullOrEmpty(name))
+                    {
+                        continue;
+                    }
+
                     if (name.IndexOf("PainKiller", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         status.HasPainkiller = true;
@@ -137,6 +145,37 @@ public static class BotMedSurvivalHelper
         cache.Status = status;
         cache.ExpiresAt = now + 0.6f;
         return status;
+    }
+
+    private static string GetIl2CppEffectClassName(object eff)
+    {
+        if (eff is Il2CppObjectBase obj && obj.Pointer != IntPtr.Zero)
+        {
+            var klass = IL2CPP.il2cpp_object_get_class(obj.Pointer);
+            if (klass != IntPtr.Zero)
+            {
+                var namePtr = IL2CPP.il2cpp_class_get_name(klass);
+                if (namePtr != IntPtr.Zero)
+                {
+                    return Marshal.PtrToStringAnsi(namePtr) ?? string.Empty;
+                }
+            }
+        }
+
+        return eff.GetType().Name;
+    }
+
+    private static bool IsHpMedkit(Meds m)
+    {
+        if (m == null)
+        {
+            return false;
+        }
+
+        // Multi-use bandages/tourniquets/splints (CALOK-B 3/3, Army Bandage 2/2, ALU Splint 5/5)
+        // also carry MedKitComponent with MaxHpResource = 2..5; real HP medkits are MedKit subclass (>= 50 HP).
+        return m.AsIl2Cpp<MedKit>() != null
+            || (m.MedKitComponent != null && m.MedKitComponent.MaxHpResource >= 50f);
     }
 
     public static bool HasUsablePainkiller(BotOwner bot, out Meds painkiller)
@@ -207,8 +246,13 @@ public static class BotMedSurvivalHelper
                     continue;
                 }
 
-                var isMedkit = m.MedKitComponent != null;
-                var hpRes = isMedkit ? m.MedKitComponent.HpResource : 0f;
+                var isMedkit = IsHpMedkit(m);
+                var hpRes = m.MedKitComponent != null ? m.MedKitComponent.HpResource : 1f;
+                if (m.MedKitComponent != null && hpRes < 1f)
+                {
+                    continue;
+                }
+
                 var effects = m.HealthEffectsComponent?.DamageEffects;
 
                 if (effects != null)
@@ -313,7 +357,12 @@ public static class BotMedSurvivalHelper
                 foreach (var item in container.GetAllItems())
                 {
                     var med = item.AsIl2Cpp<Meds>();
-                    if (med == null || med.MedKitComponent != null)
+                    if (med == null || IsHpMedkit(med))
+                    {
+                        continue;
+                    }
+
+                    if (med.MedKitComponent != null && med.MedKitComponent.HpResource < 1f)
                     {
                         continue;
                     }
@@ -370,6 +419,7 @@ public static class BotMedSurvivalHelper
             if (stims != null && stims.CanUseNow())
             {
                 stims.TryApply(true, null, null);
+                InvalidateMedicalCache(bot);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
                     RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' used stimulator for crippled leg / trauma.");
@@ -382,6 +432,7 @@ public static class BotMedSurvivalHelper
             {
                 if (bot.HealthController.ApplyItem(pk, EBodyPart.Head, null))
                 {
+                    InvalidateMedicalCache(bot);
                     if (RealisticBotsClientPlugin.DebugLogging.Value)
                     {
                         RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' took painkiller '{pk.ShortName.Localized()}' for blacked leg.");
@@ -582,12 +633,26 @@ public static class BotMedSurvivalHelper
 
     public static bool IsTargetStillValid(MedScavengeTarget target)
     {
-        return target != null
-            && target.SourceLoot != null
-            && target.SourceLoot.gameObject != null
-            && target.SourceLoot.gameObject.activeInHierarchy
-            && target.MedItem != null
-            && target.MedItem.CurrentAddress != null;
+        if (target == null
+            || target.SourceLoot == null
+            || target.SourceLoot.gameObject == null
+            || !target.SourceLoot.gameObject.activeInHierarchy
+            || target.MedItem == null
+            || target.MedItem.CurrentAddress == null)
+        {
+            return false;
+        }
+
+        // Verify the med still belongs to the original corpse/loose loot so bots never steal items
+        // already looted into the player's or another bot's inventory.
+        var expectedOwner = target.SourceLoot.ItemOwner;
+        var currentOwner = target.MedItem.Owner;
+        if (expectedOwner != null && currentOwner != null && expectedOwner.Pointer != currentOwner.Pointer)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -697,9 +762,14 @@ public static class BotMedSurvivalHelper
             return false;
         }
 
-        if (med.MedKitComponent != null && med.MedKitComponent.HpResource > 15f)
+        if (IsHpMedkit(med) && med.MedKitComponent != null && med.MedKitComponent.HpResource > 15f)
         {
             return true;
+        }
+
+        if (med.MedKitComponent != null && med.MedKitComponent.HpResource < 1f)
+        {
+            return false;
         }
 
         var effects = med.HealthEffectsComponent?.DamageEffects;

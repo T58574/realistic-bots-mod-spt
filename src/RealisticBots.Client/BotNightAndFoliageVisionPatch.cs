@@ -220,7 +220,7 @@ public static class BotNightAndFoliageVision
 
         // Check EFT's built-in foliage depth first before scheduling an extra Physics.Linecast.
         var foliageDepth = 0f;
-        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 65f)
+        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 60f)
         {
             try
             {
@@ -245,6 +245,11 @@ public static class BotNightAndFoliageVision
             && foliageDepth <= 0.15f
             && clampedDistance > 4.5f
             && clampedDistance <= 60f;
+
+        if (!needFoliageRay)
+        {
+            cache.FoliageBlocked = false;
+        }
 
         if ((needFoliageRay || needTargetProbe) && now >= cache.NextFoliageScanTime)
         {
@@ -322,7 +327,7 @@ public static class BotNightAndFoliageVision
         }
 
         // 2. Bush / foliage occlusion (EFT FoliageIntersectionPercent + Foliage layer linecast).
-        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 65f)
+        if (RealisticBotsClientPlugin.EnableFoliageVisionPenalty.Value && clampedDistance > 4.5f && clampedDistance <= 60f)
         {
             var inOrBehindBush = foliageDepth > 0.15f || cache.FoliageBlocked;
             if (inOrBehindBush)
@@ -425,12 +430,17 @@ public static class BotNightAndFoliageVision
     {
         try
         {
+            var probes = LightmapSettings.lightProbes;
+            if (probes == null || probes.count == 0)
+            {
+                return -1f;
+            }
+
             LightProbes.GetInterpolatedProbe(worldPos, null, out var sh);
             var r = Mathf.Max(0f, sh[0, 0]);
             var g = Mathf.Max(0f, sh[1, 0]);
             var b = Mathf.Max(0f, sh[2, 0]);
-            var lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-            return lum > 0.0005f ? lum : -1f;
+            return 0.2126f * r + 0.7152f * g + 0.0722f * b;
         }
         catch
         {
@@ -466,10 +476,17 @@ public sealed class BotFoliageAndDarknessEnemyPatch : ModulePatch
             return;
         }
 
-        var mult = BotNightAndFoliageVision.ComputeEnemyVisionSpeedMultiplier(__instance, enemyAiData, clampedDistance);
-        if (mult < 0.999f)
+        try
         {
-            __result *= mult;
+            var mult = BotNightAndFoliageVision.ComputeEnemyVisionSpeedMultiplier(__instance, enemyAiData, clampedDistance);
+            if (mult < 0.999f)
+            {
+                __result *= mult;
+            }
+        }
+        catch
+        {
+            // Keep enemy vision updates safe under IL2CPP.
         }
     }
 }

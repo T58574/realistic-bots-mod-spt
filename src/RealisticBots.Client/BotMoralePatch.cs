@@ -20,6 +20,7 @@ public sealed class BotMoralePatch : ModulePatch
     {
         public float NextAllowedTime;
         public float NextGrenadeShockTime;
+        public float NextHelmetContusionTime;
     }
 
     private static readonly System.Random Rng = new();
@@ -44,7 +45,7 @@ public sealed class BotMoralePatch : ModulePatch
             return;
         }
 
-        var ahc = bot.HealthController as ActiveHealthController;
+        var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
         BotMedSurvivalHelper.InvalidateMedicalCache(bot);
         var shooterPos = ResolveThreatOrigin(bot, damageInfo);
         var attacker = damageInfo.Player?.iPlayer;
@@ -81,22 +82,27 @@ public sealed class BotMoralePatch : ModulePatch
             && IsHeadCollider(damageInfo.BodyPartColliderType)
             && (damageInfo.DidArmorDamage > 0f || damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue))
         {
-            try
+            var helmetState = States.GetOrCreate(bot);
+            if (Time.time >= helmetState.NextHelmetContusionTime)
             {
-                ahc?.DoContusion(8f, 0.45f);
-                ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 15f, 4f, 1f, null);
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 2.5f, force: true);
-                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                helmetState.NextHelmetContusionTime = Time.time + 4.0f;
+                try
                 {
-                    var hitRole = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
-                    RealisticBotsClientPlugin.Log.LogInfo($"Helmet-hit contusion triggered on '{hitRole}'.");
+                    ahc?.DoContusion(8f, 0.45f);
+                    ahc?.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 15f, 4f, 1f, null);
+                    BotVoiceMap.TrySpeak(bot, VoiceSituation.WoundedHeavy, 2.5f, force: true);
+                    if (RealisticBotsClientPlugin.DebugLogging.Value)
+                    {
+                        var hitRole = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
+                        RealisticBotsClientPlugin.Log.LogInfo($"Helmet-hit contusion triggered on '{hitRole}'.");
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                catch (Exception ex)
                 {
-                    RealisticBotsClientPlugin.Log.LogWarning($"Helmet contusion failed: {ex.Message}");
+                    if (RealisticBotsClientPlugin.DebugLogging.Value)
+                    {
+                        RealisticBotsClientPlugin.Log.LogWarning($"Helmet contusion failed: {ex.Message}");
+                    }
                 }
             }
         }
@@ -107,8 +113,6 @@ public sealed class BotMoralePatch : ModulePatch
         {
             return;
         }
-
-        state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
 
         var role = bot.Profile?.Info?.Settings?.Role.ToString();
         if (string.IsNullOrEmpty(role))
@@ -136,6 +140,7 @@ public sealed class BotMoralePatch : ModulePatch
             {
                 if ((bot.Position - shooterPos).sqrMagnitude < 22f * 22f)
                 {
+                    state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
                     BotFleeController.TriggerFlee(bot, shooterPos, 6f, "dry bot under fire");
                 }
 
@@ -154,6 +159,7 @@ public sealed class BotMoralePatch : ModulePatch
                 var allowCqbRetreat = shooterDistSq >= 18f * 18f || hpRatio < 0.25f || med.HasHeavyBleed;
                 if (allowCqbRetreat && BotMedSurvivalHelper.HasUsableHealOrBleedMed(bot, med))
                 {
+                    state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
                     BotVoiceMap.TrySpeak(bot, VoiceSituation.RetreatHeal, 3f, force: true);
                     BotFleeController.TriggerFlee(bot, shooterPos, 6.5f, $"retreat to heal ({hpRatio:P0})", healAfter: true);
                     return;
@@ -167,6 +173,8 @@ public sealed class BotMoralePatch : ModulePatch
                 {
                     return;
                 }
+
+                state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
 
                 var panicChance = RealisticBotsClientPlugin.ScavHitPanicChance.Value;
                 if (hpRatio < 0.40f)
@@ -190,6 +198,7 @@ public sealed class BotMoralePatch : ModulePatch
 
             if (lower is "bosstagilla" or "bosstagillaagro" or "pmcbot")
             {
+                state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
                 if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value))
                 {
                     BotFleeController.ActivateBerserk(bot, 25f, "hit berserk (boss/raider)");
@@ -200,9 +209,13 @@ public sealed class BotMoralePatch : ModulePatch
 
             if (lower is "pmcbear" or "pmcusec")
             {
-                if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
+                if (hpRatio < 0.85f)
                 {
-                    BotFleeController.ActivateBerserk(bot, 20f, "hit berserk (pmc)");
+                    state.NextAllowedTime = now + RealisticBotsClientPlugin.MoraleCooldownSeconds.Value;
+                    if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
+                    {
+                        BotFleeController.ActivateBerserk(bot, 20f, "hit berserk (pmc)");
+                    }
                 }
             }
         }

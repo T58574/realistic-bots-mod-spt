@@ -87,11 +87,12 @@ public sealed class BotVoiceConversationPatch : ModulePatch
             BotOwner bestResponder = null;
             var bestDistSq = hearRadiusSq;
 
+            var speakerBotId = speakerBot != null ? speakerBot.Id : -1;
             var bots = BotFleeController.GetCachedActiveBots();
             for (var i = 0; i < bots.Count; i++)
             {
                 var bot = bots[i];
-                if (bot == null || bot.IsDead || ReferenceEquals(bot, speakerBot))
+                if (bot == null || bot.IsDead || (speakerBotId >= 0 && bot.Id == speakerBotId))
                 {
                     continue;
                 }
@@ -165,7 +166,8 @@ public sealed class BotVoiceConversationPatch : ModulePatch
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, speakerBot))
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == speakerBot.Id)
             {
                 continue;
             }
@@ -211,7 +213,7 @@ public sealed class BotVoiceConversationPatch : ModulePatch
             }
 
             var speakerBot = speaker.AIData?.BotOwner;
-            if (speakerBot != null && ReferenceEquals(speakerBot.BotsGroup, group))
+            if (speakerBot != null && speakerBot.BotsGroup != null && speakerBot.BotsGroup.Pointer == group.Pointer)
             {
                 return true;
             }
@@ -281,7 +283,7 @@ public sealed class BotKillVoicePatch : ModulePatch
         try
         {
             var killerBot = aggressor?.AIData?.BotOwner;
-            if (killerBot == null || killerBot.IsDead || ReferenceEquals(aggressor, __instance))
+            if (killerBot == null || killerBot.IsDead || (__instance != null && aggressor.Id == __instance.Id))
             {
                 return;
             }

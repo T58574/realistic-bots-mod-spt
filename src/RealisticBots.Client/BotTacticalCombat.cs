@@ -22,9 +22,9 @@ public static class BotTacticalCombat
         public float NextFlankTime;
         public float PostGrenadePushAt;
         public Vector3 PostGrenadeTarget;
-        public int BurstShots;
-        public float LastShotTime;
-        public int BurstLimit;
+        public float BurstStartTime;
+        public float LastShootTickTime;
+        public float BurstMaxDuration;
     }
 
     private static readonly System.Random Rng = new();
@@ -57,7 +57,7 @@ public static class BotTacticalCombat
             return;
         }
 
-        if (BotFleeController.HasActiveIntent(bot)
+        if (BotFleeController.HasActiveIntentReadOnly(bot)
             || BotFleeController.IsDryDisengaged(bot)
             || BotFleeController.IsCrippledDisengaged(bot))
         {
@@ -138,32 +138,43 @@ public static class BotTacticalCombat
     {
         try
         {
-            var grenades = bot.WeaponManager?.Grenades;
-            if (grenades == null || !grenades.HaveGrenade || !grenades.ReadyToThrow || grenades.ThrowindNow)
+            var wm = bot.WeaponManager;
+            var grenades = wm?.Grenades;
+            if (grenades == null
+                || !grenades.HaveGrenade
+                || grenades.ThrowindNow
+                || wm.Selector?.IsChanging == true
+                || wm.Reload?.Reloading == true)
             {
                 return false;
             }
 
             // Never throw a frag near friendly bots!
-            if (IsAnyAllyNear(bot, enemyPos, 9.5f))
+            if (IsAnyAllyNear(bot, enemyPos, 10.0f))
             {
                 state.NextGrenadeFlushTime = now + 8f;
                 return false;
             }
 
-            var targetPoint = enemyPos + Vector3.up * 0.4f;
-            if (!grenades.CanThrowGrenade(targetPoint))
+            var targetPoint = enemyPos + Vector3.up * 0.35f;
+            // In EFT BotGrenadeController, CanThrowGrenade() computes AIGreanageThrowData and sets ReadyToThrow = true.
+            if (!grenades.CanThrowGrenade(targetPoint) || !grenades.ReadyToThrow)
             {
                 state.NextGrenadeFlushTime = now + 7f;
                 return false;
             }
 
-            grenades.DoThrow();
+            if (!grenades.DoThrow())
+            {
+                state.NextGrenadeFlushTime = now + 7f;
+                return false;
+            }
+
             state.NextGrenadeFlushTime = now + 26f + (float)(Rng.NextDouble() * 10.0);
             _nextGlobalGrenadeFlushTime = now + 9f;
 
-            // Schedule a flank push ~2.6s later to capitalize on the player scrambling out of cover.
-            state.PostGrenadePushAt = now + 2.6f;
+            // Schedule a flank push AFTER throw animation (~1.7s) + fuse (~3.5s) so the bot never runs into its own frag!
+            state.PostGrenadePushAt = now + 5.2f;
             state.PostGrenadeTarget = enemyPos;
 
             if (RealisticBotsClientPlugin.DebugLogging.Value)
@@ -219,6 +230,9 @@ public static class BotTacticalCombat
         float[] angles = [sideSign * 72f, -sideSign * 72f, sideSign * 50f, -sideSign * 50f];
         var stepDist = Mathf.Clamp(curDist * 0.45f, 9f, 18f);
 
+        var bestScore = float.NegativeInfinity;
+        var found = false;
+
         for (var a = 0; a < angles.Length; a++)
         {
             var dir = Quaternion.Euler(0f, angles[a], 0f) * forward;
@@ -239,10 +253,22 @@ public static class BotTacticalCombat
                         }
 
                         var p = pt.Position;
-                        if (IsValidFlankCandidate(botPos, enemyPos, p))
+                        if (!IsValidFlankCandidate(botPos, enemyPos, p))
                         {
+                            continue;
+                        }
+
+                        var score = (pt.CoverLevel == CoverLevel.Stay ? 10f : 3f) - a * 2f;
+                        if (IsAnyAllyNear(bot, p, 4.5f))
+                        {
+                            score -= 14f;
+                        }
+
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
                             bestPos = p;
-                            return true;
+                            found = true;
                         }
                     }
                 }
@@ -250,6 +276,11 @@ public static class BotTacticalCombat
             catch
             {
                 // Fall back to NavMesh probe.
+            }
+
+            if (found)
+            {
+                return true;
             }
 
             if (NavMesh.SamplePosition(probe, out var hit, 5f, NavMesh.AllAreas)
@@ -260,7 +291,7 @@ public static class BotTacticalCombat
             }
         }
 
-        return false;
+        return found;
     }
 
     private static bool IsValidFlankCandidate(Vector3 botPos, Vector3 enemyPos, Vector3 candidate)
@@ -297,7 +328,8 @@ public static class BotTacticalCombat
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == bot.Id)
             {
                 continue;
             }
@@ -311,7 +343,7 @@ public static class BotTacticalCombat
             rightBias += Vector3.Dot(delta, right);
         }
 
-        if (Mathf.Abs(rightBias) < 1.5f)
+        if (Math.Abs(rightBias) < 1.5f)
         {
             return Rng.Next(2) == 0 ? 1f : -1f;
         }
@@ -336,7 +368,8 @@ public static class BotTacticalCombat
         var count = group.MembersCount;
         for (var i = 0; i < count; i++)
         {
-            if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
+            var member = group.Member(i).AsIl2Cpp<BotOwner>();
+            if (member == null || member.IsDead || member.Id == bot.Id)
             {
                 continue;
             }
@@ -360,7 +393,8 @@ public static class BotTacticalCombat
             var count = group.MembersCount;
             for (var i = 0; i < count; i++)
             {
-                if (group.Member(i) is not BotOwner member || member.IsDead)
+                var member = group.Member(i).AsIl2Cpp<BotOwner>();
+                if (member == null || member.IsDead || member.Id == bot.Id)
                 {
                     continue;
                 }
@@ -369,6 +403,29 @@ public static class BotTacticalCombat
                 {
                     return true;
                 }
+            }
+        }
+
+        // Also protect nearby non-squad friendly bots (e.g. same-faction PMCs or fellow scavs).
+        var enemies = bot.EnemiesController;
+        var activeBots = BotFleeController.GetCachedActiveBots();
+        for (var i = 0; i < activeBots.Count; i++)
+        {
+            var other = activeBots[i];
+            if (other == null || other.IsDead || other.Id == bot.Id)
+            {
+                continue;
+            }
+
+            if ((other.Position - pos).sqrMagnitude > radSq)
+            {
+                continue;
+            }
+
+            var otherPlayer = other.GetPlayer;
+            if (otherPlayer != null && (enemies == null || !enemies.IsEnemy(otherPlayer)))
+            {
+                return true;
             }
         }
 
@@ -416,50 +473,40 @@ public static class BotTacticalCombat
             return;
         }
 
+        // ShootData.Shoot() runs per-frame (60-120 Hz), NOT once per bullet; measure burst duration in real seconds
+        // so automatic fire stays frame-rate independent (e.g. ~4-7 rounds mid-range, ~2-4 rounds far-range at ~650 RPM).
         var now = Time.time;
         var state = States.GetOrCreate(bot);
-        if (now - state.LastShotTime > 0.65f)
-        {
-            state.BurstShots = 0;
-            state.BurstLimit = 0;
-        }
-
-        state.LastShotTime = now;
-        state.BurstShots++;
-
         var role = BotFleeController.GetLowerRole(bot);
         var isTactical = IsTacticalCombatRole(role);
         var isFar = distSq >= 45f * 45f;
 
-        if (state.BurstLimit <= 0)
+        if (state.BurstStartTime <= 0f || now - state.LastShootTickTime > 0.30f)
         {
-            if (isFar)
-            {
-                state.BurstLimit = isTactical ? Rng.Next(2, 4) : Rng.Next(1, 3);
-            }
-            else
-            {
-                state.BurstLimit = isTactical ? Rng.Next(4, 8) : Rng.Next(3, 6);
-            }
+            state.BurstStartTime = now;
+            state.BurstMaxDuration = isFar
+                ? (isTactical ? 0.22f + (float)(Rng.NextDouble() * 0.14) : 0.16f + (float)(Rng.NextDouble() * 0.12))
+                : (isTactical ? 0.42f + (float)(Rng.NextDouble() * 0.26) : 0.32f + (float)(Rng.NextDouble() * 0.20));
         }
 
-        if (state.BurstShots >= state.BurstLimit)
+        state.LastShootTickTime = now;
+
+        if (now - state.BurstStartTime >= state.BurstMaxDuration)
         {
-            state.BurstShots = 0;
-            state.BurstLimit = 0;
+            state.BurstStartTime = 0f;
 
             float pause;
             if (isFar)
             {
                 pause = isTactical
-                    ? 0.26f + (float)(Rng.NextDouble() * 0.16)
-                    : 0.38f + (float)(Rng.NextDouble() * 0.24);
+                    ? 0.24f + (float)(Rng.NextDouble() * 0.14)
+                    : 0.34f + (float)(Rng.NextDouble() * 0.20);
             }
             else
             {
                 pause = isTactical
-                    ? 0.16f + (float)(Rng.NextDouble() * 0.12)
-                    : 0.24f + (float)(Rng.NextDouble() * 0.18);
+                    ? 0.15f + (float)(Rng.NextDouble() * 0.10)
+                    : 0.22f + (float)(Rng.NextDouble() * 0.16);
             }
 
             try

@@ -38,9 +38,7 @@ public static class BotSpawnEffectsHelper
             return;
         }
 
-        marker.Applied = true;
-
-        var ahc = bot.HealthController as ActiveHealthController;
+        var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
         if (ahc == null)
         {
             return;
@@ -51,6 +49,8 @@ public static class BotSpawnEffectsHelper
         {
             return;
         }
+
+        marker.Applied = true;
 
         try
         {

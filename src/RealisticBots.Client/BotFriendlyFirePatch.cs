@@ -38,98 +38,107 @@ public static class BotFriendlyFireHelper
             return false;
         }
 
-        var muzzlePos = bot.WeaponRoot != null
-            ? bot.WeaponRoot.position
-            : bot.Position + Vector3.up * 1.4f;
-
-        Vector3 targetPos;
-        var goal = bot.Memory?.GoalEnemy;
-        if (goal != null)
+        try
         {
-            targetPos = goal.CurrPosition != Vector3.zero
-                ? goal.CurrPosition + Vector3.up * 1.0f
-                : (goal.Person != null ? goal.Person.Position + Vector3.up * 1.0f : Vector3.zero);
-        }
-        else
-        {
-            targetPos = muzzlePos + bot.LookDirection * 18f;
-        }
+            var muzzlePos = bot.WeaponRoot != null
+                ? bot.WeaponRoot.position
+                : bot.Position + Vector3.up * 1.4f;
 
-        if (targetPos == Vector3.zero)
-        {
-            return false;
-        }
-
-        var toTarget = targetPos - muzzlePos;
-        var targetDist = toTarget.magnitude;
-        if (targetDist < 1.2f)
-        {
-            return false;
-        }
-
-        var aimDir = toTarget / targetDist;
-        var maxProj = targetDist - MinTargetMargin;
-
-        // 1. Check own squadmates first (covers PMC squads and boss + guard packs with O(squad) cost).
-        var group = bot.BotsGroup;
-        if (group != null && group.MembersCount > 1)
-        {
-            var count = group.MembersCount;
-            for (var i = 0; i < count; i++)
+            Vector3 targetPos;
+            var goal = bot.Memory?.GoalEnemy;
+            if (goal != null)
             {
-                if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, bot))
+                targetPos = goal.CurrPosition != Vector3.zero
+                    ? goal.CurrPosition + Vector3.up * 1.0f
+                    : (goal.Person != null ? goal.Person.Position + Vector3.up * 1.0f : Vector3.zero);
+            }
+            else
+            {
+                targetPos = muzzlePos + bot.LookDirection * 18f;
+            }
+
+            if (targetPos == Vector3.zero)
+            {
+                return false;
+            }
+
+            var toTarget = targetPos - muzzlePos;
+            var targetDist = toTarget.magnitude;
+            if (targetDist < 1.2f)
+            {
+                return false;
+            }
+
+            var aimDir = toTarget / targetDist;
+            var maxProj = targetDist - MinTargetMargin;
+
+            // 1. Check own squadmates first (covers PMC squads and boss + guard packs with O(squad) cost).
+            var group = bot.BotsGroup;
+            if (group != null && group.MembersCount > 1)
+            {
+                var count = group.MembersCount;
+                for (var i = 0; i < count; i++)
+                {
+                    var member = group.Member(i).AsIl2Cpp<BotOwner>();
+                    if (member == null || member.IsDead || member.Id == bot.Id || member.BotState != EBotState.Active)
+                    {
+                        continue;
+                    }
+
+                    if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, member.Position, out sidestepDir))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            // 2. Check other nearby non-enemy bots using a zero-allocation cached snapshot (within 28m max).
+            var enemies = bot.EnemiesController;
+            var selfPlayer = bot.GetPlayer;
+            var selfPlayerId = selfPlayer != null ? selfPlayer.Id : -1;
+            var maxCheckDist = Mathf.Min(targetDist, 28f);
+            var maxCheckDistSq = maxCheckDist * maxCheckDist;
+            var activeBots = BotFleeController.GetCachedActiveBots();
+            for (var i = 0; i < activeBots.Count; i++)
+            {
+                var other = activeBots[i];
+                if (other == null || other.IsDead || other.Id == bot.Id || other.BotState != EBotState.Active)
                 {
                     continue;
                 }
 
-                if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, member.Position, out sidestepDir))
+                var otherPos = other.Position;
+                if ((otherPos - muzzlePos).sqrMagnitude > maxCheckDistSq)
+                {
+                    continue;
+                }
+
+                if (group != null && other.BotsGroup != null && other.BotsGroup.Pointer == group.Pointer)
+                {
+                    continue;
+                }
+
+                var otherPlayer = other.GetPlayer;
+                if (otherPlayer == null || (selfPlayerId >= 0 && otherPlayer.Id == selfPlayerId))
+                {
+                    continue;
+                }
+
+                // Only treat as friendly if not registered as an enemy.
+                if (enemies != null && enemies.IsEnemy(otherPlayer))
+                {
+                    continue;
+                }
+
+                if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, otherPos, out sidestepDir))
                 {
                     return true;
                 }
             }
         }
-
-        // 2. Check other nearby non-enemy bots using a zero-allocation cached snapshot (within 28m max).
-        var enemies = bot.EnemiesController;
-        var selfPlayer = bot.GetPlayer;
-        var maxCheckDist = Mathf.Min(targetDist, 28f);
-        var maxCheckDistSq = maxCheckDist * maxCheckDist;
-        var activeBots = BotFleeController.GetCachedActiveBots();
-        for (var i = 0; i < activeBots.Count; i++)
+        catch
         {
-            var other = activeBots[i];
-            if (other == null || other.IsDead || other.Id == bot.Id)
-            {
-                continue;
-            }
-
-            var otherPos = other.Position;
-            if ((otherPos - muzzlePos).sqrMagnitude > maxCheckDistSq)
-            {
-                continue;
-            }
-
-            if (group != null && ReferenceEquals(other.BotsGroup, group))
-            {
-                continue;
-            }
-
-            var otherPlayer = other.GetPlayer;
-            if (otherPlayer == null || ReferenceEquals(otherPlayer, selfPlayer))
-            {
-                continue;
-            }
-
-            // Only treat as friendly if not registered as an enemy.
-            if (enemies != null && enemies.IsEnemy(otherPlayer))
-            {
-                continue;
-            }
-
-            if (CheckAllyBlocksRay(muzzlePos, aimDir, maxProj, otherPos, out sidestepDir))
-            {
-                return true;
-            }
+            return false;
         }
 
         return false;

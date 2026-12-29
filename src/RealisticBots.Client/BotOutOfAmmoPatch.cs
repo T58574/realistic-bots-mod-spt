@@ -354,7 +354,8 @@ public sealed class BotReloadStressPatch : ModulePatch
 
         try
         {
-            if (bot.HealthController is ActiveHealthController ahc)
+            var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+            if (ahc != null)
             {
                 ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)

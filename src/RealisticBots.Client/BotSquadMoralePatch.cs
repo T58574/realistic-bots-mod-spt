@@ -57,7 +57,8 @@ public sealed class BotSquadMoralePatch : ModulePatch
             var deadPos = ally.Position;
             for (var i = 0; i < count; i++)
             {
-                if (group.Member(i) is not BotOwner member || member.IsDead || ReferenceEquals(member, ally))
+                var member = group.Member(i).AsIl2Cpp<BotOwner>();
+                if (member == null || member.IsDead || member.Id == ally.Id)
                 {
                     continue;
                 }
@@ -68,7 +69,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
                 }
 
                 var role = BotFleeController.GetLowerRole(member);
-                var ahc = member.HealthController as ActiveHealthController;
+                var ahc = member.HealthController.AsIl2Cpp<ActiveHealthController>();
 
                 if (wasBoss)
                 {

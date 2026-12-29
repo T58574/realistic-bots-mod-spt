@@ -236,7 +236,7 @@ public sealed class BotGearVisionPatch : ModulePatch
         public bool Captured;
     }
 
-    private static readonly BotPtrStateStore<BaseVisionState> BaseStates = new();
+    private static readonly BotIdStateStore<BaseVisionState> BaseStates = new();
 
     protected override MethodBase GetTargetMethod()
     {
@@ -251,76 +251,88 @@ public sealed class BotGearVisionPatch : ModulePatch
             return;
         }
 
-        var state = BaseStates.GetOrCreate(__instance.Pointer);
-        if (!state.Captured)
+        try
         {
-            state.BaseVisibleAngle = __instance.VISIBLE_ANGLE;
-            state.Captured = true;
-        }
-
-        if (!ModCompatibility.ShouldRunBotAi
-            || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
-                && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
-        {
-            if (Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
-            {
-                __instance.VISIBLE_ANGLE = state.BaseVisibleAngle;
-                state.LastAppliedAngleMult = 1f;
-            }
-
-            return;
-        }
-
-        var now = Time.time;
-        if (now >= state.NextModRefreshTime)
-        {
-            state.NextModRefreshTime = now + 1.0f;
             var bot = __instance._botOwner;
             if (bot == null || bot.IsDead)
             {
                 return;
             }
 
-            BotGearPerception.GetVisionModifiers(bot, out var gearDistMult, out var gearAngleMult);
-            BotNightAndFoliageVision.GetDarknessVisionModifiers(
-                __instance,
-                bot,
-                out var darkDistMult,
-                out var darkAngleMult,
-                out var darkMaxCap);
+            var state = BaseStates.GetOrCreate(bot);
+            if (!state.Captured)
+            {
+                state.BaseVisibleAngle = __instance.VISIBLE_ANGLE;
+                state.Captured = true;
+            }
 
-            state.CachedDistMult = gearDistMult * darkDistMult;
-            state.CachedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
-            state.CachedMaxCap = darkMaxCap;
+            if (!ModCompatibility.ShouldRunBotAi
+                || (!RealisticBotsClientPlugin.EnableDynamicGearPerception.Value
+                    && !RealisticBotsClientPlugin.EnableNightAndDarknessVision.Value))
+            {
+                if (Mathf.Abs(state.LastAppliedAngleMult - 1f) > 0.001f)
+                {
+                    __instance.VISIBLE_ANGLE = state.BaseVisibleAngle;
+                    state.LastAppliedAngleMult = 1f;
+                }
+
+                return;
+            }
+
+            var now = Time.time;
+            if (now >= state.NextModRefreshTime)
+            {
+                state.NextModRefreshTime = now + 1.0f;
+
+                BotGearPerception.GetVisionModifiers(bot, out var gearDistMult, out var gearAngleMult);
+                BotNightAndFoliageVision.GetDarknessVisionModifiers(
+                    __instance,
+                    bot,
+                    out var darkDistMult,
+                    out var darkAngleMult,
+                    out var darkMaxCap);
+
+                state.CachedDistMult = gearDistMult * darkDistMult;
+                state.CachedAngleMult = Mathf.Max(0.55f, gearAngleMult * darkAngleMult);
+                state.CachedMaxCap = darkMaxCap;
+            }
+
+            if (state.CachedDistMult < 0.999f)
+            {
+                // Keep a 14m floor in deep darkness/heavy visors and 22m floor in dim/overcast conditions,
+                // but NEVER boost vision above vanilla EFT's current distance (e.g. smoke/flashbang/fog).
+                var minFloor = state.CachedDistMult < 0.55f ? 14f : 22f;
+                var origDist = __instance.VisibleDist;
+                var origClear = __instance.ClearVisibleDist;
+                __instance.VisibleDist = Mathf.Min(origDist, Mathf.Max(minFloor, origDist * state.CachedDistMult));
+                __instance.ClearVisibleDist = Mathf.Min(origClear, Mathf.Max(minFloor, origClear * state.CachedDistMult));
+            }
+
+            if (!float.IsPositiveInfinity(state.CachedMaxCap))
+            {
+                __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, state.CachedMaxCap);
+                __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, state.CachedMaxCap);
+            }
+
+            // Direct IL2CPP property write (all game fields are public properties in interop).
+            if (Mathf.Abs(state.CachedAngleMult - state.LastAppliedAngleMult) > 0.001f)
+            {
+                __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * state.CachedAngleMult;
+                state.LastAppliedAngleMult = state.CachedAngleMult;
+            }
         }
-
-        if (state.CachedDistMult < 0.999f)
+        catch
         {
-            // Keep a 14m floor in deep darkness/heavy visors and 22m floor in dim/overcast conditions
-            // so bots never walk into point-blank open ground without spotting threats.
-            var minFloor = state.CachedDistMult < 0.55f ? 14f : 22f;
-            __instance.VisibleDist = Mathf.Max(minFloor, __instance.VisibleDist * state.CachedDistMult);
-            __instance.ClearVisibleDist = Mathf.Max(minFloor, __instance.ClearVisibleDist * state.CachedDistMult);
-        }
-
-        if (!float.IsPositiveInfinity(state.CachedMaxCap))
-        {
-            __instance.VisibleDist = Mathf.Min(__instance.VisibleDist, state.CachedMaxCap);
-            __instance.ClearVisibleDist = Mathf.Min(__instance.ClearVisibleDist, state.CachedMaxCap);
-        }
-
-        // Direct IL2CPP property write (all game fields are public properties in interop).
-        if (Mathf.Abs(state.CachedAngleMult - state.LastAppliedAngleMult) > 0.001f)
-        {
-            __instance.VISIBLE_ANGLE = state.BaseVisibleAngle * state.CachedAngleMult;
-            state.LastAppliedAngleMult = state.CachedAngleMult;
+            // Keep LookSensor.CalcVisibleDistance resilient.
         }
     }
 }
 
 /// <summary>
 /// Guards LookSensor.UpdateLook against destroyed/disposed bot transforms in EFT 1.3.5.1 / SPT 5.0,
-/// throttling transform validity checks on alive bots to 0.35s to avoid per-frame native Unity overhead.
+/// throttling transform validity checks on alive bots to 0.20s to avoid per-frame native Unity overhead.
+/// Only permanently unregisters a sensor when the bot is dead/disposed or its native transforms are destroyed;
+/// transient PreActive/NonActive ticks simply skip the frame so spawning bots are never permanently blinded.
 /// </summary>
 public sealed class LookSensorSafetyPatch : ModulePatch
 {
@@ -345,15 +357,20 @@ public sealed class LookSensorSafetyPatch : ModulePatch
         }
 
         var bot = __instance._botOwner;
-        if (bot == null || bot.IsDead || bot.BotState != EBotState.Active)
+        if (bot == null || bot.IsDead || bot.BotState == EBotState.Disposed)
         {
             UnregisterSensor(__instance);
             return false;
         }
 
+        // Transient spawn/standby states: skip this tick WITHOUT unregistering LookSensor!
+        if (bot.BotState != EBotState.Active)
+        {
+            return false;
+        }
+
         if (__instance._ownerTransform == null || __instance._weaponRootTransform == null)
         {
-            UnregisterSensor(__instance);
             return false;
         }
 

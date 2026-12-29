@@ -28,6 +28,7 @@ public static class BotTargetPriorityTracker
         public readonly Dictionary<int, ThreatRecord> Threats = new(6);
         public int ForcedTargetId = -1;
         public float ForcedUntil;
+        public float NextForcedSyncTime;
         public float LastSwitchTime = -999f;
         public float NextEvalTime;
     }
@@ -130,85 +131,97 @@ public static class BotTargetPriorityTracker
             || !RealisticBotsClientPlugin.EnableSmartTargetPriority.Value
             || bot == null
             || bot.IsDead
-            || attacker == null
-            || ReferenceEquals(attacker, bot.GetPlayer)
-            || attacker.HealthController?.IsAlive != true)
+            || attacker == null)
         {
             return;
         }
 
-        var now = Time.time;
-        var state = BotStates.GetOrCreate(bot);
-        var rec = GetOrCreateThreat(state, attacker.Id);
-        if (now - rec.LastHitUsTime > 6f)
+        try
         {
-            rec.RecentDamage = 0f;
-        }
+            var selfPlayer = bot.GetPlayer;
+            if ((selfPlayer != null && attacker.Id == selfPlayer.Id)
+                || attacker.HealthController?.IsAlive != true)
+            {
+                return;
+            }
 
-        rec.LastHitUsTime = now;
-        rec.LastShotNearUsTime = now;
-        rec.RecentDamage += Math.Max(1f, damage);
+            var now = Time.time;
+            var state = BotStates.GetOrCreate(bot);
+            var rec = GetOrCreateThreat(state, attacker.Id);
+            if (now - rec.LastHitUsTime > 6f)
+            {
+                rec.RecentDamage = 0f;
+            }
 
-        var enemies = bot.EnemiesController;
-        if (enemies?.EnemyInfos == null || !enemies.EnemyInfos.TryGetValue(attacker, out var attackerInfo) || attackerInfo == null)
-        {
-            return;
-        }
+            rec.LastHitUsTime = now;
+            rec.LastShotNearUsTime = now;
+            rec.RecentDamage += Math.Max(1f, damage);
 
-        var memory = bot.Memory;
-        if (memory == null)
-        {
-            return;
-        }
+            var enemies = bot.EnemiesController;
+            if (enemies?.EnemyInfos == null || !enemies.EnemyInfos.TryGetValue(attacker, out var attackerInfo) || attackerInfo == null)
+            {
+                return;
+            }
 
-        var current = memory.GoalEnemy;
-        if (current != null && current.Person != null && current.Person.Id == attacker.Id)
-        {
+            var memory = bot.Memory;
+            if (memory == null)
+            {
+                return;
+            }
+
+            var current = memory.GoalEnemy;
+            if (current != null && current.Person != null && current.Person.Id == attacker.Id)
+            {
+                state.ForcedTargetId = attacker.Id;
+                state.ForcedUntil = Math.Max(state.ForcedUntil, now + 3.5f);
+                return;
+            }
+
+            var shouldSwitch = current == null || current.Person == null || current.Person.HealthController?.IsAlive != true;
+            if (!shouldSwitch && current != null)
+            {
+                var curId = current.Person.Id;
+                var curHitRecently = state.Threats.TryGetValue(curId, out var curRec) && (now - curRec.LastHitUsTime <= 4.0f);
+                var curFiredRecently = curRec != null && (now - curRec.LastShotNearUsTime <= 3.0f);
+
+                // Switch immediately if current target isn't actively fighting us, OR isn't visible, OR attacker is much closer.
+                if (!curHitRecently && (!curFiredRecently || !current.IsVisible))
+                {
+                    shouldSwitch = true;
+                }
+                else if (!current.IsVisible && attackerInfo.Distance + 4f < current.Distance)
+                {
+                    shouldSwitch = true;
+                }
+            }
+
+            if (!shouldSwitch)
+            {
+                return;
+            }
+
+            memory.GoalEnemy = attackerInfo;
             state.ForcedTargetId = attacker.Id;
-            state.ForcedUntil = Math.Max(state.ForcedUntil, now + 3.5f);
-            return;
-        }
+            state.ForcedUntil = now + 3.5f;
+            state.LastSwitchTime = now;
 
-        var shouldSwitch = current == null || current.Person == null || current.Person.HealthController?.IsAlive != true;
-        if (!shouldSwitch && current != null)
-        {
-            var curId = current.Person.Id;
-            var curHitRecently = state.Threats.TryGetValue(curId, out var curRec) && (now - curRec.LastHitUsTime <= 4.0f);
-            var curFiredRecently = curRec != null && (now - curRec.LastShotNearUsTime <= 3.0f);
-
-            // Switch immediately if current target isn't actively fighting us, OR isn't visible, OR attacker is much closer.
-            if (!curHitRecently && (!curFiredRecently || !current.IsVisible))
+            var attackerPos = attacker.Position;
+            if (attackerPos != Vector3.zero)
             {
-                shouldSwitch = true;
+                BotFleeController.RecordCombatMemory(bot, attackerPos, attacker);
+                bot.Steering?.LookToPoint(attackerPos + Vector3.up * 1.15f);
             }
-            else if (!current.IsVisible && attackerInfo.Distance + 4f < current.Distance)
+
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
             {
-                shouldSwitch = true;
+                var role = BotFleeController.GetLowerRole(bot);
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"Target priority switch on '{role}' -> active attacker ({attackerInfo.Distance:0.0}m, dmg={damage:0}).");
             }
         }
-
-        if (!shouldSwitch)
+        catch
         {
-            return;
-        }
-
-        memory.GoalEnemy = attackerInfo;
-        state.ForcedTargetId = attacker.Id;
-        state.ForcedUntil = now + 3.5f;
-        state.LastSwitchTime = now;
-
-        var attackerPos = attacker.Position;
-        if (attackerPos != Vector3.zero)
-        {
-            BotFleeController.RecordCombatMemory(bot, attackerPos, attacker);
-            bot.Steering?.LookToPoint(attackerPos + Vector3.up * 1.15f);
-        }
-
-        if (RealisticBotsClientPlugin.DebugLogging.Value)
-        {
-            var role = BotFleeController.GetLowerRole(bot);
-            RealisticBotsClientPlugin.Log.LogInfo(
-                $"Target priority switch on '{role}' -> active attacker ({attackerInfo.Distance:0.0}m, dmg={damage:0}).");
+            // Keep BotMemory.GetHit safe under IL2CPP.
         }
     }
 
@@ -226,168 +239,169 @@ public static class BotTargetPriorityTracker
             return;
         }
 
-        var now = Time.time;
-        var state = BotStates.GetOrCreate(bot);
-
-        // Fast-path throttle BEFORE touching IL2CPP Memory / EnemiesController.EnemyInfos every frame!
-        var hasForcedLock = state.ForcedTargetId >= 0 && now < state.ForcedUntil;
-        if (!hasForcedLock && now < state.NextEvalTime)
+        try
         {
-            return;
-        }
+            var now = Time.time;
+            var state = BotStates.GetOrCreate(bot);
 
-        var memory = bot.Memory;
-        var infos = bot.EnemiesController?.EnemyInfos;
-        if (memory == null || infos == null || infos.Count <= 1)
-        {
-            if (!hasForcedLock)
+            // Fast-path throttle BEFORE touching IL2CPP Memory / EnemiesController.EnemyInfos every frame!
+            var hasForcedLock = state.ForcedTargetId >= 0 && now < state.ForcedUntil;
+            if (hasForcedLock)
             {
-                state.NextEvalTime = now + 0.35f;
+                if (now < state.NextForcedSyncTime)
+                {
+                    return;
+                }
+
+                state.NextForcedSyncTime = now + 0.12f;
             }
-
-            return;
-        }
-
-        var current = memory.GoalEnemy;
-        var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
-
-        // 1. Honor recent hit-retaliation lock so vanilla CalcGoal doesn't snap back to a passive player on the next frame.
-        if (hasForcedLock)
-        {
-            if (currentAlive && current.Person.Id == state.ForcedTargetId)
+            else if (now < state.NextEvalTime)
             {
                 return;
             }
 
-            EnemyInfo forcedInfo = null;
+            var memory = bot.Memory;
+            var infos = bot.EnemiesController?.EnemyInfos;
+            if (memory == null || infos == null || infos.Count <= 1)
+            {
+                if (!hasForcedLock)
+                {
+                    state.NextEvalTime = now + 0.35f;
+                }
+
+                return;
+            }
+
+            var current = memory.GoalEnemy;
+            var currentAlive = current != null && current.Person != null && current.Person.HealthController?.IsAlive == true;
+
+            // 1. Honor recent hit-retaliation lock so vanilla CalcGoal doesn't snap back to a passive player on the next frame.
+            if (hasForcedLock)
+            {
+                if (currentAlive && current.Person.Id == state.ForcedTargetId)
+                {
+                    return;
+                }
+
+                EnemyInfo forcedInfo = null;
+                foreach (var kv in infos)
+                {
+                    if (kv.Key != null && kv.Key.Id == state.ForcedTargetId && kv.Key.HealthController?.IsAlive == true)
+                    {
+                        forcedInfo = kv.Value;
+                        break;
+                    }
+                }
+
+                if (forcedInfo != null)
+                {
+                    memory.GoalEnemy = forcedInfo;
+                    return;
+                }
+
+                state.ForcedTargetId = -1;
+                state.ForcedUntil = 0f;
+            }
+
+            state.NextEvalTime = now + 0.35f;
+
+            // 2. Hysteresis cooldown between voluntary switches (unless current target died or vanished).
+            if (currentAlive && now - state.LastSwitchTime < 1.8f)
+            {
+                return;
+            }
+
+            // Single-pass scan: detect whether any enemy is actively threatening us while scoring candidates.
+            var hasAnyActiveAttacker = false;
+            EnemyInfo bestInfo = null;
+            var bestScore = float.PositiveInfinity;
+            var currentId = currentAlive ? current.Person.Id : -1;
+            var botPos = bot.Position;
+
             foreach (var kv in infos)
             {
-                if (kv.Key != null && kv.Key.Id == state.ForcedTargetId && kv.Key.HealthController?.IsAlive == true)
+                var person = kv.Key;
+                var info = kv.Value;
+                if (person == null || info == null || person.HealthController?.IsAlive != true)
                 {
-                    forcedInfo = kv.Value;
-                    break;
+                    continue;
+                }
+
+                var pid = person.Id;
+                state.Threats.TryGetValue(pid, out var rec);
+                var hitAge = rec != null ? now - rec.LastHitUsTime : 999f;
+                var shotAge = rec != null ? now - rec.LastShotNearUsTime : 999f;
+                var globalShot = FiredRecently(pid, 3.5f, unsuppressedOnly: false);
+
+                if (hitAge <= 5.5f
+                    || ((info.IsVisible || info.HaveSeen) && (shotAge <= 3.5f || (globalShot && info.Distance <= 45f))))
+                {
+                    hasAnyActiveAttacker = true;
+                }
+
+                // Never lock GoalEnemy onto an unseen target behind walls unless they literally just hit us!
+                if (!info.IsVisible && !info.HaveSeen && hitAge > 5.5f)
+                {
+                    continue;
+                }
+
+                var dist = info.Distance > 0.1f ? info.Distance : Vector3.Distance(botPos, person.Position);
+                if (dist > 140f && !info.IsVisible)
+                {
+                    continue;
+                }
+
+                var score = dist;
+
+                if (hitAge <= 5.5f)
+                {
+                    score -= 45f;
+                }
+                else if (shotAge <= 3.5f || (globalShot && dist <= 45f))
+                {
+                    score -= 24f;
+                }
+                else
+                {
+                    // Passive target while another enemy is actively attacking us!
+                    score += 30f;
+                }
+
+                if (info.IsVisible && info.CanShoot)
+                {
+                    score -= 16f;
+                }
+                else if (info.IsVisible)
+                {
+                    score -= 8f;
+                }
+
+                if (pid == currentId)
+                {
+                    score -= 5f;
+                }
+
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestInfo = info;
                 }
             }
 
-            if (forcedInfo != null)
+            if (hasAnyActiveAttacker && bestInfo != null && bestInfo.Person != null && bestInfo.Person.Id != currentId)
             {
-                memory.GoalEnemy = forcedInfo;
-                return;
-            }
-
-            state.ForcedTargetId = -1;
-            state.ForcedUntil = 0f;
-        }
-
-        state.NextEvalTime = now + 0.35f;
-
-        // 2. Hysteresis cooldown between voluntary switches (unless current target died or vanished).
-        if (currentAlive && now - state.LastSwitchTime < 1.8f)
-        {
-            return;
-        }
-
-        // Check whether ANY known alive, seen/visible (or directly hitting us) enemy is actively threatening us.
-        var hasAnyActiveAttacker = false;
-        foreach (var kv in infos)
-        {
-            var person = kv.Key;
-            var info = kv.Value;
-            if (person == null || info == null || person.HealthController?.IsAlive != true)
-            {
-                continue;
-            }
-
-            if (IsActivelyThreateningUs(state, person.Id, info, now))
-            {
-                hasAnyActiveAttacker = true;
-                break;
+                memory.GoalEnemy = bestInfo;
+                state.LastSwitchTime = now;
+                var pos = bestInfo.CurrPosition != Vector3.zero ? bestInfo.CurrPosition : bestInfo.Person.Position;
+                if (pos != Vector3.zero)
+                {
+                    BotFleeController.RecordCombatMemory(bot, pos, bestInfo.Person);
+                }
             }
         }
-
-        if (!hasAnyActiveAttacker)
+        catch
         {
-            return;
-        }
-
-        EnemyInfo bestInfo = null;
-        var bestScore = float.PositiveInfinity;
-        var currentId = currentAlive ? current.Person.Id : -1;
-
-        foreach (var kv in infos)
-        {
-            var person = kv.Key;
-            var info = kv.Value;
-            if (person == null || info == null || person.HealthController?.IsAlive != true)
-            {
-                continue;
-            }
-
-            var pid = person.Id;
-            state.Threats.TryGetValue(pid, out var rec);
-            var hitAge = rec != null ? now - rec.LastHitUsTime : 999f;
-
-            // Never lock GoalEnemy onto an unseen target behind walls unless they literally just hit us!
-            if (!info.IsVisible && !info.HaveSeen && hitAge > 5.5f)
-            {
-                continue;
-            }
-
-            var dist = info.Distance > 0.1f ? info.Distance : Vector3.Distance(bot.Position, person.Position);
-            if (dist > 140f && !info.IsVisible)
-            {
-                continue;
-            }
-
-            var shotAge = rec != null ? now - rec.LastShotNearUsTime : 999f;
-            var globalShot = FiredRecently(pid, 3.5f, unsuppressedOnly: false);
-
-            var score = dist;
-
-            if (hitAge <= 5.5f)
-            {
-                score -= 45f;
-            }
-            else if (shotAge <= 3.5f || (globalShot && dist <= 45f))
-            {
-                score -= 24f;
-            }
-            else
-            {
-                // Passive target while another enemy is actively attacking us!
-                score += 30f;
-            }
-
-            if (info.IsVisible && info.CanShoot)
-            {
-                score -= 16f;
-            }
-            else if (info.IsVisible)
-            {
-                score -= 8f;
-            }
-
-            if (pid == currentId)
-            {
-                score -= 5f;
-            }
-
-            if (score < bestScore)
-            {
-                bestScore = score;
-                bestInfo = info;
-            }
-        }
-
-        if (bestInfo != null && bestInfo.Person != null && bestInfo.Person.Id != currentId)
-        {
-            memory.GoalEnemy = bestInfo;
-            state.LastSwitchTime = now;
-            var pos = bestInfo.CurrPosition != Vector3.zero ? bestInfo.CurrPosition : bestInfo.Person.Position;
-            if (pos != Vector3.zero)
-            {
-                BotFleeController.RecordCombatMemory(bot, pos, bestInfo.Person);
-            }
+            // Keep BotCalcGoal safe under IL2CPP.
         }
     }
 

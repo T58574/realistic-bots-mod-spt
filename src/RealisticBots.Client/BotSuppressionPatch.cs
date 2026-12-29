@@ -68,7 +68,8 @@ public sealed class BotSuppressionPatch : ModulePatch
 
         try
         {
-            if (Rng.NextDouble() < 0.55 && bot.HealthController is ActiveHealthController ahc)
+            var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+            if (Rng.NextDouble() < 0.55 && ahc != null)
             {
                 ahc.AddEffect<ActiveHealthController.Tremor>(EBodyPart.Head, 0f, 15f, 4f, 1f, null);
                 if (RealisticBotsClientPlugin.DebugLogging.Value)

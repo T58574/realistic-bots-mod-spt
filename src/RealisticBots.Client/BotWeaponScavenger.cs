@@ -468,6 +468,7 @@ public static class BotWeaponScavenger
         var primary = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
         var role = BotFleeController.GetLowerRole(bot);
         var isWeakScavGun = BotFleeController.IsCowardRole(role)
+            && role is not ("marksman" or "bossboarsniper")
             && (primary == null || primary.GetMaxMagazineCount() <= 10);
 
         if (!needsArmorUpgrade && !isWeakScavGun)
@@ -572,7 +573,7 @@ public static class BotWeaponScavenger
             }
         }
 
-        return totalMax > 0f ? totalCur / totalMax : 1f;
+        return totalMax > 0f ? totalCur / totalMax : 0f;
     }
 
     private static int GetMaxArmorClass(Item armorItem)
@@ -710,26 +711,44 @@ public static class BotWeaponScavenger
             return false;
         }
 
+        var expectedOwner = target.Corpse != null ? target.Corpse.ItemOwner : target.LooseLoot.ItemOwner;
+
+        bool OwnerMatches(Item item)
+        {
+            if (item == null || item.CurrentAddress == null)
+            {
+                return false;
+            }
+
+            var curOwner = item.Owner;
+            if (expectedOwner != null && curOwner != null && expectedOwner.Pointer != curOwner.Pointer)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
         if (target.TargetWeapon != null)
         {
-            return IsWeaponLoaded(target.TargetWeapon) && target.TargetWeapon.CurrentAddress != null;
+            return IsWeaponLoaded(target.TargetWeapon) && OwnerMatches(target.TargetWeapon);
         }
 
         if (target.TargetArmor != null)
         {
-            return target.TargetArmor.CurrentAddress != null && GetArmorDurabilityRatio(target.TargetArmor) >= 0.45f;
+            return OwnerMatches(target.TargetArmor) && GetArmorDurabilityRatio(target.TargetArmor) >= 0.45f;
         }
 
         var targetMag = target.TargetAmmoOrMag.AsIl2Cpp<Magazine>();
         if (targetMag != null)
         {
-            return targetMag.Count > 0 && targetMag.CurrentAddress != null;
+            return targetMag.Count > 0 && OwnerMatches(targetMag);
         }
 
         var targetAmmo = target.TargetAmmoOrMag.AsIl2Cpp<Ammo>();
         if (targetAmmo != null)
         {
-            return targetAmmo.StackObjectsCount > 0 && targetAmmo.CurrentAddress != null;
+            return targetAmmo.StackObjectsCount > 0 && OwnerMatches(targetAmmo);
         }
 
         return false;
@@ -828,7 +847,7 @@ public static class BotWeaponScavenger
         // Drop ruined armor first, then equip intact armor in callback.
         invController.ThrowItem(oldArmor, true, throwRes =>
         {
-            if (bot == null || bot.IsDead || newArmor.CurrentAddress == null)
+            if (bot == null || bot.IsDead || throwRes == null || !throwRes.Succeed || newArmor.CurrentAddress == null)
             {
                 onComplete?.Invoke(false);
                 return;
@@ -964,7 +983,7 @@ public static class BotWeaponScavenger
     {
         invController.ThrowItem(oldWeapon, true, throwRes =>
         {
-            if (bot == null || bot.IsDead || target.TargetWeapon == null || target.TargetWeapon.CurrentAddress == null)
+            if (bot == null || bot.IsDead || throwRes == null || !throwRes.Succeed || target.TargetWeapon == null || target.TargetWeapon.CurrentAddress == null)
             {
                 onComplete?.Invoke(false);
                 return;
@@ -1444,9 +1463,9 @@ public static class BotWeaponScavenger
 
     /// <summary>
     /// Packs a single compatible loose round into a partially empty spare magazine via native
-    /// Magazine.Apply(..., simulate: true) + TryRunNetworkTransaction.
+    /// Magazine.Apply(..., simulate: true) + TryRunNetworkTransaction with completion callback.
     /// </summary>
-    public static bool TryRepackOneRound(BotOwner bot)
+    public static bool TryRepackOneRoundAsync(BotOwner bot, Action<bool> onComplete)
     {
         if (bot == null || bot.IsDead)
         {
@@ -1478,7 +1497,10 @@ public static class BotWeaponScavenger
                 return false;
             }
 
-            invController.TryRunNetworkTransaction(op, null);
+            invController.TryRunNetworkTransaction(op, res =>
+            {
+                onComplete?.Invoke(res != null && res.Succeed);
+            });
             return true;
         }
         catch

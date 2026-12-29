@@ -21,10 +21,30 @@ namespace RealisticBots.Client;
 public static class BotWeaponMalfunctionHelper
 {
     private static readonly Dictionary<int, float> NextJamAllowedByPlayerId = new(32);
+    private static readonly Dictionary<int, float> OverheatMalfunctionUntilByPlayerId = new(32);
 
     static BotWeaponMalfunctionHelper()
     {
-        BotStateRegistry.RegisterClearAction(() => NextJamAllowedByPlayerId.Clear());
+        BotStateRegistry.RegisterClearAction(() =>
+        {
+            NextJamAllowedByPlayerId.Clear();
+            OverheatMalfunctionUntilByPlayerId.Clear();
+        });
+    }
+
+    public static void RecordOverheatActive(int playerId)
+    {
+        if (OverheatMalfunctionUntilByPlayerId.Count >= 128)
+        {
+            OverheatMalfunctionUntilByPlayerId.Clear();
+        }
+
+        OverheatMalfunctionUntilByPlayerId[playerId] = Time.time + 2.5f;
+    }
+
+    public static bool IsOverheatActive(int playerId)
+    {
+        return OverheatMalfunctionUntilByPlayerId.TryGetValue(playerId, out var until) && Time.time < until;
     }
 
     public static bool IsOnJamCooldown(int playerId)
@@ -121,6 +141,11 @@ public sealed class BotWearMalfunctionChancePatch : ModulePatch
                 return;
             }
 
+            if (overheat > 110f)
+            {
+                BotWeaponMalfunctionHelper.RecordOverheatActive(player.Id);
+            }
+
             var floorChance = BotWeaponMalfunctionHelper.ComputeWearMalfunctionFloor(__instance.Weapon, overheat);
             if (floorChance > __result)
             {
@@ -172,7 +197,8 @@ public sealed class BotMalfunctionValidatedPatch : ModulePatch
             }
 
             var templateDur = weapon.Repairable.TemplateDurability > 0 ? (float)weapon.Repairable.TemplateDurability : 100f;
-            if (weapon.Repairable.Durability / templateDur < 0.93f)
+            if (weapon.Repairable.Durability / templateDur < 0.93f
+                || BotWeaponMalfunctionHelper.IsOverheatActive(player.Id))
             {
                 __instance._ignoreMalfunction = false;
             }
