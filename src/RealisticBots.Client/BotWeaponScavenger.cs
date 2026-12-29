@@ -1364,7 +1364,7 @@ public static class BotWeaponScavenger
 
         var wm = bot.WeaponManager;
         var selector = wm?.Selector;
-        if (wm == null || !wm.IsReady || selector == null || selector.IsChanging)
+        if (bot.BotState != EBotState.Active || wm == null || selector == null || selector.IsChanging)
         {
             return false;
         }
@@ -1374,9 +1374,13 @@ public static class BotWeaponScavenger
             return false;
         }
 
-        var handsItem = bot.GetPlayer?.HandsController?.Item;
+        var hands = bot.GetPlayer?.HandsController;
+        var inEmptyOrMed = hands != null
+            && (hands.AsIl2Cpp<Player.EmptyHandsController>() != null
+                || hands.AsIl2Cpp<Player.MedsController>() != null);
+        var handsItem = hands?.Item;
         var targetItem = bot.GetPlayer?.InventoryController?.Inventory?.Equipment?.GetSlot(loadedSlot)?.ContainedItem;
-        if (handsItem != null && targetItem != null && handsItem.Id == targetItem.Id)
+        if (!inEmptyOrMed && handsItem != null && targetItem != null && handsItem.Id == targetItem.Id)
         {
             switchedSlot = loadedSlot;
             return false;

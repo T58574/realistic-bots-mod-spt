@@ -783,6 +783,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             _nextThreatScanTime = now + 0.25f;
             if (BotFleeController.HasCloseVisibleEnemy(BotOwner, 12f, out var closePos, out _))
             {
+                if (_healStarted)
+                {
+                    try { BotOwner.Medecine?.FirstAid?.StopUse(); } catch { }
+                }
                 _healStarted = false;
                 BotOwner.Mover?.SetPose(1f);
                 BotFleeController.SetHealCooldown(BotOwner, 14f);
@@ -818,9 +822,14 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
                 || (hands != null && hands.AsIl2Cpp<Player.MedsController>() != null);
             var elapsed = now - _healStartTime;
 
-            // Abort promptly if heal never actually started (prevents post-kill AFK crouch freeze!) or after 5.5s max.
-            if ((!stillUsing && elapsed >= 0.95f) || elapsed >= 5.5f)
+            // Abort promptly if heal never actually started (prevents post-kill AFK crouch freeze!)
+            // or after 8.5s max (enough for heavy-bleed / AFAK / CALOK animations to finish natively and fire AidCallback).
+            if ((!stillUsing && elapsed >= 0.95f) || elapsed >= 8.5f)
             {
+                if (stillUsing)
+                {
+                    try { BotOwner.Medecine?.FirstAid?.StopUse(); } catch { }
+                }
                 _healStarted = false;
                 BotFleeController.EnsureStandingUp(BotOwner);
                 BotOwner.Mover?.SetPose(1f);

@@ -24,6 +24,7 @@ public static class BotFleeController
         public float NextCrippledContinueTime;
         public float NextHealTime;
         public float HandsStuckSince;
+        public float MedUsingStuckSince;
         public float LastAmmoCheckTime = -10f;
         public bool CachedHasAmmo = true;
         public bool WasHasEnemy;
@@ -1337,17 +1338,20 @@ public static class BotFleeController
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
-        var weaponReady = bot.BotState == EBotState.Active && bot.WeaponManager?.IsReady == true;
+        var botActive = bot.BotState == EBotState.Active;
+        var weaponReady = botActive && bot.WeaponManager?.IsReady == true;
 
-        // Safety net 0: Stuck-Hands Watchdog! If a bot gets stuck in MedsController (>9s) or EmptyHandsController (>2.5s)
-        // while carrying a weapon, force-recover back to its best loaded weapon so bots NEVER roam empty-handed!
-        if (weaponReady && bot.WeaponManager?.Selector?.IsChanging != true)
+        // Safety net 0: Stuck-Hands & Wedged-MedUsing Watchdog!
+        // Gate on botActive (NOT WeaponManager.IsReady) because EmptyHandsController / MedsController
+        // itself sets WeaponManager.IsReady = false!
+        if (botActive && bot.WeaponManager?.Selector?.IsChanging != true)
         {
             var hands = bot.GetPlayer?.HandsController;
             var inMeds = hands != null && hands.AsIl2Cpp<Player.MedsController>() != null;
             var inEmpty = hands != null && hands.AsIl2Cpp<Player.EmptyHandsController>() != null;
             if (inMeds || inEmpty)
             {
+                state.MedUsingStuckSince = 0f;
                 if (state.HandsStuckSince <= 0f)
                 {
                     state.HandsStuckSince = now;
@@ -1355,7 +1359,7 @@ public static class BotFleeController
 
                 var stuckDur = now - state.HandsStuckSince;
                 var shouldRecover = (inEmpty && stuckDur >= 2.5f)
-                    || (inMeds && ((bot.Medecine?.Using != true && stuckDur >= 4.0f) || stuckDur >= 9.5f));
+                    || (inMeds && ((bot.Medecine?.Using != true && stuckDur >= 4.0f) || stuckDur >= 10.5f));
                 if (shouldRecover)
                 {
                     state.HandsStuckSince = 0f;
@@ -1382,6 +1386,37 @@ public static class BotFleeController
             else
             {
                 state.HandsStuckSince = 0f;
+
+                // If a bot is back to holding a weapon/item (NOT MedsController) yet BotMedecine.Using is still true
+                // for >= 3s (e.g. an interrupted heal bypassed AidCallback), clear it so future heals are not blocked.
+                if (bot.Medecine?.Using == true)
+                {
+                    if (state.MedUsingStuckSince <= 0f)
+                    {
+                        state.MedUsingStuckSince = now;
+                    }
+                    else if (now - state.MedUsingStuckSince >= 3.0f)
+                    {
+                        state.MedUsingStuckSince = 0f;
+                        try
+                        {
+                            bot.Medecine?.FirstAid?.StopUse();
+                            if (RealisticBotsClientPlugin.DebugLogging.Value)
+                            {
+                                RealisticBotsClientPlugin.Log.LogInfo(
+                                    $"Cleared wedged Medecine.Using flag on '{role}' while holding weapon.");
+                            }
+                        }
+                        catch
+                        {
+                            // Keep tick resilient.
+                        }
+                    }
+                }
+                else
+                {
+                    state.MedUsingStuckSince = 0f;
+                }
             }
         }
 
@@ -1416,10 +1451,12 @@ public static class BotFleeController
         // - If another equipped slot HAS ammo (e.g. loaded sidearm in Holster), force an immediate weapon switch
         //   instead of letting vanilla AI sit crouched aiming an empty 0/20 rifle!
         // - If ALL equipped firearms are dry, trigger dry-bot survival / scavenging / melee rush.
-        if (weaponReady
+        // Gate on botActive (not WeaponManager.IsReady) so a bot recovering from SeekWeapon / EmptyHands still switches!
+        if (botActive
             && RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
             && !state.IsDryDisengaged
             && state.Intent != BotMoraleIntent.MeleeRush
+            && bot.Medecine?.Using != true
             && bot.WeaponManager?.Selector?.IsChanging != true)
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
