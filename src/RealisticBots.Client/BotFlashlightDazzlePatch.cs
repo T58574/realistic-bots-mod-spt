@@ -191,7 +191,9 @@ public static class BotFlashlightDazzle
 
         try
         {
-            if (target is Player player && player.HandsController is Player.FirearmController fc)
+            var player = target.AsIl2Cpp<Player>();
+            var fc = player?.HandsController.AsIl2Cpp<Player.FirearmController>();
+            if (fc != null)
             {
                 var prefab = fc._weaponPrefab;
                 if (prefab != null)
@@ -238,8 +240,8 @@ public static class BotFlashlightDazzle
 
         try
         {
-            var ahc = bot.HealthController as ActiveHealthController;
-            var aimingData = bot.AimingManager?.CurrentAiming as BotAimingData;
+            var ahc = bot.HealthController.AsIl2Cpp<ActiveHealthController>();
+            var aimingData = bot.AimingManager?.CurrentAiming.AsIl2Cpp<BotAimingData>();
 
             if (isNvgBlind)
             {

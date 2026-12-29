@@ -173,7 +173,8 @@ public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
             return true;
         }
 
-        if (equipment.GetSlot(slot)?.ContainedItem is Weapon targetWeapon
+        var targetWeapon = equipment.GetSlot(slot)?.ContainedItem.AsIl2Cpp<Weapon>();
+        if (targetWeapon != null
             && !BotWeaponScavenger.HasAmmoForWeapon(bot, targetWeapon))
         {
             if (BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot))

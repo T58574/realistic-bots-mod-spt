@@ -159,7 +159,8 @@ public static class BotMedSurvivalHelper
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Meds med && IsPainkillerItem(med) && hc.CanApplyItem(med, EBodyPart.Head))
+                var med = item.AsIl2Cpp<Meds>();
+                if (med != null && IsPainkillerItem(med) && hc.CanApplyItem(med, EBodyPart.Head))
                 {
                     painkiller = med;
                     return true;
@@ -200,7 +201,8 @@ public static class BotMedSurvivalHelper
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is not Meds m)
+                var m = item.AsIl2Cpp<Meds>();
+                if (m == null)
                 {
                     continue;
                 }
@@ -310,7 +312,8 @@ public static class BotMedSurvivalHelper
 
                 foreach (var item in container.GetAllItems())
                 {
-                    if (item is not Meds med || med.MedKitComponent != null)
+                    var med = item.AsIl2Cpp<Meds>();
+                    if (med == null || med.MedKitComponent != null)
                     {
                         continue;
                     }
@@ -484,17 +487,21 @@ public static class BotMedSurvivalHelper
             {
                 foundMed = FindMedOnCorpse(entry.Corpse, needPainkiller, needHeal, out isPk);
             }
-            else if (loot.Item is Meds looseMed)
+            else
             {
-                if (needPainkiller && IsPainkillerItem(looseMed))
+                var looseMed = loot.Item.AsIl2Cpp<Meds>();
+                if (looseMed != null)
                 {
-                    foundMed = looseMed;
-                    isPk = true;
-                }
-                else if (needHeal && IsHealOrBleedItem(looseMed))
-                {
-                    foundMed = looseMed;
-                    isPk = false;
+                    if (needPainkiller && IsPainkillerItem(looseMed))
+                    {
+                        foundMed = looseMed;
+                        isPk = true;
+                    }
+                    else if (needHeal && IsHealOrBleedItem(looseMed))
+                    {
+                        foundMed = looseMed;
+                        isPk = false;
+                    }
                 }
             }
 
@@ -534,7 +541,7 @@ public static class BotMedSurvivalHelper
     private static Meds FindMedOnCorpse(Corpse corpse, bool needPainkiller, bool needHeal, out bool isPainkiller)
     {
         isPainkiller = false;
-        var equipment = corpse?.ItemOwner?.RootItem as InventoryEquipment;
+        var equipment = corpse?.ItemOwner?.RootItem.AsIl2Cpp<InventoryEquipment>();
         if (equipment == null)
         {
             return null;
@@ -551,7 +558,8 @@ public static class BotMedSurvivalHelper
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is not Meds med)
+                var med = item.AsIl2Cpp<Meds>();
+                if (med == null)
                 {
                     continue;
                 }
@@ -605,7 +613,8 @@ public static class BotMedSurvivalHelper
         var containers = new List<CompoundItem>(3);
         for (var i = 0; i < StorageSlots.Length; i++)
         {
-            if (equipment.GetSlot(StorageSlots[i])?.ContainedItem is CompoundItem c)
+            var c = equipment.GetSlot(StorageSlots[i])?.ContainedItem.AsIl2Cpp<CompoundItem>();
+            if (c != null)
             {
                 containers.Add(c);
             }

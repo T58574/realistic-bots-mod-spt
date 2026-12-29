@@ -3,9 +3,33 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes;
 using SPTushonka.Reflection.Patching;
 
 namespace RealisticBots.Client;
+
+/// <summary>
+/// Safe IL2CPP runtime cast helper. In Il2CppInterop, managed wrappers created for base types
+/// (Item, LootItem, AbstractHandsController) or interfaces (IPlayer, IAIData, IHealthController)
+/// return false/null on C# `is`/`as` checks; TryCast&lt;T&gt;() checks the real native IL2CPP class.
+/// </summary>
+internal static class Il2CppCastExtensions
+{
+    public static T AsIl2Cpp<T>(this object obj) where T : Il2CppObjectBase
+    {
+        if (obj == null)
+        {
+            return null;
+        }
+
+        if (obj is T direct)
+        {
+            return direct;
+        }
+
+        return obj is Il2CppObjectBase il2cpp ? il2cpp.TryCast<T>() : null;
+    }
+}
 
 /// <summary>
 /// IL2CPP-safe per-bot state store keyed by BotOwner.Id (int) instead of ConditionalWeakTable&lt;BotOwner, T&gt;,
@@ -101,6 +125,7 @@ public static class BotStateRegistry
 
         BotCombatSoundTracker.Clear();
         BotFleeController.ResetRaid();
+        BotTacticalCombat.ResetRaid();
         BotAiLimiter.ResetRaid();
     }
 }

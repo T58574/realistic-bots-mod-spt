@@ -166,7 +166,8 @@ public static class BotGearPerception
             }
 
             // Also detect thermal optics mounted on the bot's currently held weapon (FLIR, REAP-IR, Echo1, Zeus, etc.).
-            if (!cache.HasThermalOptic && bot.WeaponManager?.CurrentWeapon is Weapon curWeapon)
+            var curWeapon = bot.WeaponManager?.CurrentWeapon.AsIl2Cpp<Weapon>();
+            if (!cache.HasThermalOptic && curWeapon != null)
             {
                 foreach (var mod in curWeapon.GetAllItems())
                 {

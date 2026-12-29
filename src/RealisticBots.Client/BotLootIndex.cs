@@ -170,10 +170,11 @@ public static class BotLootIndex
             return;
         }
 
-        var corpse = loot as Corpse;
+        var corpse = loot.AsIl2Cpp<Corpse>();
         var item = corpse == null ? loot.Item : null;
-        var isWeaponOrAmmo = corpse == null && item is (Weapon or Magazine or Ammo);
-        var isMed = corpse == null && item is Meds;
+        var isWeaponOrAmmo = corpse == null && item != null
+            && (item.AsIl2Cpp<Weapon>() != null || item.AsIl2Cpp<Magazine>() != null || item.AsIl2Cpp<Ammo>() != null);
+        var isMed = corpse == null && item.AsIl2Cpp<Meds>() != null;
 
         if (corpse == null && !isWeaponOrAmmo && !isMed)
         {

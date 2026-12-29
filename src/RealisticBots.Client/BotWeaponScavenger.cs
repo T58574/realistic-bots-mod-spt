@@ -130,16 +130,18 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag))
+                var mag = item.AsIl2Cpp<Magazine>();
+                if (mag != null && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag))
                 {
                     if (IsMagazineCompatibleWithAny(mag, singleList))
                     {
                         return true;
                     }
                 }
-                else if (allowLooseAmmo && item is Ammo ammo && IsLooseAmmo(ammo))
+                else if (allowLooseAmmo)
                 {
-                    if (calibers != null && !string.IsNullOrEmpty(ammo.Caliber) && calibers.Contains(ammo.Caliber))
+                    var ammo = item.AsIl2Cpp<Ammo>();
+                    if (ammo != null && IsLooseAmmo(ammo) && calibers != null && !string.IsNullOrEmpty(ammo.Caliber) && calibers.Contains(ammo.Caliber))
                     {
                         return true;
                     }
@@ -167,7 +169,8 @@ public static class BotWeaponScavenger
         // Pass 1: immediately loaded firearm (can shoot right now without reloading).
         for (var i = 0; i < WeaponSlots.Length; i++)
         {
-            if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w && IsWeaponLoaded(w))
+            var w = equipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
+            if (w != null && IsWeaponLoaded(w))
             {
                 bestSlot = WeaponSlots[i];
                 return true;
@@ -177,7 +180,8 @@ public static class BotWeaponScavenger
         // Pass 2: firearm that has compatible spare mag or loose ammo in rig/pockets/backpack.
         for (var i = 0; i < WeaponSlots.Length; i++)
         {
-            if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w && HasAmmoForWeapon(bot, w))
+            var w = equipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
+            if (w != null && HasAmmoForWeapon(bot, w))
             {
                 bestSlot = WeaponSlots[i];
                 return true;
@@ -292,7 +296,8 @@ public static class BotWeaponScavenger
         {
             for (var i = 0; i < WeaponSlots.Length; i++)
             {
-                if (botEquipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w)
+                var w = botEquipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
+                if (w != null)
                 {
                     botWeapons ??= new List<Weapon>(3);
                     botWeapons.Add(w);
@@ -373,17 +378,17 @@ public static class BotWeaponScavenger
                     kind = foundWeapon != null ? ScavengeKind.CorpseWeapon : ScavengeKind.CorpseAmmo;
                 }
             }
-            else if (loot.Item is Weapon looseWeapon && IsWeaponLoaded(looseWeapon))
+            else if (loot.Item.AsIl2Cpp<Weapon>() is { } looseWeapon && IsWeaponLoaded(looseWeapon))
             {
                 foundWeapon = looseWeapon;
                 kind = ScavengeKind.LooseWeapon;
             }
-            else if (botWeapons != null && loot.Item is Magazine looseMag && looseMag.Count > 0 && IsMagazineCompatibleWithAny(looseMag, botWeapons))
+            else if (botWeapons != null && loot.Item.AsIl2Cpp<Magazine>() is { } looseMag && looseMag.Count > 0 && IsMagazineCompatibleWithAny(looseMag, botWeapons))
             {
                 foundAmmo = looseMag;
                 kind = ScavengeKind.LooseAmmo;
             }
-            else if (botCalibers != null && loot.Item is Ammo looseAmmo && looseAmmo.StackObjectsCount > 0 && !string.IsNullOrEmpty(looseAmmo.Caliber) && botCalibers.Contains(looseAmmo.Caliber))
+            else if (botCalibers != null && loot.Item.AsIl2Cpp<Ammo>() is { } looseAmmo && looseAmmo.StackObjectsCount > 0 && !string.IsNullOrEmpty(looseAmmo.Caliber) && botCalibers.Contains(looseAmmo.Caliber))
             {
                 foundAmmo = looseAmmo;
                 kind = ScavengeKind.LooseAmmo;
@@ -460,7 +465,7 @@ public static class BotWeaponScavenger
         var needsArmorUpgrade = !hasArmoredRig && (currentArmor == null || GetArmorDurabilityRatio(currentArmor) < 0.25f);
         var currentArmorClass = currentArmor != null ? GetMaxArmorClass(currentArmor) : 0;
 
-        var primary = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem as Weapon;
+        var primary = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
         var role = BotFleeController.GetLowerRole(bot);
         var isWeakScavGun = BotFleeController.IsCowardRole(role)
             && (primary == null || primary.GetMaxMagazineCount() <= 10);
@@ -494,7 +499,7 @@ public static class BotWeaponScavenger
                 continue;
             }
 
-            var corpseEq = corpse.ItemOwner?.RootItem as InventoryEquipment;
+            var corpseEq = corpse.ItemOwner?.RootItem.AsIl2Cpp<InventoryEquipment>();
             if (corpseEq == null)
             {
                 continue;
@@ -525,7 +530,8 @@ public static class BotWeaponScavenger
 
             if (isWeakScavGun)
             {
-                if (corpseEq.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is Weapon corpseGun
+                var corpseGun = corpseEq.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
+                if (corpseGun != null
                     && IsWeaponLoaded(corpseGun)
                     && corpseGun.GetMaxMagazineCount() >= 20
                     && NavMesh.SamplePosition(entry.Position, out var navHit, 4f, NavMesh.AllAreas))
@@ -598,7 +604,7 @@ public static class BotWeaponScavenger
         bestWeapon = null;
         bestAmmo = null;
 
-        var corpseEquipment = corpse?.ItemOwner?.RootItem as InventoryEquipment;
+        var corpseEquipment = corpse?.ItemOwner?.RootItem.AsIl2Cpp<InventoryEquipment>();
         if (corpseEquipment == null)
         {
             return false;
@@ -606,7 +612,8 @@ public static class BotWeaponScavenger
 
         for (var i = 0; i < WeaponSlots.Length; i++)
         {
-            if (corpseEquipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w && IsWeaponLoaded(w))
+            var w = corpseEquipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
+            if (w != null && IsWeaponLoaded(w))
             {
                 bestWeapon = w;
                 return true;
@@ -628,13 +635,15 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (item is Magazine mag && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag) && IsMagazineCompatibleWithAny(mag, botWeapons))
+                var mag = item.AsIl2Cpp<Magazine>();
+                if (mag != null && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag) && IsMagazineCompatibleWithAny(mag, botWeapons))
                 {
                     bestAmmo = mag;
                     return true;
                 }
 
-                if (item is Ammo ammo && IsLooseAmmo(ammo) && botCalibers != null && !string.IsNullOrEmpty(ammo.Caliber) && botCalibers.Contains(ammo.Caliber))
+                var ammo = item.AsIl2Cpp<Ammo>();
+                if (ammo != null && IsLooseAmmo(ammo) && botCalibers != null && !string.IsNullOrEmpty(ammo.Caliber) && botCalibers.Contains(ammo.Caliber))
                 {
                     bestAmmo = ammo;
                     return true;
@@ -662,14 +671,16 @@ public static class BotWeaponScavenger
             return target.TargetArmor.CurrentAddress != null && GetArmorDurabilityRatio(target.TargetArmor) >= 0.45f;
         }
 
-        if (target.TargetAmmoOrMag is Magazine mag)
+        var targetMag = target.TargetAmmoOrMag.AsIl2Cpp<Magazine>();
+        if (targetMag != null)
         {
-            return mag.Count > 0 && mag.CurrentAddress != null;
+            return targetMag.Count > 0 && targetMag.CurrentAddress != null;
         }
 
-        if (target.TargetAmmoOrMag is Ammo ammo)
+        var targetAmmo = target.TargetAmmoOrMag.AsIl2Cpp<Ammo>();
+        if (targetAmmo != null)
         {
-            return ammo.StackObjectsCount > 0 && ammo.CurrentAddress != null;
+            return targetAmmo.StackObjectsCount > 0 && targetAmmo.CurrentAddress != null;
         }
 
         return false;
@@ -813,10 +824,12 @@ public static class BotWeaponScavenger
                 return MoveWeaponAndFinalizeAsync(bot, invController, equipment, target, firstSlot, EquipmentSlot.FirstPrimaryWeapon, onComplete);
             }
 
-            if (firstSlot.ContainedItem is Weapon existingPrimary && (!IsWeaponLoaded(existingPrimary) || existingPrimary.GetMaxMagazineCount() <= 10))
+            var existingPrimary = firstSlot.ContainedItem.AsIl2Cpp<Weapon>();
+            if (existingPrimary != null && (!IsWeaponLoaded(existingPrimary) || existingPrimary.GetMaxMagazineCount() <= 10))
             {
                 // PMCs try stashing their dry primary weapon into their backpack first if space permits.
-                if (isPmcLike && !IsWeaponLoaded(existingPrimary) && equipment.GetSlot(EquipmentSlot.Backpack)?.ContainedItem is CompoundItem backpack)
+                var backpack = equipment.GetSlot(EquipmentSlot.Backpack)?.ContainedItem.AsIl2Cpp<CompoundItem>();
+                if (isPmcLike && !IsWeaponLoaded(existingPrimary) && backpack != null)
                 {
                     var backpackTargets = new List<CompoundItem>(1) { backpack }
                         .ToIl2CppList()
@@ -878,7 +891,8 @@ public static class BotWeaponScavenger
         for (var i = 1; i < allSlots.Length; i++)
         {
             var slot = allSlots[i];
-            if (slot?.ContainedItem is Weapon dryOld && !IsWeaponLoaded(dryOld) && slot.CheckCompatibility(weapon))
+            var dryOld = slot?.ContainedItem.AsIl2Cpp<Weapon>();
+            if (dryOld != null && !IsWeaponLoaded(dryOld) && slot.CheckCompatibility(weapon))
             {
                 return DropOldAndMoveWeaponAsync(bot, invController, equipment, target, dryOld, slot, WeaponSlots[i], onComplete);
             }
@@ -986,7 +1000,8 @@ public static class BotWeaponScavenger
             var calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < WeaponSlots.Length; i++)
             {
-                if (equipment.GetSlot(WeaponSlots[i])?.ContainedItem is Weapon w)
+                var w = equipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
+                if (w != null)
                 {
                     equipped.Add(w);
                     if (!string.IsNullOrEmpty(w.AmmoCaliber))
@@ -1007,7 +1022,8 @@ public static class BotWeaponScavenger
 
                 foreach (var item in container.GetAllItems())
                 {
-                    if (item is Magazine mag && mag.Count == 0 && !IsMagazineSeatedInWeapon(mag) && !IsMagazineCompatibleWithAny(mag, equipped))
+                    var mag = item.AsIl2Cpp<Magazine>();
+                    if (mag != null && mag.Count == 0 && !IsMagazineSeatedInWeapon(mag) && !IsMagazineCompatibleWithAny(mag, equipped))
                     {
                         toDrop.Add(mag);
                         if (toDrop.Count >= maxDrops)
@@ -1038,7 +1054,7 @@ public static class BotWeaponScavenger
     {
         try
         {
-            var corpseEquipment = corpse?.ItemOwner?.RootItem as InventoryEquipment;
+            var corpseEquipment = corpse?.ItemOwner?.RootItem.AsIl2Cpp<InventoryEquipment>();
             if (corpseEquipment == null)
             {
                 return;
@@ -1058,10 +1074,12 @@ public static class BotWeaponScavenger
 
                 foreach (var item in container.GetAllItems())
                 {
-                    if (item is Magazine mag && mag.Count > 0)
+                    var mag = item.AsIl2Cpp<Magazine>();
+                    if (mag != null && mag.Count > 0)
                     {
+                        var lastAmmo = mag.Cartridges?.Last.AsIl2Cpp<Ammo>();
                         if ((magSlot != null && magSlot.CheckCompatibility(mag))
-                            || (!string.IsNullOrEmpty(cal) && mag.Cartridges?.Last is Ammo a && string.Equals(a.Caliber, cal, StringComparison.OrdinalIgnoreCase)))
+                            || (!string.IsNullOrEmpty(cal) && lastAmmo != null && string.Equals(lastAmmo.Caliber, cal, StringComparison.OrdinalIgnoreCase)))
                         {
                             toGrab.Add(mag);
                             if (toGrab.Count >= maxMags)
@@ -1110,7 +1128,8 @@ public static class BotWeaponScavenger
         var targets = new List<CompoundItem>(3);
         for (var i = 0; i < StorageSlots.Length; i++)
         {
-            if (equipment.GetSlot(StorageSlots[i])?.ContainedItem is CompoundItem container)
+            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem.AsIl2Cpp<CompoundItem>();
+            if (container != null)
             {
                 targets.Add(container);
             }
@@ -1254,15 +1273,20 @@ public static class BotWeaponScavenger
 
             foreach (var item in container.GetAllItems())
             {
-                if (isReloadableSlot && item is Magazine mag && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
+                var mag = isReloadableSlot ? item.AsIl2Cpp<Magazine>() : null;
+                if (mag != null && mag.Count < mag.MaxCount && mag.MaxCount > 1 && !IsMagazineSeatedInWeapon(mag))
                 {
                     partialMags ??= new List<Magazine>(4);
                     partialMags.Add(mag);
                 }
-                else if (item is Ammo ammo && IsLooseAmmo(ammo))
+                else
                 {
-                    looseAmmo ??= new List<Ammo>(4);
-                    looseAmmo.Add(ammo);
+                    var ammo = item.AsIl2Cpp<Ammo>();
+                    if (ammo != null && IsLooseAmmo(ammo))
+                    {
+                        looseAmmo ??= new List<Ammo>(4);
+                        looseAmmo.Add(ammo);
+                    }
                 }
             }
         }

@@ -130,7 +130,8 @@ public static class BotTurnLimitHelper
                 try
                 {
                     shootData.BlockFor(delay);
-                    if (bot.AimingManager?.CurrentAiming is BotAimingData aimingData)
+                    var aimingData = bot.AimingManager?.CurrentAiming.AsIl2Cpp<BotAimingData>();
+                    if (aimingData != null)
                     {
                         aimingData.SetNextAimingDelay(delay);
                         if (!IsBossOrEliteRole(role))

@@ -224,7 +224,8 @@ public static class BotNightAndFoliageVision
         {
             try
             {
-                if (enemyAiData is AIData concreteAi)
+                var concreteAi = enemyAiData.AsIl2Cpp<AIData>();
+                if (concreteAi != null)
                 {
                     foliageDepth = concreteAi.FoliageIntersectionPercent;
                 }
