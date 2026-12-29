@@ -1,12 +1,250 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Comfort.Common;
 using DrakiaXYZ.BigBrain.Brains;
 using EFT;
+using EFT.Interactive;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace RealisticBots.Client;
+
+/// <summary>
+/// Dynamically discovers real map Points of Interest (top loot density clusters + open exfils)
+/// once per raid from GameWorld without hardcoded per-map coordinates, so PMCs route naturally
+/// from spawn -> hot POI zones -> extracts on every map (including SPT 5.0 maps).
+/// </summary>
+internal static class MapPoiIndex
+{
+    private static readonly List<Vector3> LootPois = new(16);
+    private static readonly List<Vector3> ExtractPois = new(12);
+    private static IntPtr _builtForWorld;
+    private static float _raidStartTime;
+
+    public static void Clear()
+    {
+        LootPois.Clear();
+        ExtractPois.Clear();
+        _builtForWorld = IntPtr.Zero;
+        _raidStartTime = 0f;
+    }
+
+    public static float RaidElapsedSec => _raidStartTime > 0f ? Mathf.Max(0f, Time.time - _raidStartTime) : 0f;
+
+    public static void EnsureBuilt()
+    {
+        var world = Singleton<GameWorld>.Instantiated ? Singleton<GameWorld>.Instance : null;
+        if (world == null || world.Pointer == _builtForWorld)
+        {
+            return;
+        }
+
+        LootPois.Clear();
+        ExtractPois.Clear();
+        _builtForWorld = world.Pointer;
+        _raidStartTime = Time.time;
+
+        try
+        {
+            // Cluster world loot items into 45m x 45m grid cells to find the map's real hot zones (Dorms, Fortress, Resort, Mall, etc.).
+            var lootList = world.LootItems;
+            if (lootList != null && lootList.Count > 0)
+            {
+                const float cellSize = 45f;
+                var cells = new Dictionary<long, (int count, Vector3 sum)>(64);
+                var maxSample = Math.Min(lootList.Count, 1200);
+                var step = Math.Max(1, lootList.Count / maxSample);
+
+                for (var i = 0; i < lootList.Count; i += step)
+                {
+                    var item = lootList.GetByIndex(i);
+                    if (item == null || item.transform == null)
+                    {
+                        continue;
+                    }
+
+                    var p = item.transform.position;
+                    if (p == Vector3.zero)
+                    {
+                        continue;
+                    }
+
+                    var cx = (int)Mathf.Floor(p.x / cellSize);
+                    var cz = (int)Mathf.Floor(p.z / cellSize);
+                    var key = ((long)cx << 32) ^ (uint)cz;
+                    if (cells.TryGetValue(key, out var acc))
+                    {
+                        cells[key] = (acc.count + 1, acc.sum + p);
+                    }
+                    else
+                    {
+                        cells[key] = (1, p);
+                    }
+                }
+
+                var ranked = new List<(int count, Vector3 center)>(cells.Count);
+                foreach (var kv in cells.Values)
+                {
+                    if (kv.count >= 3)
+                    {
+                        ranked.Add((kv.count, kv.sum / kv.count));
+                    }
+                }
+
+                ranked.Sort((a, b) => b.count.CompareTo(a.count));
+
+                for (var i = 0; i < ranked.Count && LootPois.Count < 12; i++)
+                {
+                    if (!NavMesh.SamplePosition(ranked[i].center, out var navHit, 12f, NavMesh.AllAreas))
+                    {
+                        continue;
+                    }
+
+                    var tooClose = false;
+                    for (var j = 0; j < LootPois.Count; j++)
+                    {
+                        if ((LootPois[j] - navHit.position).sqrMagnitude < 40f * 40f)
+                        {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+
+                    if (!tooClose)
+                    {
+                        LootPois.Add(navHit.position);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Fall back cleanly if LootItems is unavailable.
+        }
+
+        try
+        {
+            var exfils = world.ExfiltrationController?.ExfiltrationPoints;
+            if (exfils != null)
+            {
+                for (var i = 0; i < exfils.Length && ExtractPois.Count < 12; i++)
+                {
+                    var ep = exfils[i];
+                    if (ep == null || ep.transform == null)
+                    {
+                        continue;
+                    }
+
+                    if (ep.Status is EExfiltrationStatus.NotPresent or EExfiltrationStatus.Hidden or EExfiltrationStatus.UncompleteRequirements)
+                    {
+                        continue;
+                    }
+
+                    if (NavMesh.SamplePosition(ep.transform.position, out var navHit, 10f, NavMesh.AllAreas))
+                    {
+                        ExtractPois.Add(navHit.position);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore exfil enumeration errors.
+        }
+    }
+
+    public static bool TryPickNextPmcPoi(BotOwner bot, Vector3 avoidPos, System.Random rng, out Vector3 targetPoi)
+    {
+        targetPoi = Vector3.zero;
+        EnsureBuilt();
+
+        var elapsed = RaidElapsedSec;
+        var botPos = bot.Position;
+
+        // Late raid (18+ min): PMCs gradually rotate toward open extracts.
+        if (elapsed >= 1080f && ExtractPois.Count > 0 && rng.NextDouble() < 0.60)
+        {
+            if (TrySelectCandidate(ExtractPois, botPos, avoidPos, 30f, 260f, rng, out targetPoi))
+            {
+                return true;
+            }
+        }
+
+        if (LootPois.Count > 0)
+        {
+            // Early raid (0-3 min): push off spawn toward a nearby/mid hot POI; mid-raid: rotate across POIs.
+            var maxRange = elapsed < 180f ? 190f : 160f;
+            if (TrySelectCandidate(LootPois, botPos, avoidPos, 28f, maxRange, rng, out targetPoi))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TrySelectCandidate(
+        List<Vector3> pool,
+        Vector3 botPos,
+        Vector3 avoidPos,
+        float minDist,
+        float maxDist,
+        System.Random rng,
+        out Vector3 chosen)
+    {
+        chosen = Vector3.zero;
+        var minSq = minDist * minDist;
+        var maxSq = maxDist * maxDist;
+        var bestCount = 0;
+        var bestIdx = -1;
+
+        for (var i = 0; i < pool.Count; i++)
+        {
+            var p = pool[i];
+            var dSq = (p - botPos).sqrMagnitude;
+            if (dSq < minSq || dSq > maxSq)
+            {
+                continue;
+            }
+
+            if (avoidPos != Vector3.zero && (p - avoidPos).sqrMagnitude < 25f * 25f)
+            {
+                continue;
+            }
+
+            // Reservoir sample among valid POIs in range so PMCs don't all pile into the exact same single building.
+            bestCount++;
+            if (rng.Next(bestCount) == 0)
+            {
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx < 0)
+        {
+            return false;
+        }
+
+        var goal = pool[bestIdx];
+        var toGoal = goal - botPos;
+        var dist = toGoal.magnitude;
+
+        // Break very long legs (>75m) into clean intermediate NavMesh steps so bots pick sensible cover routes.
+        if (dist > 75f)
+        {
+            var stepPoint = botPos + (toGoal / dist) * 65f;
+            if (NavMesh.SamplePosition(stepPoint, out var hit, 14f, NavMesh.AllAreas))
+            {
+                chosen = hit.position;
+                return true;
+            }
+        }
+
+        chosen = goal;
+        return true;
+    }
+}
 
 /// <summary>
 /// Tracks recent live gunshots on the map so idle PMCs and scavs can tactically move toward
@@ -32,6 +270,8 @@ public static class BotCombatSoundTracker
         {
             Events.Clear();
         }
+
+        MapPoiIndex.Clear();
     }
 
     public static void RecordGunshot(Vector3 position, bool isLoud)
@@ -238,15 +478,24 @@ public static class BotRoamController
             }
         }
 
-        // Priority 2: Anti-camping roam ONLY when stationary too long (PMCs: 22s, Scavs: 32s).
-        var campThreshold = isPmc ? 22.0f : 32.0f;
+        // Priority 2: Phased POI routing for PMCs/elites (push off spawn -> loot POIs -> extracts),
+        // and short local anti-stuck patrol for Scavs so scavs stay near their native zones.
+        var campThreshold = isPmc ? (MapPoiIndex.RaidElapsedSec < 180f ? 10.0f : 20.0f) : 45.0f;
         if (now - state.StationarySince < campThreshold)
         {
             return false;
         }
 
-        var minDist = isPmc ? 16f : 14f;
-        var maxDist = isPmc ? 45f : 30f;
+        if (isPmc && MapPoiIndex.TryPickNextPmcPoi(bot, state.LastDestination, Rng, out var poiWaypoint))
+        {
+            // Snap POI destination to a nearby cover point when available so PMCs hold logical angles instead of standing in open roads.
+            var snapped = TrySnapToNearbyCover(bot, poiWaypoint, 12f);
+            StartRoam(bot, state, snapped, poiWaypoint, isGunfire: false, now);
+            return true;
+        }
+
+        var minDist = isPmc ? 18f : 12f;
+        var maxDist = isPmc ? 45f : 22f;
         if (TryPickRoamWaypoint(bot, state.LastDestination, minDist, maxDist, out var waypoint))
         {
             StartRoam(bot, state, waypoint, waypoint, isGunfire: false, now);
@@ -255,6 +504,32 @@ public static class BotRoamController
 
         state.CooldownUntil = now + 10f;
         return false;
+    }
+
+    private static Vector3 TrySnapToNearbyCover(BotOwner bot, Vector3 target, float radius)
+    {
+        try
+        {
+            var pts = bot.Covers?.GetClosePoints(target, radius);
+            if (pts != null && pts.Count > 0)
+            {
+                var limit = Math.Min(pts.Count, 10);
+                for (var i = 0; i < limit; i++)
+                {
+                    var pt = pts[i];
+                    if (pt != null && pt.IsFreeById(bot.Id))
+                    {
+                        return pt.Position;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Keep target position as fallback.
+        }
+
+        return target;
     }
 
     public static bool TryGetActiveRoam(BotOwner bot, out Vector3 destination, out Vector3 focusPos, out bool isGunfire)

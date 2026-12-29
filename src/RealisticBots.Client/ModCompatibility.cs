@@ -171,6 +171,10 @@ public static class ModCompatibility
         && RealisticBotsClientPlugin.EnableTurnSpeedLimit.Value
         && (!AutoCompat || !IsSainInstalled);
 
+    public static bool AllowSbeuCombat =>
+        ShouldRunBotAi
+        && (!AutoCompat || !IsSainInstalled);
+
     public static bool AllowCombatGearUpgrade =>
         ShouldRunBotAi
         && RealisticBotsClientPlugin.EnableCombatGearUpgrade.Value

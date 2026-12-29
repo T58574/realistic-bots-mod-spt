@@ -202,15 +202,21 @@ public static class BotFleeController
 
         try
         {
+            var wm = bot.WeaponManager;
+            if (wm != null && (wm.CurrentWeapon != null || wm.MainWeaponInfo != null || wm.SecondWeaponInfo != null || wm.PistolWeaponInfo != null))
+            {
+                return true;
+            }
+
             var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
             if (equipment == null)
             {
-                return bot.WeaponManager?.CurrentWeapon != null;
+                return false;
             }
 
-            return equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is EFT.InventoryLogic.Weapon
-                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem is EFT.InventoryLogic.Weapon
-                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.Holster)?.ContainedItem is EFT.InventoryLogic.Weapon;
+            return equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<EFT.InventoryLogic.Weapon>() != null
+                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem.AsIl2Cpp<EFT.InventoryLogic.Weapon>() != null
+                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.Holster)?.ContainedItem.AsIl2Cpp<EFT.InventoryLogic.Weapon>() != null;
         }
         catch
         {
@@ -931,6 +937,34 @@ public static class BotFleeController
         return true;
     }
 
+    public static bool TriggerTacticalFlank(BotOwner bot, Vector3 flankPos, Vector3 enemyPos, float durationSec, string reason)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+        if (state.IsDryDisengaged || state.IsCrippledDisengaged || state.Intent != BotMoraleIntent.None)
+        {
+            return false;
+        }
+
+        state.Intent = BotMoraleIntent.TacticalFlank;
+        state.IntentUntil = now + durationSec;
+        state.TargetPos = flankPos;
+        RecordCombatMemory(bot, enemyPos, bot.Memory?.GoalEnemy?.Person);
+
+        if (RealisticBotsClientPlugin.DebugLogging.Value)
+        {
+            RealisticBotsClientPlugin.Log.LogInfo(
+                $"BigBrain intent [TacticalFlank] ({reason}) -> {Vector3.Distance(bot.Position, flankPos):0.0}m on '{GetLowerRole(bot)}'.");
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Tactical squad pairing ("Прикрой!"): when a squadmate retreats to heal or scavenge a weapon,
     /// the closest healthy armed ally holds the line with a brief Berserk/suppression boost instead of fleeing.
@@ -1271,8 +1305,8 @@ public static class BotFleeController
         var hasEnemy = bot.Memory?.GoalEnemy != null;
 
         // Safety net 1: bots with NO firearms at all (spawned melee-only / hatchet bots) or melee bosses already holding melee
-        // must actively run and swing via our BigBrain MeleeRush layer instead of idling with vanilla non-melee brains.
-        if (HasScabbardMelee(bot) && state.Intent != BotMoraleIntent.MeleeRush)
+        // (and with no loaded bullets) must actively run and swing via our BigBrain MeleeRush layer.
+        if (HasScabbardMelee(bot) && state.Intent != BotMoraleIntent.MeleeRush && bot.WeaponManager?.HaveBullets != true)
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
             var isBossMelee = IsMeleeRushRole(role);
@@ -1297,16 +1331,15 @@ public static class BotFleeController
             }
         }
 
-        // Safety net 2: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo,
-        // or a bot whose desperate melee rush timed out / lost its close target.
+        // Safety net 2: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo.
         if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
             && !state.IsDryDisengaged
             && state.Intent != BotMoraleIntent.MeleeRush)
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
-            if (hasFirearm && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            if (hasFirearm && bot.WeaponManager?.HaveBullets != true && !HasAnyAmmoLeft(bot, forceRefresh: true))
             {
-                var curWeapon = bot.WeaponManager?.CurrentWeapon as EFT.InventoryLogic.Weapon;
+                var curWeapon = bot.WeaponManager?.CurrentWeapon.AsIl2Cpp<EFT.InventoryLogic.Weapon>();
                 if (curWeapon == null
                     || (curWeapon.ChamberAmmoCount == 0 && curWeapon.GetCurrentMagazineCount() == 0))
                 {
@@ -1341,6 +1374,9 @@ public static class BotFleeController
             {
                 TrySwitchToCloserVisibleThreat(bot, goal);
             }
+
+            var standoffDuration = state.StandoffSince > 0f ? now - state.StandoffSince : 0f;
+            BotTacticalCombat.TickCombatTactics(bot, role, standoffDuration, now);
         }
         else
         {
@@ -1764,9 +1800,10 @@ public static class BotFleeController
             // Keep raid stable.
         }
 
-        var isUnarmedOrMelee = !HasAnyFirearmEquipped(bot)
-            || bot.WeaponManager?.IsMelee == true
-            || !HasAnyAmmoLeft(bot, forceRefresh: false);
+        var isUnarmedOrMelee = bot.WeaponManager?.HaveBullets != true
+            && (!HasAnyFirearmEquipped(bot)
+                || bot.WeaponManager?.IsMelee == true
+                || !HasAnyAmmoLeft(bot, forceRefresh: false));
 
         BotVoiceMap.TrySpeak(bot, voiceOverride ?? (isUnarmedOrMelee ? VoiceSituation.MeleeRush : VoiceSituation.Berserk), 3f, force: true);
 

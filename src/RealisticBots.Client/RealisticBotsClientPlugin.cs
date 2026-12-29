@@ -123,6 +123,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<float> FlankSnapAimDelaySec { get; private set; }
     internal static ConfigEntry<bool> EnableWearWeaponMalfunctions { get; private set; }
     internal static ConfigEntry<float> BotMalfunctionChanceMultiplier { get; private set; }
+    internal static ConfigEntry<bool> EnableTacticalFlanking { get; private set; }
+    internal static ConfigEntry<bool> EnableFlushGrenades { get; private set; }
+    internal static ConfigEntry<bool> EnableBurstDiscipline { get; private set; }
 
     internal static ConfigEntry<float> FleeDistanceMeters { get; private set; }
     internal static ConfigEntry<float> ScavengeSearchRadiusMeters { get; private set; }
@@ -234,6 +237,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.28f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >100 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
         EnableWearWeaponMalfunctions = Config.Bind("Combat", "EnableWearWeaponMalfunctions", true, "Makes low weapon durability (<93%) and overheating trigger realistic weapon jams on AI bots (never alters human player malfunction rates).");
         BotMalfunctionChanceMultiplier = Config.Bind("Combat", "BotMalfunctionChanceMultiplier", 1.0f, new ConfigDescription("Multiplier for AI bot wear-based weapon malfunction odds.", new AcceptableValueRange<float>(0.25f, 3.0f)));
+        EnableTacticalFlanking = Config.Bind("Combat", "EnableTacticalFlanking", true, "PMCs, raiders, rogues, and guards flank around cover during standoffs and split into squad crossfire angles instead of sitting still or charging head-on.");
+        EnableFlushGrenades = Config.Bind("Combat", "EnableFlushGrenades", true, "Tactical bots throw flush-out grenades at enemies hiding behind cover (8-28m, ally-safe) and push on the explosion.");
+        EnableBurstDiscipline = Config.Bind("Combat", "EnableBurstDiscipline", true, "Controls automatic weapon burst lengths by distance (full-auto CQB, controlled bursts at mid-range, taps beyond 45m).");
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));
@@ -268,6 +274,7 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnablePatch(new BotSteeringActivatePatch());
         EnablePatch(new BotSteeringRotateSpeedPatch());
         EnablePatch(new BotFlankSnapShootPatch());
+        EnablePatch(new BotBurstDisciplinePatch());
         EnablePatch(new BotWearMalfunctionChancePatch());
         EnablePatch(new BotMalfunctionValidatedPatch());
         EnablePatch(new BotFairHearingPatch());

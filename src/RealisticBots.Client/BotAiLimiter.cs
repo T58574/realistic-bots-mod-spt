@@ -499,9 +499,9 @@ public static class BotAiLimiter
             return false;
         }
 
-        // Never interrupt active RealisticBots melee charge, healing, or inventory scavenging transactions.
+        // Never interrupt active RealisticBots melee charge, tactical flank, healing, or inventory scavenging transactions.
         var intent = BotFleeController.GetActiveIntent(owner);
-        if (intent is BotMoraleIntent.MeleeRush or BotMoraleIntent.RetreatHeal or BotMoraleIntent.SeekWeapon or BotMoraleIntent.SeekMeds or BotMoraleIntent.CombatUpgrade or BotMoraleIntent.RepackMags)
+        if (intent is BotMoraleIntent.MeleeRush or BotMoraleIntent.TacticalFlank or BotMoraleIntent.RetreatHeal or BotMoraleIntent.SeekWeapon or BotMoraleIntent.SeekMeds or BotMoraleIntent.CombatUpgrade or BotMoraleIntent.RepackMags)
         {
             return false;
         }

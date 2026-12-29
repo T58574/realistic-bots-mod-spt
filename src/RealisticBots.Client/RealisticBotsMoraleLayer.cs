@@ -10,6 +10,7 @@ public enum BotMoraleIntent
 {
     None,
     MeleeRush,
+    TacticalFlank,
     Flee,
     RetreatHeal,
     SeekWeapon,
@@ -184,6 +185,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             case BotMoraleIntent.MeleeRush:
                 UpdateMeleeRush(now);
+                return;
+
+            case BotMoraleIntent.TacticalFlank:
+                UpdateTacticalFlank(now);
                 return;
 
             case BotMoraleIntent.Surrender:
@@ -1124,6 +1129,71 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         {
             _lastProgressTime = now;
             BotFleeController.FinishMeleeRush(BotOwner, enemyStillClose: dist <= 10f);
+        }
+    }
+
+    private void UpdateTacticalFlank(float now)
+    {
+        var goal = BotOwner.Memory?.GoalEnemy;
+        if (goal == null || goal.Person?.HealthController?.IsAlive != true)
+        {
+            BotFleeController.ClearIntent(BotOwner);
+            return;
+        }
+
+        var enemyPos = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
+        var enemyDistSq = (enemyPos - BotOwner.Position).sqrMagnitude;
+
+        // Abort flank immediately and shoot if the enemy steps into direct close/mid sight!
+        if (goal.IsVisible && enemyDistSq <= 22f * 22f)
+        {
+            BotOwner.Mover?.Sprint(false, false);
+            BotFleeController.ClearIntent(BotOwner);
+            return;
+        }
+
+        var dest = BotFleeController.GetTargetPosition(BotOwner);
+        var distToDestSq = (BotOwner.Position - dest).sqrMagnitude;
+        if (distToDestSq <= 4.0f)
+        {
+            BotOwner.Mover?.Sprint(false, false);
+            BotOwner.Mover?.Stop();
+            BotOwner.Steering?.LookToPoint(enemyPos + Vector3.up * 1.25f);
+            try
+            {
+                BotOwner.Tactic?.SetTactic(BotsGroup.BotCurrentTactic.Attack);
+            }
+            catch
+            {
+                // Ignore tactic update errors.
+            }
+
+            BotFleeController.ClearIntent(BotOwner);
+            return;
+        }
+
+        BotOwner.Steering?.LookToPoint(enemyPos + Vector3.up * 1.25f);
+
+        if (now >= _nextMoveTime || !BotOwner.Mover.HasPathAndNoComplete)
+        {
+            _nextMoveTime = now + 1.1f;
+            BotFleeController.EnsureStandingUp(BotOwner);
+            BotOwner.Mover?.SetPose(1f);
+            BotOwner.Mover?.SetTargetMoveSpeed(1f);
+            BotOwner.Mover?.GoToPoint(dest, false, 1.5f, true, false, false, false);
+            BotOwner.Mover?.Sprint(!goal.IsVisible && distToDestSq > 36f, false);
+        }
+
+        // Stuck guard so flanking bots never hang on geometry.
+        if ((BotOwner.Position - _lastProgressPos).sqrMagnitude > 1.96f)
+        {
+            _lastProgressPos = BotOwner.Position;
+            _lastProgressTime = now;
+        }
+        else if (now - _lastProgressTime > 3.2f)
+        {
+            BotOwner.Mover?.Sprint(false, false);
+            BotFleeController.ClearIntent(BotOwner);
         }
     }
 }
