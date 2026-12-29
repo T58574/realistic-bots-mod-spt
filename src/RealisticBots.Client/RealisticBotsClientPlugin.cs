@@ -156,6 +156,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<float> AiLimiterScavDistance { get; private set; }
     internal static ConfigEntry<float> AiLimiterPmcDistance { get; private set; }
     internal static ConfigEntry<int> AiLimiterMaxActiveBots { get; private set; }
+    internal static ConfigEntry<float> AiLimiterRaidStartDelaySec { get; private set; }
+    internal static ConfigEntry<int> AiLimiterMinAliveBots { get; private set; }
+    internal static ConfigEntry<bool> AiLimiterProtectActiveFirefights { get; private set; }
 
     public override void Load()
     {
@@ -245,6 +248,9 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         AiLimiterScavDistance = Config.Bind("Performance - AI Limiter", "ScavSleepDistanceOverride", 0f, new ConfigDescription("Override Scav sleep distance in meters (0 = automatic per-map: 175m mid maps, 225m open maps, disabled on Factory/Labs/Labyrinth).", new AcceptableValueRange<float>(0f, 600f)));
         AiLimiterPmcDistance = Config.Bind("Performance - AI Limiter", "PmcSleepDistanceOverride", 0f, new ConfigDescription("Override PMC/Sniper sleep distance in meters (0 = automatic per-map: 275m mid maps, 340m open maps, disabled on Factory/Labs/Labyrinth).", new AcceptableValueRange<float>(0f, 800f)));
         AiLimiterMaxActiveBots = Config.Bind("Performance - AI Limiter", "MaxActiveBotsCap", 0, new ConfigDescription("Optional hard cap on simultaneously active bots beyond 100m (0 = distance-only; sleeps farthest Scavs first).", new AcceptableValueRange<int>(0, 40)));
+        AiLimiterRaidStartDelaySec = Config.Bind("Performance - AI Limiter", "RaidStartDelaySeconds", 45f, new ConfigDescription("Seconds after raid start before sleeping any bots so the initial wave spawns and spreads out cleanly.", new AcceptableValueRange<float>(0f, 180f)));
+        AiLimiterMinAliveBots = Config.Bind("Performance - AI Limiter", "MinAliveBotsToSleep", 16, new ConfigDescription("Automatically pause limiter and wake all bots when total alive bots drop below this threshold (0 = always limit by distance; uses 3-bot hysteresis).", new AcceptableValueRange<int>(0, 40)));
+        AiLimiterProtectActiveFirefights = Config.Bind("Performance - AI Limiter", "ProtectActiveFirefights", true, "Keep distant bots awake while they are actively fighting another bot (<55m, recent visual/gunfire within 18s) so distant firefights stay real and audible.");
 
         BotAiLimiter.RegisterHost(this);
 

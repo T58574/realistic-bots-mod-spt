@@ -30,6 +30,9 @@ public static class BotAiLimiter
     private const float WakeDistanceFactor = 0.82f;
     private const float ScopeWakeAngleDeg = 12f;
     private const float HardCapMinSafeDist = 100f;
+    private const float FirefightProtectDist = 55f;
+    private const float FirefightRecentSec = 18f;
+    private const int LowBotHysteresis = 3;
 
     private enum BotTier
     {
@@ -68,11 +71,13 @@ public static class BotAiLimiter
     private static readonly Queue<PendingOp> PendingOps = new(32);
 
     private static IntPtr _activeWorldPtr;
+    private static float _raidStartTime;
     private static float _nextScanTime;
     private static float _nextSummaryLogTime;
     private static int _totalSleeps;
     private static int _totalWakes;
     private static bool _wasEnabledLastTick;
+    private static bool _sleepAllowedByAliveCount;
 
     public static bool IsBotAsleep(BotOwner bot)
     {
@@ -100,10 +105,12 @@ public static class BotAiLimiter
         KeysScratch.Clear();
         CapCandidates.Clear();
         _activeWorldPtr = IntPtr.Zero;
+        _raidStartTime = 0f;
         _nextScanTime = 0f;
         _nextSummaryLogTime = 0f;
         _totalSleeps = 0;
         _totalWakes = 0;
+        _sleepAllowedByAliveCount = false;
     }
 
     internal static void TickFrame()
@@ -127,6 +134,7 @@ public static class BotAiLimiter
         {
             ResetRaid();
             _activeWorldPtr = world.Pointer;
+            _raidStartTime = now;
             _nextScanTime = now + 2f;
             _nextSummaryLogTime = now + 60f;
             _wasEnabledLastTick = ModCompatibility.AllowAiLimiter;
@@ -135,7 +143,7 @@ public static class BotAiLimiter
             {
                 GetMapDistances(world.LocationId, out var scavDist, out var pmcDist);
                 RealisticBotsClientPlugin.Log?.LogInfo(
-                    $"[AiLimiter] Active on '{world.LocationId}': Scav={scavDist:0}m, PMC/Sniper={pmcDist:0}m, SleepBosses={RealisticBotsClientPlugin.AiLimiterSleepBosses.Value}, MaxActive={RealisticBotsClientPlugin.AiLimiterMaxActiveBots.Value}.");
+                    $"[AiLimiter] Active on '{world.LocationId}': Scav={scavDist:0}m, PMC/Sniper={pmcDist:0}m, StartDelay={RealisticBotsClientPlugin.AiLimiterRaidStartDelaySec.Value:0}s, MinAlive={RealisticBotsClientPlugin.AiLimiterMinAliveBots.Value}, SleepBosses={RealisticBotsClientPlugin.AiLimiterSleepBosses.Value}, MaxActive={RealisticBotsClientPlugin.AiLimiterMaxActiveBots.Value}.");
             }
         }
 
@@ -227,6 +235,9 @@ public static class BotAiLimiter
         GetMapDistances(world.LocationId, out var scavDist, out var pmcDist);
         var sleepBosses = RealisticBotsClientPlugin.AiLimiterSleepBosses.Value;
         var maxActiveCap = RealisticBotsClientPlugin.AiLimiterMaxActiveBots.Value;
+        var startDelay = RealisticBotsClientPlugin.AiLimiterRaidStartDelaySec.Value;
+        var minAliveThreshold = RealisticBotsClientPlugin.AiLimiterMinAliveBots.Value;
+        var inStartGrace = now - _raidStartTime < startDelay;
         var mapDisabled = scavDist <= 0f && pmcDist <= 0f && maxActiveCap <= 0;
 
         var players = world.AllAlivePlayersList;
@@ -279,10 +290,30 @@ public static class BotAiLimiter
             && me.ProceduralWeaponAnimation.CurrentScope is { IsOptic: true };
 
         KeysScratch.Clear();
-        foreach (var k in BotsByPtr.Keys)
+        var aliveTrackedCount = 0;
+        foreach (var kv in BotsByPtr)
         {
-            KeysScratch.Add(k);
+            KeysScratch.Add(kv.Key);
+            if (kv.Value.Player != null && kv.Value.Player.HealthController is { IsAlive: true })
+            {
+                aliveTrackedCount++;
+            }
         }
+
+        if (minAliveThreshold <= 0)
+        {
+            _sleepAllowedByAliveCount = true;
+        }
+        else if (!_sleepAllowedByAliveCount && aliveTrackedCount >= minAliveThreshold)
+        {
+            _sleepAllowedByAliveCount = true;
+        }
+        else if (_sleepAllowedByAliveCount && aliveTrackedCount <= Math.Max(1, minAliveThreshold - LowBotHysteresis))
+        {
+            _sleepAllowedByAliveCount = false;
+        }
+
+        var sleepingPaused = mapDisabled || inStartGrace || !_sleepAllowedByAliveCount;
 
         CapCandidates.Clear();
         var currentAwakeCount = 0;
@@ -345,9 +376,9 @@ public static class BotAiLimiter
             if (bot.Asleep)
             {
                 string wakeReason = null;
-                if (mapDisabled || limit <= 0f)
+                if (sleepingPaused || limit <= 0f)
                 {
-                    wakeReason = "disabled for role/map";
+                    wakeReason = !_sleepAllowedByAliveCount ? $"low alive count ({aliveTrackedCount})" : "disabled for role/map";
                 }
                 else if (inScope)
                 {
@@ -368,14 +399,15 @@ public static class BotAiLimiter
 
             currentAwakeCount++;
 
-            if (!mapDisabled && limit > 0f && distSq > limit * limit && !inScope && CanSleepNow(bot, me, now))
+            if (!sleepingPaused && limit > 0f && distSq > limit * limit && !inScope && CanSleepNow(bot, me, now))
             {
                 PendingOps.Enqueue(new PendingOp { Bot = bot, Sleep = true, Reason = $"far ({Mathf.Sqrt(distSq):F0}m > {limit:0}m)" });
                 currentAwakeCount--;
                 continue;
             }
 
-            if (maxActiveCap > 0
+            if (!sleepingPaused
+                && maxActiveCap > 0
                 && !inScope
                 && distSq > HardCapMinSafeDist * HardCapMinSafeDist
                 && (sleepBosses || bot.Tier != BotTier.Boss)
@@ -386,7 +418,7 @@ public static class BotAiLimiter
         }
 
         // Optional hard cap on simultaneously active bots: sleep farthest Scavs first, then farthest PMCs.
-        if (maxActiveCap > 0 && currentAwakeCount > maxActiveCap && CapCandidates.Count > 0)
+        if (!sleepingPaused && maxActiveCap > 0 && currentAwakeCount > maxActiveCap && CapCandidates.Count > 0)
         {
             CapCandidates.Sort(CompareCapPriority);
             var excess = currentAwakeCount - maxActiveCap;
@@ -431,9 +463,23 @@ public static class BotAiLimiter
         }
 
         var goal = memory.GoalEnemy;
-        if (goal != null && goal.ProfileId == me.ProfileId)
+        if (goal != null)
         {
-            return false;
+            if (goal.ProfileId == me.ProfileId)
+            {
+                return false;
+            }
+
+            // Keep distant bots awake while they are actively fighting another bot so map-wide firefights stay real.
+            if (RealisticBotsClientPlugin.AiLimiterProtectActiveFirefights.Value
+                && goal.Person?.HealthController?.IsAlive == true
+                && goal.Distance <= FirefightProtectDist
+                && (goal.IsVisible
+                    || (goal.TimeLastSeen > 0f && now - goal.TimeLastSeen < FirefightRecentSec)
+                    || (goal.PersonalLastShootTime > 0f && now - goal.PersonalLastShootTime < FirefightRecentSec)))
+            {
+                return false;
+            }
         }
 
         if (bot.Player.MovementContext != null && bot.Player.MovementContext.IsStationaryWeaponInHands)
