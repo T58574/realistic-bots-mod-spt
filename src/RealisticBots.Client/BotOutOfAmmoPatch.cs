@@ -39,7 +39,7 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
         }
 
         var bot = __instance?._owner;
-        if (bot == null || bot.IsDead)
+        if (bot == null || bot.IsDead || bot.WeaponManager == null || !bot.WeaponManager.IsReady)
         {
             return true;
         }
@@ -154,7 +154,7 @@ public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
         }
 
         var bot = __instance?._owner;
-        if (bot == null || bot.IsDead)
+        if (bot == null || bot.IsDead || bot.WeaponManager == null || !bot.WeaponManager.IsReady)
         {
             return true;
         }

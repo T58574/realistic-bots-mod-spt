@@ -193,6 +193,25 @@ public static class BotFleeController
         }
     }
 
+    public static bool HasLoadedBulletsInCurrentWeapon(BotOwner bot)
+    {
+        try
+        {
+            var wm = bot?.WeaponManager;
+            if (wm == null || wm.IsMelee)
+            {
+                return false;
+            }
+
+            var cur = wm.CurrentWeapon.AsIl2Cpp<EFT.InventoryLogic.Weapon>();
+            return cur != null && (cur.ChamberAmmoCount > 0 || cur.GetCurrentMagazineCount() > 0);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool HasAnyFirearmEquipped(BotOwner bot)
     {
         if (bot == null)
@@ -1303,10 +1322,11 @@ public static class BotFleeController
 
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
+        var weaponReady = bot.BotState == EBotState.Active && bot.WeaponManager?.IsReady == true;
 
         // Safety net 1: bots with NO firearms at all (spawned melee-only / hatchet bots) or melee bosses already holding melee
         // (and with no loaded bullets) must actively run and swing via our BigBrain MeleeRush layer.
-        if (HasScabbardMelee(bot) && state.Intent != BotMoraleIntent.MeleeRush && bot.WeaponManager?.HaveBullets != true)
+        if (weaponReady && HasScabbardMelee(bot) && state.Intent != BotMoraleIntent.MeleeRush && !HasLoadedBulletsInCurrentWeapon(bot))
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
             var isBossMelee = IsMeleeRushRole(role);
@@ -1332,12 +1352,13 @@ public static class BotFleeController
         }
 
         // Safety net 2: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo.
-        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
+        if (weaponReady
+            && RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
             && !state.IsDryDisengaged
             && state.Intent != BotMoraleIntent.MeleeRush)
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
-            if (hasFirearm && bot.WeaponManager?.HaveBullets != true && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            if (hasFirearm && !HasLoadedBulletsInCurrentWeapon(bot) && !HasAnyAmmoLeft(bot, forceRefresh: true))
             {
                 var curWeapon = bot.WeaponManager?.CurrentWeapon.AsIl2Cpp<EFT.InventoryLogic.Weapon>();
                 if (curWeapon == null
@@ -1800,7 +1821,7 @@ public static class BotFleeController
             // Keep raid stable.
         }
 
-        var isUnarmedOrMelee = bot.WeaponManager?.HaveBullets != true
+        var isUnarmedOrMelee = !HasLoadedBulletsInCurrentWeapon(bot)
             && (!HasAnyFirearmEquipped(bot)
                 || bot.WeaponManager?.IsMelee == true
                 || !HasAnyAmmoLeft(bot, forceRefresh: false));
@@ -2237,6 +2258,8 @@ public static class BotFleeController
 
 public sealed class BotTickPatch : ModulePatch
 {
+    private static float _nextErrorLogTime;
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.UpdateManual));
@@ -2250,6 +2273,18 @@ public sealed class BotTickPatch : ModulePatch
             return;
         }
 
-        BotFleeController.TickBot(__instance);
+        try
+        {
+            BotFleeController.TickBot(__instance);
+        }
+        catch (Exception ex)
+        {
+            var now = Time.time;
+            if (now >= _nextErrorLogTime)
+            {
+                _nextErrorLogTime = now + 10f;
+                RealisticBotsClientPlugin.Log?.LogWarning($"BotTickPatch error: {ex.Message}");
+            }
+        }
     }
 }

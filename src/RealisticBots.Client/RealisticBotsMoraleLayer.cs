@@ -931,8 +931,9 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         }
 
         // If the bot somehow gained loaded firearm ammo (and isn't a forced melee-only bot), return to shooting.
-        if (BotFleeController.HasAnyFirearmEquipped(BotOwner)
-            && BotFleeController.HasAnyAmmoLeft(BotOwner, forceRefresh: false))
+        if (BotFleeController.HasLoadedBulletsInCurrentWeapon(BotOwner)
+            || (BotFleeController.HasAnyFirearmEquipped(BotOwner)
+                && BotFleeController.HasAnyAmmoLeft(BotOwner, forceRefresh: false)))
         {
             BotFleeController.ClearIntent(BotOwner, clearDryState: true);
             return;
