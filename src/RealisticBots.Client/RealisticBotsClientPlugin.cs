@@ -233,13 +233,13 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnableAntiAdsEsp = Config.Bind("Perception", "EnableAntiAdsEsp", true, "Disables Tarkov's ADS sixth-sense ESP so bots cannot detect a player aiming at them from behind or while unseen.");
 
         EnableTurnSpeedLimit = Config.Bind("Combat", "EnableTurnSpeedLimit", true, "Limits superhuman bot turn speeds, blocks mid-spin sideways shots (>32 deg), and adds brief shoulder-settle aim delay after sudden large-angle flank snaps (>100 deg). Automatically deferred to SAIN when AutoModCompatibility is enabled.");
-        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 215f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 300f)));
-        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.28f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >100 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.10f, 1.00f)));
+        MaxCombatTurnSpeedDegPerSec = Config.Bind("Combat", "MaxCombatTurnSpeedDegPerSec", 255f, new ConfigDescription("Baseline maximum bot turn speed in degrees per second (scaled by role tier).", new AcceptableValueRange<float>(90f, 320f)));
+        FlankSnapAimDelaySec = Config.Bind("Combat", "FlankSnapAimDelaySec", 0.18f, new ConfigDescription("Aim-settle pause (seconds) after a bot whips >100 degrees toward a sudden flanker.", new AcceptableValueRange<float>(0.05f, 1.00f)));
         EnableWearWeaponMalfunctions = Config.Bind("Combat", "EnableWearWeaponMalfunctions", true, "Makes low weapon durability (<93%) and overheating trigger realistic weapon jams on AI bots (never alters human player malfunction rates).");
         BotMalfunctionChanceMultiplier = Config.Bind("Combat", "BotMalfunctionChanceMultiplier", 1.0f, new ConfigDescription("Multiplier for AI bot wear-based weapon malfunction odds.", new AcceptableValueRange<float>(0.25f, 3.0f)));
         EnableTacticalFlanking = Config.Bind("Combat", "EnableTacticalFlanking", true, "PMCs, raiders, rogues, and guards flank around cover during standoffs and split into squad crossfire angles instead of sitting still or charging head-on.");
         EnableFlushGrenades = Config.Bind("Combat", "EnableFlushGrenades", true, "Tactical bots throw flush-out grenades at enemies hiding behind cover (8-28m, ally-safe) and push on the explosion.");
-        EnableBurstDiscipline = Config.Bind("Combat", "EnableBurstDiscipline", true, "Controls automatic weapon burst lengths by distance (full-auto CQB, controlled bursts at mid-range, taps beyond 45m).");
+        EnableBurstDiscipline = Config.Bind("Combat", "EnableBurstDiscipline", false, "Optional long-range (>28m) burst throttling on automatic rifles (disabled by default; full-auto is enforced in CQB <=28m).");
 
         EnableFairHearing = Config.Bind("FairHearing", "EnableFairHearing", true, "Scale sound detection power by sound type (steps vs silenced vs gun) with optional wall occlusion and dynamic headgear modifiers.");
         StepHearingMultiplier = Config.Bind("FairHearing", "StepHearingMultiplier", 0.78f, new ConfigDescription("Multiplier applied to footstep/door/movement sounds.", new AcceptableValueRange<float>(0.1f, 1.5f)));

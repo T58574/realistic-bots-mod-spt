@@ -23,6 +23,7 @@ public static class BotFleeController
         public float NextDryContinueTime;
         public float NextCrippledContinueTime;
         public float NextHealTime;
+        public float HandsStuckSince;
         public float LastAmmoCheckTime = -10f;
         public bool CachedHasAmmo = true;
         public bool WasHasEnemy;
@@ -1337,6 +1338,52 @@ public static class BotFleeController
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
         var weaponReady = bot.BotState == EBotState.Active && bot.WeaponManager?.IsReady == true;
+
+        // Safety net 0: Stuck-Hands Watchdog! If a bot gets stuck in MedsController (>9s) or EmptyHandsController (>2.5s)
+        // while carrying a weapon, force-recover back to its best loaded weapon so bots NEVER roam empty-handed!
+        if (weaponReady && bot.WeaponManager?.Selector?.IsChanging != true)
+        {
+            var hands = bot.GetPlayer?.HandsController;
+            var inMeds = hands != null && hands.AsIl2Cpp<Player.MedsController>() != null;
+            var inEmpty = hands != null && hands.AsIl2Cpp<Player.EmptyHandsController>() != null;
+            if (inMeds || inEmpty)
+            {
+                if (state.HandsStuckSince <= 0f)
+                {
+                    state.HandsStuckSince = now;
+                }
+
+                var stuckDur = now - state.HandsStuckSince;
+                var shouldRecover = (inEmpty && stuckDur >= 2.5f)
+                    || (inMeds && ((bot.Medecine?.Using != true && stuckDur >= 4.0f) || stuckDur >= 9.5f));
+                if (shouldRecover)
+                {
+                    state.HandsStuckSince = 0f;
+                    try
+                    {
+                        bot.Medecine?.FirstAid?.StopUse();
+                        if (!BotWeaponScavenger.TrySwitchToBestLoadedSlot(bot, out _))
+                        {
+                            bot.WeaponManager?.Selector?.TakePrevWeapon();
+                        }
+
+                        if (RealisticBotsClientPlugin.DebugLogging.Value)
+                        {
+                            RealisticBotsClientPlugin.Log.LogInfo(
+                                $"Stuck-hands recovery ({(inMeds ? "MedsController" : "EmptyHands")} {stuckDur:0.0}s) on '{role}'.");
+                        }
+                    }
+                    catch
+                    {
+                        // Keep tick resilient.
+                    }
+                }
+            }
+            else
+            {
+                state.HandsStuckSince = 0f;
+            }
+        }
 
         // Safety net 1: bots with NO firearms at all (spawned melee-only / hatchet bots) or melee bosses already holding melee
         // (and with no loaded bullets) must actively run and swing via our BigBrain MeleeRush layer.

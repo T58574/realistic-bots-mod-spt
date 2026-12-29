@@ -1050,96 +1050,96 @@ public static class BotPatchEngine
 
                 if (!config.DryRun)
                 {
-                    // Strict monotonic progression: easy (slower/rattled) < normal (balanced) < hard (sharp) < impossible (elite).
+                    // Strict monotonic progression: easy (slower) < normal (snappy) < hard (sharp) < impossible (elite).
                     if (tier == "easy")
                     {
                         if (diff.Core is not null)
                         {
-                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 142f, 125f);
-                            diff.Core.VisibleAngle = Math.Min(diff.Core.VisibleAngle ?? 160f, 140f);
-                            diff.Core.AccuratySpeed = 0.36f;
-                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.045f, 0.065f);
-                            diff.Core.WaitInCoverBetweenShotsSec = 1.15f;
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 142f, 128f);
+                            diff.Core.VisibleAngle = Math.Min(diff.Core.VisibleAngle ?? 160f, 145f);
+                            diff.Core.AccuratySpeed = 0.26f;
+                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.045f, 0.050f);
+                            diff.Core.WaitInCoverBetweenShotsSec = 0.65f;
                         }
 
                         if (diff.Aiming is not null)
                         {
-                            diff.Aiming.FirstContactAddSec = 0.48f;
-                            diff.Aiming.CoefIfMove = 1.80f;
-                            diff.Aiming.MaxAimingUpgradeByTime = 0.80f;
-                            diff.Aiming.BaseHitAffectionDelaySec = Math.Max(diff.Aiming.BaseHitAffectionDelaySec ?? 0.7f, 0.95f);
+                            diff.Aiming.FirstContactAddSec = 0.28f;
+                            diff.Aiming.CoefIfMove = 1.50f;
+                            diff.Aiming.MaxAimingUpgradeByTime = 0.50f;
+                            diff.Aiming.BaseHitAffectionDelaySec = Math.Max(diff.Aiming.BaseHitAffectionDelaySec ?? 0.45f, 0.55f);
                         }
 
                         if (diff.Move is not null)
                         {
-                            diff.Move.BaseRotateSpeed = 175f;
+                            diff.Move.BaseRotateSpeed = 205f;
                         }
                     }
                     else if (tier == "normal")
                     {
                         if (diff.Core is not null)
                         {
-                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 142f, 142f);
-                            diff.Core.AccuratySpeed = 0.28f;
-                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.048f, 0.048f);
-                            diff.Core.WaitInCoverBetweenShotsSec = 0.85f;
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 145f, 145f);
+                            diff.Core.AccuratySpeed = 0.19f;
+                            diff.Core.ScatteringPerMeter = Math.Min(diff.Core.ScatteringPerMeter ?? 0.040f, 0.038f);
+                            diff.Core.WaitInCoverBetweenShotsSec = 0.40f;
                         }
 
                         if (diff.Aiming is not null)
                         {
-                            diff.Aiming.FirstContactAddSec = 0.32f;
-                            diff.Aiming.CoefIfMove = 1.58f;
-                            diff.Aiming.MaxAimingUpgradeByTime = 0.58f;
+                            diff.Aiming.FirstContactAddSec = 0.16f;
+                            diff.Aiming.CoefIfMove = 1.32f;
+                            diff.Aiming.MaxAimingUpgradeByTime = 0.35f;
                         }
 
                         if (diff.Move is not null)
                         {
-                            diff.Move.BaseRotateSpeed = 192f;
+                            diff.Move.BaseRotateSpeed = 235f;
                         }
                     }
                     else if (tier == "hard")
                     {
                         if (diff.Core is not null)
                         {
-                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 148f, 148f);
-                            diff.Core.AccuratySpeed = 0.24f;
-                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.044f, 0.044f);
-                            diff.Core.WaitInCoverBetweenShotsSec = 0.72f;
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 150f, 150f);
+                            diff.Core.AccuratySpeed = 0.16f;
+                            diff.Core.ScatteringPerMeter = Math.Min(diff.Core.ScatteringPerMeter ?? 0.036f, 0.032f);
+                            diff.Core.WaitInCoverBetweenShotsSec = 0.32f;
                         }
 
                         if (diff.Aiming is not null)
                         {
-                            diff.Aiming.FirstContactAddSec = 0.26f;
-                            diff.Aiming.CoefIfMove = 1.50f;
-                            diff.Aiming.MaxAimingUpgradeByTime = 0.50f;
+                            diff.Aiming.FirstContactAddSec = 0.12f;
+                            diff.Aiming.CoefIfMove = 1.24f;
+                            diff.Aiming.MaxAimingUpgradeByTime = 0.28f;
                         }
 
                         if (diff.Move is not null)
                         {
-                            diff.Move.BaseRotateSpeed = 202f;
+                            diff.Move.BaseRotateSpeed = 250f;
                         }
                     }
                     else if (tier == "impossible")
                     {
                         if (diff.Core is not null)
                         {
-                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 155f, 155f);
-                            diff.Core.GainSightCoef = Math.Min(diff.Core.GainSightCoef ?? 1.35, 1.35);
-                            diff.Core.AccuratySpeed = 0.21f;
-                            diff.Core.ScatteringPerMeter = Math.Max(diff.Core.ScatteringPerMeter ?? 0.040f, 0.040f);
-                            diff.Core.WaitInCoverBetweenShotsSec = 0.65f;
+                            diff.Core.VisibleDistance = Math.Min(diff.Core.VisibleDistance ?? 158f, 158f);
+                            diff.Core.GainSightCoef = Math.Min(diff.Core.GainSightCoef ?? 1.40, 1.40);
+                            diff.Core.AccuratySpeed = 0.13f;
+                            diff.Core.ScatteringPerMeter = Math.Min(diff.Core.ScatteringPerMeter ?? 0.030f, 0.028f);
+                            diff.Core.WaitInCoverBetweenShotsSec = 0.26f;
                         }
 
                         if (diff.Aiming is not null)
                         {
-                            diff.Aiming.FirstContactAddSec = 0.22f;
-                            diff.Aiming.CoefIfMove = 1.45f;
-                            diff.Aiming.MaxAimingUpgradeByTime = 0.45f;
+                            diff.Aiming.FirstContactAddSec = 0.09f;
+                            diff.Aiming.CoefIfMove = 1.18f;
+                            diff.Aiming.MaxAimingUpgradeByTime = 0.22f;
                         }
 
                         if (diff.Move is not null)
                         {
-                            diff.Move.BaseRotateSpeed = 210f;
+                            diff.Move.BaseRotateSpeed = 265f;
                         }
                     }
                 }

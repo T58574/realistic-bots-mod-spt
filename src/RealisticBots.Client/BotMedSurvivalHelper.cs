@@ -337,59 +337,30 @@ public static class BotMedSurvivalHelper
 
     private static bool TryUseDedicatedTreatment(BotOwner bot, EDamageEffectType effectType, string label)
     {
-        var equipment = bot?.GetPlayer?.InventoryController?.Inventory?.Equipment;
-        var hc = bot?.HealthController;
-        if (equipment == null || hc == null)
+        // IMPORTANT: NEVER call HealthController.ApplyItem(med, part, null) directly on AI bots!
+        // Under EFT 1.3.5.1, direct ApplyItem bypasses BotMedecine.AidCallback -> TakePrevWeapon(),
+        // permanently wedging the bot's HandsController in MedsController / EmptyHandsController (empty hands forever!).
+        // Route bleeds/fractures safely through native BotMedecine.FirstAid so weapon re-equip always fires.
+        var firstAid = bot?.Medecine?.FirstAid;
+        if (firstAid == null || !firstAid.CanUseByTime())
         {
             return false;
         }
 
         try
         {
-            for (var i = 0; i < StorageSlots.Length; i++)
+            firstAid.RefreshMeds();
+            if (firstAid.Damaged && firstAid.Have2Do)
             {
-                var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem;
-                if (container == null)
+                firstAid.TryApplyToCurrentPart(null, null);
+                InvalidateMedicalCache(bot);
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
-                    continue;
+                    var role = BotFleeController.GetLowerRole(bot);
+                    RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' started native FirstAid for {label}.");
                 }
 
-                foreach (var item in container.GetAllItems())
-                {
-                    var med = item.AsIl2Cpp<Meds>();
-                    if (med == null || IsHpMedkit(med))
-                    {
-                        continue;
-                    }
-
-                    if (med.MedKitComponent != null && med.MedKitComponent.HpResource < 1f)
-                    {
-                        continue;
-                    }
-
-                    var effects = med.HealthEffectsComponent?.DamageEffects;
-                    if (effects == null || !effects.ContainsKey(effectType))
-                    {
-                        continue;
-                    }
-
-                    for (var p = 0; p < AllBodyParts.Length; p++)
-                    {
-                        var part = AllBodyParts[p];
-                        if (hc.CanApplyItem(med, part) && hc.ApplyItem(med, part, null))
-                        {
-                            InvalidateMedicalCache(bot);
-                            if (RealisticBotsClientPlugin.DebugLogging.Value)
-                            {
-                                var role = BotFleeController.GetLowerRole(bot);
-                                RealisticBotsClientPlugin.Log.LogInfo(
-                                    $"Bot '{role}' used {label} '{med.ShortName.Localized()}' on {part}.");
-                            }
-
-                            return true;
-                        }
-                    }
-                }
+                return true;
             }
         }
         catch (Exception ex)
@@ -414,7 +385,8 @@ public static class BotMedSurvivalHelper
         {
             var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
 
-            // Try bot stimulator first if available.
+            // Always use native BotMedecine.Stimulators so AidCallback restores the bot's firearm cleanly
+            // (never call raw HealthController.ApplyItem directly on AI bots!).
             var stims = bot.Medecine?.Stimulators;
             if (stims != null && stims.CanUseNow())
             {
@@ -426,20 +398,6 @@ public static class BotMedSurvivalHelper
                 }
 
                 return true;
-            }
-
-            if (HasUsablePainkiller(bot, out var pk) && bot.HealthController != null)
-            {
-                if (bot.HealthController.ApplyItem(pk, EBodyPart.Head, null))
-                {
-                    InvalidateMedicalCache(bot);
-                    if (RealisticBotsClientPlugin.DebugLogging.Value)
-                    {
-                        RealisticBotsClientPlugin.Log.LogInfo($"Bot '{role}' took painkiller '{pk.ShortName.Localized()}' for blacked leg.");
-                    }
-
-                    return true;
-                }
             }
         }
         catch (Exception ex)

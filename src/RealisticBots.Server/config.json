@@ -76,7 +76,7 @@
       "Difficulty": {
         "MaxAttackLayChance": 8,
         "MaxLayChanceDanger": 16,
-        "MaxBaseRotateSpeed": 165,
+        "MaxBaseRotateSpeed": 200,
         "EnableMissOnMoveAndSprint": true
       }
     },
@@ -98,7 +98,7 @@
       "Difficulty": {
         "MaxAttackLayChance": 12,
         "MaxLayChanceDanger": 20,
-        "MaxBaseRotateSpeed": 170
+        "MaxBaseRotateSpeed": 205
       }
     },
     "cursed_scavs": {
@@ -119,7 +119,7 @@
       "Difficulty": {
         "MaxAttackLayChance": 8,
         "MaxLayChanceDanger": 16,
-        "MaxBaseRotateSpeed": 170,
+        "MaxBaseRotateSpeed": 205,
         "EnableMissOnMoveAndSprint": true
       }
     },
@@ -139,20 +139,20 @@
       "Hydration": { "Min": 75, "Max": 100 },
       "NormalizeReloadSkill": false,
       "Difficulty": {
-        "MinWaitInCoverBetweenShotsSec": 0.8,
-        "MinFirstContactAddSec": 0.25,
-        "MinCoefIfMove": 1.55,
-        "MinTimeCoefIfMove": 1.35,
-        "MinMaxAimingUpgradeByTime": 0.55,
-        "MaxDamageToDiscardAim": 45,
-        "MinTimeDiscardAimSec": 0.85,
-        "MinBaseHitAffectionDelaySec": 0.7,
-        "MinBaseHitAffectionMinAng": 8,
-        "MinBaseHitAffectionMaxAng": 18,
-        "MinDeltaGrenadeStartTime": 0.55,
+        "MinWaitInCoverBetweenShotsSec": 0.35,
+        "MinFirstContactAddSec": 0.12,
+        "MinCoefIfMove": 1.28,
+        "MinTimeCoefIfMove": 1.15,
+        "MinMaxAimingUpgradeByTime": 0.30,
+        "MaxDamageToDiscardAim": 55,
+        "MinTimeDiscardAimSec": 0.45,
+        "MinBaseHitAffectionDelaySec": 0.35,
+        "MinBaseHitAffectionMinAng": 5,
+        "MinBaseHitAffectionMaxAng": 12,
+        "MinDeltaGrenadeStartTime": 0.45,
         "MaxAttackLayChance": 8,
         "MaxLayChanceDanger": 18,
-        "MaxBaseRotateSpeed": 195,
+        "MaxBaseRotateSpeed": 245,
         "EnableMissOnMoveAndSprint": true
       }
     },
@@ -172,20 +172,20 @@
       "Hydration": { "Min": 60, "Max": 80 },
       "NormalizeReloadSkill": true,
       "Difficulty": {
-        "MinWaitInCoverBetweenShotsSec": 0.75,
-        "MinFirstContactAddSec": 0.25,
-        "MinCoefIfMove": 1.5,
-        "MinTimeCoefIfMove": 1.3,
-        "MinMaxAimingUpgradeByTime": 0.5,
-        "MaxDamageToDiscardAim": 50,
-        "MinTimeDiscardAimSec": 0.75,
-        "MinBaseHitAffectionDelaySec": 0.65,
-        "MinBaseHitAffectionMinAng": 7,
-        "MinBaseHitAffectionMaxAng": 16,
-        "MinDeltaGrenadeStartTime": 0.5,
+        "MinWaitInCoverBetweenShotsSec": 0.30,
+        "MinFirstContactAddSec": 0.12,
+        "MinCoefIfMove": 1.25,
+        "MinTimeCoefIfMove": 1.15,
+        "MinMaxAimingUpgradeByTime": 0.28,
+        "MaxDamageToDiscardAim": 55,
+        "MinTimeDiscardAimSec": 0.40,
+        "MinBaseHitAffectionDelaySec": 0.32,
+        "MinBaseHitAffectionMinAng": 5,
+        "MinBaseHitAffectionMaxAng": 11,
+        "MinDeltaGrenadeStartTime": 0.45,
         "MaxAttackLayChance": 8,
         "MaxLayChanceDanger": 18,
-        "MaxBaseRotateSpeed": 205,
+        "MaxBaseRotateSpeed": 255,
         "EnableMissOnMoveAndSprint": true
       }
     },
@@ -212,22 +212,22 @@
         "MaxFarDistance": 180,
         "MaxHearingCloseDist": 30,
         "MaxHearingFarDist": 65,
-        "MinAccuracySpeed": 0.25,
-        "MinWaitInCoverBetweenShotsSec": 0.75,
-        "MinFirstContactAddSec": 0.3,
-        "MinCoefIfMove": 1.55,
-        "MinTimeCoefIfMove": 1.3,
-        "MinMaxAimingUpgradeByTime": 0.55,
-        "MaxDamageToDiscardAim": 50,
-        "MinTimeDiscardAimSec": 0.8,
-        "MinBaseHitAffectionDelaySec": 0.65,
-        "MinBaseHitAffectionMinAng": 7,
-        "MinBaseHitAffectionMaxAng": 16,
-        "MinNextShotMissChance100": 65,
-        "MinDeltaGrenadeStartTime": 0.5,
+        "MinAccuracySpeed": 0.18,
+        "MinWaitInCoverBetweenShotsSec": 0.35,
+        "MinFirstContactAddSec": 0.15,
+        "MinCoefIfMove": 1.28,
+        "MinTimeCoefIfMove": 1.15,
+        "MinMaxAimingUpgradeByTime": 0.30,
+        "MaxDamageToDiscardAim": 55,
+        "MinTimeDiscardAimSec": 0.45,
+        "MinBaseHitAffectionDelaySec": 0.35,
+        "MinBaseHitAffectionMinAng": 5,
+        "MinBaseHitAffectionMaxAng": 11,
+        "MinNextShotMissChance100": 45,
+        "MinDeltaGrenadeStartTime": 0.45,
         "MaxAttackLayChance": 8,
         "MaxLayChanceDanger": 18,
-        "MaxBaseRotateSpeed": 205,
+        "MaxBaseRotateSpeed": 255,
         "EnableMissOnMoveAndSprint": true,
         "DisableLookThroughGrass": true
       }
@@ -248,11 +248,11 @@
       "Hydration": { "Min": 75, "Max": 100 },
       "NormalizeReloadSkill": true,
       "Difficulty": {
-        "MinCoefIfMove": 1.5,
-        "MinMaxAimingUpgradeByTime": 0.5,
-        "MinDeltaGrenadeStartTime": 0.5,
+        "MinCoefIfMove": 1.25,
+        "MinMaxAimingUpgradeByTime": 0.28,
+        "MinDeltaGrenadeStartTime": 0.45,
         "MaxAttackLayChance": 8,
-        "MaxBaseRotateSpeed": 205,
+        "MaxBaseRotateSpeed": 255,
         "EnableMissOnMoveAndSprint": true
       }
     },

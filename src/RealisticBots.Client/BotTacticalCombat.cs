@@ -91,6 +91,12 @@ public static class BotTacticalCombat
 
         var distSq = (enemyPos - bot.Position).sqrMagnitude;
 
+        // Actively ensure full-auto fire mode in CQB (<= 28m) so automatic rifles/SMGs never tap semi-auto in close fights!
+        if (distSq <= 28f * 28f)
+        {
+            EnsureCqbFullAuto(bot);
+        }
+
         // 1. Flush out hidden enemies behind cover with a frag grenade (8m - 28m, hidden for 2.5s - 9s).
         if (RealisticBotsClientPlugin.EnableFlushGrenades.Value
             && !goal.IsVisible
@@ -432,11 +438,53 @@ public static class BotTacticalCombat
         return false;
     }
 
+    /// <summary>
+    /// Ensures automatic-capable firearms are switched to full-auto in CQB (<= 28m) instead of firing semi-auto.
+    /// </summary>
+    internal static void EnsureCqbFullAuto(BotOwner bot)
+    {
+        try
+        {
+            var wm = bot?.WeaponManager;
+            if (wm == null || wm.IsMelee || !wm.IsReady || wm.IsNowAutomatic)
+            {
+                return;
+            }
+
+            var curWeapon = wm.CurrentWeapon.AsIl2Cpp<EFT.InventoryLogic.Weapon>();
+            if (curWeapon?.WeapFireType == null)
+            {
+                return;
+            }
+
+            var supportsFullAuto = false;
+            var modes = curWeapon.WeapFireType;
+            for (var i = 0; i < modes.Length; i++)
+            {
+                if (modes[i] == EFT.InventoryLogic.Weapon.EFireMode.fullauto)
+                {
+                    supportsFullAuto = true;
+                    break;
+                }
+            }
+
+            if (!supportsFullAuto)
+            {
+                return;
+            }
+
+            wm._blockAutoFireUntil = 0f;
+            wm._currentWeaponInfo?.ChangeFireMode(EFT.InventoryLogic.Weapon.EFireMode.fullauto);
+        }
+        catch
+        {
+            // Keep fire-mode check safe under IL2CPP.
+        }
+    }
+
     internal static void OnBotShot(ShootData shootData)
     {
-        if (!ModCompatibility.AllowSbeuCombat
-            || !RealisticBotsClientPlugin.EnableBurstDiscipline.Value
-            || shootData == null)
+        if (!ModCompatibility.AllowSbeuCombat || shootData == null)
         {
             return;
         }
@@ -448,7 +496,7 @@ public static class BotTacticalCombat
         }
 
         var wm = bot.WeaponManager;
-        if (wm == null || wm.IsMelee || !wm.IsNowAutomatic)
+        if (wm == null || wm.IsMelee)
         {
             return;
         }
@@ -467,8 +515,18 @@ public static class BotTacticalCombat
 
         var distSq = (enemyPos - bot.Position).sqrMagnitude;
 
-        // Full auto stays unrestricted in CQB (<16m).
-        if (distSq < 16f * 16f)
+        // Force full-auto in CQB (<= 28m) and never throttle close-range automatic fire!
+        if (distSq <= 28f * 28f)
+        {
+            if (!wm.IsNowAutomatic)
+            {
+                EnsureCqbFullAuto(bot);
+            }
+
+            return;
+        }
+
+        if (!RealisticBotsClientPlugin.EnableBurstDiscipline.Value || !wm.IsNowAutomatic)
         {
             return;
         }
