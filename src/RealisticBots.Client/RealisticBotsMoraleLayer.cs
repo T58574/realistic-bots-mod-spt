@@ -9,6 +9,7 @@ namespace RealisticBots.Client;
 public enum BotMoraleIntent
 {
     None,
+    MeleeRush,
     Flee,
     RetreatHeal,
     SeekWeapon,
@@ -62,6 +63,11 @@ public sealed class RealisticBotsMoraleLayer : CustomLayer
         var suffix = BotFleeController.IsDryDisengaged(BotOwner)
             ? " [DRY]"
             : (BotFleeController.IsCrippledDisengaged(BotOwner) ? " [CRIPPLED]" : string.Empty);
+        if (BotFleeController.IsBerserk(BotOwner))
+        {
+            suffix += " [BERSERK]";
+        }
+
         stringBuilder.AppendLine($"RealisticBots: {intent}{suffix}");
     }
 }
@@ -81,6 +87,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
     private Vector3 _lastProgressPos;
     private float _nextOpportunisticScavengeTime;
     private float _nextRepackRoundTime;
+    private bool _meleeInitialized;
+    private float _nextMeleeSwitchTime;
+    private float _nextDirectMeleeHitTime;
+    private bool _meleeSwingToggle;
     private BotMoraleIntent _lastIntent;
 
     // Guards against overlapping inventory network transactions (prevents stuck hands!).
@@ -106,6 +116,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
         _lastProgressPos = BotOwner != null ? BotOwner.Position : Vector3.zero;
         _nextOpportunisticScavengeTime = Time.time + 6f;
         _nextRepackRoundTime = 0f;
+        _meleeInitialized = false;
+        _nextMeleeSwitchTime = 0f;
+        _nextDirectMeleeHitTime = 0f;
+        _meleeSwingToggle = false;
         _lastIntent = BotMoraleIntent.None;
         _txInFlight = false;
         _txStartTime = 0f;
@@ -157,6 +171,9 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
             _lastProgressPos = BotOwner.Position;
             _healStarted = false;
             _txInFlight = false;
+            _meleeInitialized = false;
+            _nextMeleeSwitchTime = 0f;
+            _nextDirectMeleeHitTime = 0f;
             if (intent != BotMoraleIntent.Surrender)
             {
                 _surrenderInitialized = false;
@@ -165,6 +182,10 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         switch (intent)
         {
+            case BotMoraleIntent.MeleeRush:
+                UpdateMeleeRush(now);
+                return;
+
             case BotMoraleIntent.Surrender:
                 UpdateSurrender(now);
                 return;
@@ -891,6 +912,218 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
                 BotFleeController.ClearIntent(BotOwner);
                 BotFleeController.ReengageRememberedThreat(BotOwner);
             }
+        }
+    }
+
+    private void UpdateMeleeRush(float now)
+    {
+        var wm = BotOwner.WeaponManager;
+        var melee = wm?.Melee;
+        if (wm == null || !BotFleeController.HasScabbardMelee(BotOwner))
+        {
+            BotFleeController.FinishMeleeRush(BotOwner, enemyStillClose: false);
+            return;
+        }
+
+        // If the bot somehow gained loaded firearm ammo (and isn't a forced melee-only bot), return to shooting.
+        if (BotFleeController.HasAnyFirearmEquipped(BotOwner)
+            && BotFleeController.HasAnyAmmoLeft(BotOwner, forceRefresh: false))
+        {
+            BotFleeController.ClearIntent(BotOwner, clearDryState: true);
+            return;
+        }
+
+        var goal = BotOwner.Memory?.GoalEnemy;
+        IPlayer targetPlayer = null;
+        Vector3 enemyPos = Vector3.zero;
+        if (goal != null && goal.Person?.HealthController?.IsAlive == true)
+        {
+            targetPlayer = goal.Person;
+            enemyPos = goal.Person.Position != Vector3.zero ? goal.Person.Position : goal.CurrPosition;
+        }
+        else if (BotFleeController.TryGetLiveThreat(BotOwner, out var rememberedPlayer, out var rememberedPos))
+        {
+            targetPlayer = rememberedPlayer;
+            enemyPos = rememberedPos;
+        }
+
+        if (targetPlayer == null || enemyPos == Vector3.zero)
+        {
+            BotFleeController.FinishMeleeRush(BotOwner, enemyStillClose: false);
+            return;
+        }
+
+        var maxChaseDist = BotFleeController.GetMeleeMaxChaseDist(BotOwner);
+        var toEnemy = enemyPos - BotOwner.Position;
+        var distSq = toEnemy.sqrMagnitude;
+        if (distSq > maxChaseDist * maxChaseDist)
+        {
+            BotFleeController.FinishMeleeRush(BotOwner, enemyStillClose: false);
+            return;
+        }
+
+        // Stand up and initialize melee controller cleanly on entry.
+        if (!_meleeInitialized)
+        {
+            _meleeInitialized = true;
+            BotFleeController.EnsureStandingUp(BotOwner);
+            BotOwner.Mover?.SetPose(1f);
+            BotOwner.Mover?.SetTargetMoveSpeed(1f);
+            BotOwner.MovementResume();
+            try
+            {
+                if (melee != null)
+                {
+                    if (melee.KnifeController == null)
+                    {
+                        melee.Activate();
+                    }
+
+                    melee.ResetHitTime(0f);
+                }
+            }
+            catch
+            {
+                // Keep melee rush resilient across bot roles.
+            }
+        }
+
+        // Ensure melee weapon is actually drawn in hands.
+        if (!wm.IsMelee)
+        {
+            if (now >= _nextMeleeSwitchTime && wm.Selector != null && !wm.Selector.IsChanging)
+            {
+                _nextMeleeSwitchTime = now + 0.8f;
+                try
+                {
+                    wm.Selector.ChangeToMelee();
+                }
+                catch
+                {
+                    // Ignore transient hands busy state.
+                }
+            }
+        }
+
+        // Bind KnifeController to BotMeleeWeaponData if vanilla never hooked it on non-Tagilla roles.
+        IKnifeController knifeCtrl = melee?.KnifeController;
+        if (knifeCtrl == null)
+        {
+            try
+            {
+                var hands = BotOwner.GetPlayer?.HandsController;
+                if (hands != null)
+                {
+                    knifeCtrl = hands.TryCast<IKnifeController>()
+                        ?? hands.TryCast<Player.KnifeController>()?.TryCast<IKnifeController>()
+                        ?? hands.TryCast<ClientKnifeController>()?.TryCast<IKnifeController>();
+                    if (knifeCtrl != null && melee != null)
+                    {
+                        melee.UpdateKnifeController(knifeCtrl);
+                    }
+                }
+            }
+            catch
+            {
+                // Keep hands inspection safe under IL2CPP.
+            }
+        }
+
+        // Run native Tagilla/Cultist melee pursuit & strike logic whenever possible.
+        var nativeRunning = false;
+        if (melee != null && goal != null && knifeCtrl != null && wm.IsMelee)
+        {
+            try
+            {
+                melee.RunToEnemyUpdate();
+                nativeRunning = melee.Running;
+            }
+            catch
+            {
+                nativeRunning = false;
+            }
+        }
+
+        var dist = Mathf.Sqrt(distSq);
+        var aimPos = enemyPos + Vector3.up * 1.25f;
+
+        if (dist > 2.30f)
+        {
+            // Drive movement directly if native RunToEnemyUpdate did not pick up pathing (common on non-Tagilla brains).
+            if (!nativeRunning && (now >= _nextMoveTime || !BotOwner.Mover.HasPathAndNoComplete))
+            {
+                _nextMoveTime = now + (dist < 6f ? 0.25f : 0.45f);
+                BotFleeController.EnsureStandingUp(BotOwner);
+                BotOwner.Mover?.SetPose(1f);
+                BotOwner.Mover?.SetTargetMoveSpeed(1f);
+                BotOwner.Mover?.GoToPoint(enemyPos, false, 0.8f, false, false, false, false);
+                BotOwner.Mover?.Sprint(dist > 3.0f, false);
+            }
+
+            if (dist < 5.5f || !nativeRunning)
+            {
+                BotOwner.Steering?.LookToPoint(aimPos);
+            }
+        }
+        else
+        {
+            // Point-blank strike zone: face target and swing!
+            BotOwner.Mover?.Sprint(false, false);
+            BotOwner.Mover?.SetPose(1f);
+            BotOwner.Steering?.LookToPoint(aimPos);
+
+            var lastNativeHit = melee != null ? melee.LastTimeEnemyHit : -999f;
+            if (wm.IsMelee && now >= _nextDirectMeleeHitTime && now - lastNativeHit > 0.65f)
+            {
+                _nextDirectMeleeHitTime = now + 0.78f;
+                var swung = false;
+
+                if (melee != null && goal != null)
+                {
+                    try
+                    {
+                        melee.TryHit(goal);
+                        swung = melee.LastTimeEnemyHit >= now - 0.15f;
+                    }
+                    catch
+                    {
+                        swung = false;
+                    }
+                }
+
+                if (!swung && knifeCtrl != null)
+                {
+                    try
+                    {
+                        _meleeSwingToggle = !_meleeSwingToggle;
+                        if (_meleeSwingToggle)
+                        {
+                            knifeCtrl.MakeKnifeKick();
+                        }
+                        else
+                        {
+                            knifeCtrl.MakeAlternativeKick();
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore animation-busy rejection.
+                    }
+                }
+            }
+        }
+
+        // Extend intent while actively closing in on a live target, with stuck detection so bots don't run into walls forever.
+        if ((BotOwner.Position - _lastProgressPos).sqrMagnitude > 1.44f || dist <= 2.6f)
+        {
+            _lastProgressPos = BotOwner.Position;
+            _lastProgressTime = now;
+            BotFleeController.ExtendIntent(BotOwner, 4.0f);
+        }
+        else if (now - _lastProgressTime > 5.0f)
+        {
+            _lastProgressTime = now;
+            BotFleeController.FinishMeleeRush(BotOwner, enemyStillClose: dist <= 10f);
         }
     }
 }

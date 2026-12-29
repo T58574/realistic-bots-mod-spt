@@ -53,9 +53,11 @@ public static class BotFleeController
         public float NextCoverFireTime;
         public float NextPlayerPushTime;
 
-        // Desperate close-range melee rush state (dry + healthy + enemy <= 7.5m)
+        // Desperate close-range melee rush & active Berserk AI state
         public float DesperateMeleeUntil;
         public float NextDesperateMeleeTime;
+        public float BerserkUntil;
+        public float MeleeMaxChaseDist;
 
         // Short-term combat memory (prevents amnesia after fleeing/healing/scavenging)
         public Vector3 LastKnownThreatPos;
@@ -151,6 +153,101 @@ public static class BotFleeController
     public static bool IsDryDisengaged(BotOwner bot)
     {
         return bot != null && States.TryGet(bot, out var state) && state.IsDryDisengaged;
+    }
+
+    public static bool IsBerserk(BotOwner bot)
+    {
+        return bot != null && States.TryGet(bot, out var state) && Time.time < state.BerserkUntil;
+    }
+
+    public static float GetMeleeMaxChaseDist(BotOwner bot)
+    {
+        if (bot != null && States.TryGet(bot, out var state) && state.MeleeMaxChaseDist > 1f)
+        {
+            return state.MeleeMaxChaseDist;
+        }
+
+        return 22f;
+    }
+
+    public static bool HasScabbardMelee(BotOwner bot)
+    {
+        if (bot == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (bot.WeaponManager?.IsMelee == true || bot.WeaponManager?.Melee?.HaveMelee == true)
+            {
+                return true;
+            }
+
+            var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+            return equipment?.GetSlot(EFT.InventoryLogic.EquipmentSlot.Scabbard)?.ContainedItem != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool HasAnyFirearmEquipped(BotOwner bot)
+    {
+        if (bot == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
+            if (equipment == null)
+            {
+                return bot.WeaponManager?.CurrentWeapon != null;
+            }
+
+            return equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is EFT.InventoryLogic.Weapon
+                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem is EFT.InventoryLogic.Weapon
+                || equipment.GetSlot(EFT.InventoryLogic.EquipmentSlot.Holster)?.ContainedItem is EFT.InventoryLogic.Weapon;
+        }
+        catch
+        {
+            return bot.WeaponManager?.CurrentWeapon != null;
+        }
+    }
+
+    public static bool TryGetLiveThreat(BotOwner bot, out IPlayer threatPlayer, out Vector3 threatPos)
+    {
+        threatPlayer = null;
+        threatPos = Vector3.zero;
+        if (bot == null || !States.TryGet(bot, out var state))
+        {
+            return false;
+        }
+
+        var player = state.LastKnownThreatPlayer;
+        if (player == null || Time.time - state.LastKnownThreatTime > 18f)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (player.HealthController?.IsAlive != true)
+            {
+                return false;
+            }
+
+            threatPlayer = player;
+            threatPos = player.Position != Vector3.zero ? player.Position : state.LastKnownThreatPos;
+            return threatPos != Vector3.zero;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static bool IsCrippledDisengaged(BotOwner bot)
@@ -788,6 +885,12 @@ public static class BotFleeController
         var now = Time.time;
         var state = States.GetOrCreate(bot);
 
+        // Berserk bots push through suppression/fear instead of panic-fleeing.
+        if (!healAfter && now < state.BerserkUntil)
+        {
+            return false;
+        }
+
         // If this bot is actively covering a retreating squadmate, don't panic-flee unless forced to heal.
         if (!healAfter && !state.IsDryDisengaged && now < state.HoldLineUntil)
         {
@@ -1098,12 +1201,7 @@ public static class BotFleeController
 
             try
             {
-                if (other.HealthController is ActiveHealthController ahc)
-                {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 15f, 5f, 1f, null);
-                }
-
-                BotVoiceMap.TrySpeak(other, VoiceSituation.PushDryEnemy, 8f);
+                ActivateBerserk(other, 15f, "push dry enemy", allowMeleeIfUnarmed: true, voiceOverride: VoiceSituation.PushDryEnemy);
             }
             catch
             {
@@ -1162,39 +1260,49 @@ public static class BotFleeController
         var role = GetLowerRole(bot);
         var hasEnemy = bot.Memory?.GoalEnemy != null;
 
-        // Safety net: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo,
-        // or a bot whose desperate melee rush timed out / lost its close target.
-        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
-            && !state.IsDryDisengaged
-            && !IsMeleeRushRole(role))
+        // Safety net 1: bots with NO firearms at all (spawned melee-only / hatchet bots) or melee bosses already holding melee
+        // must actively run and swing via our BigBrain MeleeRush layer instead of idling with vanilla non-melee brains.
+        if (HasScabbardMelee(bot) && state.Intent != BotMoraleIntent.MeleeRush)
         {
-            var isDesperateMeleeActive = state.DesperateMeleeUntil > 0f && bot.WeaponManager?.IsMelee == true;
-            if (isDesperateMeleeActive)
+            var hasFirearm = HasAnyFirearmEquipped(bot);
+            var isBossMelee = IsMeleeRushRole(role);
+            if (!hasFirearm || (isBossMelee && bot.WeaponManager?.IsMelee == true))
             {
                 var goal = bot.Memory?.GoalEnemy;
-                var closeEnemy = goal != null
-                    && goal.Person?.HealthController?.IsAlive == true
-                    && (goal.CurrPosition != Vector3.zero
-                        ? (goal.CurrPosition - bot.Position).sqrMagnitude <= 15f * 15f
-                        : (goal.Person.Position - bot.Position).sqrMagnitude <= 15f * 15f);
-
-                if (now >= state.DesperateMeleeUntil || !closeEnemy)
+                var threatAlive = goal != null && goal.Person?.HealthController?.IsAlive == true;
+                if (threatAlive)
                 {
-                    state.DesperateMeleeUntil = 0f;
-                    if (!HasAnyAmmoLeft(bot, forceRefresh: true))
+                    var enemyPos = goal.Person.Position != Vector3.zero ? goal.Person.Position : goal.CurrPosition;
+                    if ((enemyPos - bot.Position).sqrMagnitude <= 34f * 34f)
                     {
-                        HandleDryNonMeleeBot(bot, role);
+                        TriggerMeleeRush(
+                            bot,
+                            durationSec: 20f,
+                            reason: !hasFirearm ? "unarmed melee bot" : "boss melee rush",
+                            maxChaseDist: 36f,
+                            forceBerserk: true);
                         return;
                     }
                 }
             }
-            else if (bot.WeaponManager?.CurrentWeapon is EFT.InventoryLogic.Weapon curWeapon
-                && curWeapon.ChamberAmmoCount == 0
-                && curWeapon.GetCurrentMagazineCount() == 0
-                && !HasAnyAmmoLeft(bot, forceRefresh: true))
+        }
+
+        // Safety net 2: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo,
+        // or a bot whose desperate melee rush timed out / lost its close target.
+        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
+            && !state.IsDryDisengaged
+            && state.Intent != BotMoraleIntent.MeleeRush)
+        {
+            var hasFirearm = HasAnyFirearmEquipped(bot);
+            if (hasFirearm && !HasAnyAmmoLeft(bot, forceRefresh: true))
             {
-                BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
-                return;
+                var curWeapon = bot.WeaponManager?.CurrentWeapon as EFT.InventoryLogic.Weapon;
+                if (curWeapon == null
+                    || (curWeapon.ChamberAmmoCount == 0 && curWeapon.GetCurrentMagazineCount() == 0))
+                {
+                    BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
+                    return;
+                }
             }
         }
 
@@ -1607,13 +1715,73 @@ public static class BotFleeController
     }
 
     /// <summary>
-    /// Allows a healthy, non-coward combat bot (PMC, Raider, Rogue, Guard, Boss) that runs completely dry
-    /// right next to an alive enemy (&lt;= 7.5m) to draw its melee weapon for a desperate CQB charge instead of
-    /// turning its back point-blank. Automatically exits to scavenge/extract if the enemy pulls away.
+    /// Activates genuine AI Berserk mode: applies EFT's Berserk health effect, suppresses panic-fleeing,
+    /// switches tactic to Attack, shouts a war cry, and if the bot has no loaded firearm (or is melee-only)
+    /// immediately launches the active BigBrain MeleeRush layer.
     /// </summary>
-    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole, bool corneredAtExtract = false)
+    public static void ActivateBerserk(
+        BotOwner bot,
+        float durationSec,
+        string reason,
+        bool allowMeleeIfUnarmed = true,
+        VoiceSituation? voiceOverride = null)
     {
-        if (bot == null || bot.IsDead || selector == null || (!corneredAtExtract && IsCowardRole(lowerRole)))
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+        state.BerserkUntil = Mathf.Max(state.BerserkUntil, now + durationSec);
+
+        try
+        {
+            if (bot.HealthController is ActiveHealthController ahc)
+            {
+                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, durationSec, 5f, 1f, null);
+            }
+
+            if (state.Intent is BotMoraleIntent.Flee or BotMoraleIntent.Surrender)
+            {
+                ClearIntent(bot, clearDryState: false);
+            }
+
+            bot.Tactic?.SetTactic(BotsGroup.BotCurrentTactic.Attack);
+        }
+        catch
+        {
+            // Keep raid stable.
+        }
+
+        var isUnarmedOrMelee = !HasAnyFirearmEquipped(bot)
+            || bot.WeaponManager?.IsMelee == true
+            || !HasAnyAmmoLeft(bot, forceRefresh: false);
+
+        BotVoiceMap.TrySpeak(bot, voiceOverride ?? (isUnarmedOrMelee ? VoiceSituation.MeleeRush : VoiceSituation.Berserk), 3f, force: true);
+
+        if (allowMeleeIfUnarmed && isUnarmedOrMelee && HasScabbardMelee(bot))
+        {
+            TriggerMeleeRush(bot, durationSec, $"berserk ({reason})", maxChaseDist: 32f, forceBerserk: false);
+        }
+        else if (RealisticBotsClientPlugin.DebugLogging.Value)
+        {
+            RealisticBotsClientPlugin.Log.LogInfo($"AI Berserk activated on '{GetLowerRole(bot)}' for {durationSec:0}s ({reason}).");
+        }
+    }
+
+    /// <summary>
+    /// Enters the active BigBrain MeleeRush layer so ANY bot role (Tagilla, PMC, Scav, unarmed hatchet bot)
+    /// actually sprints at its enemy and swings its melee weapon instead of idling on a non-melee vanilla brain.
+    /// </summary>
+    public static bool TriggerMeleeRush(
+        BotOwner bot,
+        float durationSec,
+        string reason,
+        float maxChaseDist = 24f,
+        bool forceBerserk = true)
+    {
+        if (bot == null || bot.IsDead || !HasScabbardMelee(bot))
         {
             return false;
         }
@@ -1621,68 +1789,150 @@ public static class BotFleeController
         var now = Time.time;
         var state = States.GetOrCreate(bot);
 
-        // Already mid-rush -> keep vanilla melee attack active instead of switching back to dry guns.
-        if (now < state.DesperateMeleeUntil && bot.WeaponManager?.IsMelee == true)
+        state.Intent = BotMoraleIntent.MeleeRush;
+        state.IntentUntil = Mathf.Max(state.IntentUntil, now + durationSec);
+        state.DesperateMeleeUntil = now + durationSec;
+        state.MeleeMaxChaseDist = maxChaseDist;
+        state.IsDryDisengaged = false;
+        state.ScavengeTarget = null;
+        state.MedTarget = null;
+
+        if (forceBerserk)
+        {
+            state.BerserkUntil = Mathf.Max(state.BerserkUntil, now + durationSec);
+            try
+            {
+                if (bot.HealthController is ActiveHealthController ahc)
+                {
+                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, durationSec, 5f, 1f, null);
+                }
+            }
+            catch
+            {
+                // Ignore health effect failures.
+            }
+        }
+
+        try
+        {
+            bot.Tactic?.SetTactic(BotsGroup.BotCurrentTactic.Attack);
+            if (bot.WeaponManager?.IsMelee != true)
+            {
+                bot.WeaponManager?.Selector?.ChangeToMelee();
+            }
+        }
+        catch
+        {
+            // MeleeRush update loop will retry switching if hands were busy.
+        }
+
+        BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
+        if (RealisticBotsClientPlugin.DebugLogging.Value)
+        {
+            RealisticBotsClientPlugin.Log.LogInfo(
+                $"BigBrain intent [MeleeRush] ({reason}) on '{GetLowerRole(bot)}' for {durationSec:0}s (maxDist={maxChaseDist:0}m).");
+        }
+
+        return true;
+    }
+
+    public static void FinishMeleeRush(BotOwner bot, bool enemyStillClose)
+    {
+        if (bot == null || bot.IsDead)
+        {
+            return;
+        }
+
+        var state = States.GetOrCreate(bot);
+        var now = Time.time;
+        state.DesperateMeleeUntil = 0f;
+        state.NextDesperateMeleeTime = now + (enemyStillClose ? 14f : 8f);
+        if (state.Intent == BotMoraleIntent.MeleeRush)
+        {
+            state.Intent = BotMoraleIntent.None;
+            state.IntentUntil = 0f;
+        }
+
+        var role = GetLowerRole(bot);
+        if (HasAnyFirearmEquipped(bot) && !HasAnyAmmoLeft(bot, forceRefresh: true) && !IsMeleeRushRole(role))
+        {
+            HandleDryNonMeleeBot(bot, role);
+        }
+    }
+
+    /// <summary>
+    /// Allows a bot that runs completely dry (or has no firearm at all) near an alive enemy to enter our
+    /// active BigBrain MeleeRush + Berserk charge instead of turning its back point-blank or freezing with a knife.
+    /// </summary>
+    public static bool TryTriggerDesperateMeleeRush(BotOwner bot, BotWeaponSelector selector, string lowerRole, bool corneredAtExtract = false)
+    {
+        if (bot == null || bot.IsDead || !HasScabbardMelee(bot))
+        {
+            return false;
+        }
+
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Already mid-rush -> keep active MeleeRush layer running.
+        if (state.Intent == BotMoraleIntent.MeleeRush && now < state.IntentUntil)
         {
             return true;
         }
 
-        if (now < state.NextDesperateMeleeTime)
-        {
-            return false;
-        }
+        var hasFirearm = HasAnyFirearmEquipped(bot);
+        var isBerserk = now < state.BerserkUntil;
+        var isBossMelee = IsMeleeRushRole(lowerRole);
 
-        var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;
-        if (equipment?.GetSlot(EFT.InventoryLogic.EquipmentSlot.Scabbard)?.ContainedItem == null)
-        {
-            return false;
-        }
-
-        var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
-        var minHp = corneredAtExtract ? 0.25f : 0.55f;
-        if (med.HpRatio < minHp || med.NeedsPainkiller)
+        if (!isBossMelee && hasFirearm && !isBerserk && now < state.NextDesperateMeleeTime)
         {
             return false;
         }
 
         var goal = bot.Memory?.GoalEnemy;
-        if (goal == null || goal.Person == null || goal.Person.HealthController?.IsAlive != true)
+        IPlayer targetPlayer = goal != null && goal.Person?.HealthController?.IsAlive == true ? goal.Person : null;
+        var enemyPos = Vector3.zero;
+        if (targetPlayer != null)
+        {
+            enemyPos = targetPlayer.Position != Vector3.zero ? targetPlayer.Position : goal.CurrPosition;
+        }
+        else if (TryGetLiveThreat(bot, out var remembered, out var rememberedPos))
+        {
+            targetPlayer = remembered;
+            enemyPos = rememberedPos;
+        }
+
+        if (targetPlayer == null || enemyPos == Vector3.zero)
         {
             return false;
         }
 
-        var enemyPos = goal.CurrPosition != Vector3.zero ? goal.CurrPosition : goal.Person.Position;
-        if ((enemyPos - bot.Position).sqrMagnitude > 7.5f * 7.5f)
+        // Cowards still melee-rush if they have no firearm at all, are in Berserk, or are cornered point-blank.
+        if (IsCowardRole(lowerRole) && hasFirearm && !isBerserk && !corneredAtExtract)
         {
-            return false;
-        }
-
-        try
-        {
-            state.DesperateMeleeUntil = now + 10f;
-            state.NextDesperateMeleeTime = now + 22f;
-            state.IsDryDisengaged = false;
-            ClearIntent(bot, clearDryState: false);
-
-            selector.ChangeToMelee();
-            if (bot.HealthController is ActiveHealthController ahc)
+            var sqrDist = (enemyPos - bot.Position).sqrMagnitude;
+            if (sqrDist > 6.5f * 6.5f)
             {
-                ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 15f, 5f, 1f, null);
+                return false;
             }
-
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
-            if (RealisticBotsClientPlugin.DebugLogging.Value)
-            {
-                RealisticBotsClientPlugin.Log.LogInfo(
-                    $"Desperate CQB melee rush on '{lowerRole}' (hp={med.HpRatio:P0}, dist={Vector3.Distance(bot.Position, enemyPos):0.0}m).");
-            }
-
-            return true;
         }
-        catch
+
+        var med = BotMedSurvivalHelper.EvaluateMedicalState(bot);
+        var minHp = (!hasFirearm || isBossMelee || isBerserk) ? 0.10f : (corneredAtExtract ? 0.25f : 0.45f);
+        if (med.HpRatio < minHp || (hasFirearm && !isBerserk && !isBossMelee && med.NeedsPainkiller))
         {
             return false;
         }
+
+        var maxTriggerDist = (!hasFirearm || isBossMelee) ? 32f : (isBerserk ? 24f : (corneredAtExtract ? 10f : 12f));
+        if ((enemyPos - bot.Position).sqrMagnitude > maxTriggerDist * maxTriggerDist)
+        {
+            return false;
+        }
+
+        var chaseDist = (!hasFirearm || isBossMelee || isBerserk) ? 34f : 18f;
+        var duration = (!hasFirearm || isBossMelee || isBerserk) ? 20f : 12f;
+        return TriggerMeleeRush(bot, duration, !hasFirearm ? "unarmed melee rush" : "desperate CQB melee rush", chaseDist, forceBerserk: true);
     }
 
     public static void HandleDryNonMeleeBot(BotOwner bot, string lowerRole)

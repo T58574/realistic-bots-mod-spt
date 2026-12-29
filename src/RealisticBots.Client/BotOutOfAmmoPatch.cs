@@ -44,6 +44,13 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
             return true;
         }
 
+        // Never yank a bot off melee while actively charging in MeleeRush unless it actually found loaded ammo.
+        if (BotFleeController.GetActiveIntent(bot) == BotMoraleIntent.MeleeRush
+            && !BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: false))
+        {
+            return false;
+        }
+
         if (BotWeaponScavenger.TryFindBestLoadedWeaponSlot(bot, out var loadedSlot))
         {
             BotFleeController.ResetEmptyHandled(bot);
@@ -108,17 +115,8 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
         var lowerRole = BotFleeController.GetLowerRole(bot);
         if (BotFleeController.IsMeleeRushRole(lowerRole))
         {
-            if (BotFleeController.MarkEmptyHandled(bot))
-            {
-                selector?.ChangeToMelee();
-                if (bot.HealthController is ActiveHealthController ahc)
-                {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 30f, 5f, 1f, null);
-                }
-
-                BotVoiceMap.TrySpeak(bot, VoiceSituation.MeleeRush, 3f, force: true);
-            }
-
+            BotFleeController.MarkEmptyHandled(bot);
+            BotFleeController.TriggerMeleeRush(bot, 25f, "boss dry melee berserk", maxChaseDist: 36f, forceBerserk: true);
             return;
         }
 
@@ -159,6 +157,14 @@ public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
         if (bot == null || bot.IsDead)
         {
             return true;
+        }
+
+        // Never yank a bot off melee while actively charging in MeleeRush unless it actually found loaded ammo.
+        if (BotFleeController.GetActiveIntent(bot) == BotMoraleIntent.MeleeRush
+            && !BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: false))
+        {
+            __result = false;
+            return false;
         }
 
         var equipment = bot.GetPlayer?.InventoryController?.Inventory?.Equipment;

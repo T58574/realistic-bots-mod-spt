@@ -75,8 +75,7 @@ public sealed class BotSquadMoralePatch : ModulePatch
                     BotVoiceMap.TrySpeak(member, VoiceSituation.BossDown, 2.5f, force: true);
                     if (role is "followergluharassault" or "followergluharscout" or "followergluharsecurity" or "bosskilla" or "bosstagilla")
                     {
-                        ahc?.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
-                        BotVoiceMap.TrySpeak(member, VoiceSituation.Berserk, 3f, force: true);
+                        BotFleeController.ActivateBerserk(member, 25f, "boss down rage");
                     }
                     else
                     {

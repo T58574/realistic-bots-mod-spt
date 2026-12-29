@@ -182,8 +182,7 @@ public sealed class BotMoralePatch : ModulePatch
                 }
                 else if (ahc != null && lower != "bossbully" && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
                 {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
-                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                    BotFleeController.ActivateBerserk(bot, 20f, "hit berserk (scav)");
                 }
 
                 return;
@@ -193,8 +192,7 @@ public sealed class BotMoralePatch : ModulePatch
             {
                 if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value))
                 {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 25f, 5f, 1f, null);
-                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                    BotFleeController.ActivateBerserk(bot, 25f, "hit berserk (boss/raider)");
                 }
 
                 return;
@@ -204,8 +202,7 @@ public sealed class BotMoralePatch : ModulePatch
             {
                 if (ahc != null && Roll(RealisticBotsClientPlugin.BerserkOnHitChance.Value * 0.25f))
                 {
-                    ahc.AddEffect<ActiveHealthController.Berserk>(EBodyPart.Head, 0f, 20f, 5f, 1f, null);
-                    BotVoiceMap.TrySpeak(bot, VoiceSituation.Berserk, 3f, force: true);
+                    BotFleeController.ActivateBerserk(bot, 20f, "hit berserk (pmc)");
                 }
             }
         }
