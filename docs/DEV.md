@@ -1,6 +1,6 @@
 # Developer Guide & Engineering Journal (`RealisticBots`)
 
-- `last_updated`: `2026-12-27T18:15:00Z`
+- `last_updated`: `2026-12-29T23:58:00Z`
 - `scope`: Server mod (`RealisticBots.Server`, SPT `5.0.x` / `.NET 10`) and Client plugin (`RealisticBots.Client`, BepInEx 6 IL2CPP / `DrakiaXYZ-BigBrain 2.0.0`); legacy SPT `4.1.x` (Mono / BepInEx 5 / `netstandard2.1`) maintained on branch `spt-4.1`.
 - `owner`: `T58574`
 
@@ -31,14 +31,14 @@ Requires **.NET 10 SDK**.
 # Server (NuGet only, no local game files needed)
 dotnet build src/RealisticBots.Server/RealisticBots.Server.csproj -c Release
 
-# Server unit tests (41 xUnit tests)
+# Server unit tests (42 xUnit tests)
 dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -c Release
 
 # Client (requires DrakiaXYZ-BigBrain 2.0.0 via -p:SptPath or .libs/)
 dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:SptPath="<path-to-SPT>"
 
 # Local release archive
-.\scripts\build-release.ps1 -Version 2.3.0 -SptPath "<path-to-SPT>"
+.\scripts\build-release.ps1 -Version 2.4.0 -SptPath "<path-to-SPT>"
 ```
 
 - **Local PMC Loadout Visualizer:** `python3 tools/pmc-visualizer/server.py` (reads `docs/spt-catalog/catalog.json`, `extra.json`, and `tools/pmc-visualizer/icons/`). Item reference dumps live in `docs/spt-catalog/GEAR.md` and `WEAPONS.md`.
@@ -63,12 +63,18 @@ dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:
 - `2026-12-27` (`v2.2.0` dry rifle-pistol ping-pong): fixed via `RigAndPocketSlots`-only scan, `SupportsInternalOrChamberReload` gate for loose ammo, blocking all dry-to-dry switches, desperate CQB melee rush, and safe cover mag repacking.
 - `2026-12-27` (`v2.2.0` Gravity + outdoor overcast blindness + APBS HP): fixed via automatic Gravity deferral, indoor-only `LightProbes` + `22m` dim floor, and `AutoDeferHealthToApbs`.
 - `2026-12-27` (`v2.3.0` pre-release audit): fixed case-sensitive boss role lookup (`bossTagilla` vs `bosstagilla`), boss grenade-only pocket overwrite starving medkits, `LookSensorSafetyPatch` death-frame `BifacialTransform` NRE (added unthrottled `BotState != Active` & null-transform checks), `GrenadeShock` shout on NVG flashlight blinding, and SAIN overlap on new voice chatter / turn limits.
+- `2026-12-29` (`v2.4.0` IL2CPP & live telemetry lessons):
+  - Never use C# `is`/`as` on IL2CPP interface/base wrappers (`IHealthController`, `IBotOwner`, `Item`, `AbstractHandsController`, `IAIData`); always use `.AsIl2Cpp<T>()` / `.TryCast<T>()`.
+  - Never use `ReferenceEquals` on IL2CPP proxy wrappers (two managed wrappers can point to the same native object); compare `.Id` or `.Pointer`.
+  - Never use `eff.GetType().Name` on IL2CPP `IEffect` proxies; read native class name via `IL2CPP.il2cpp_class_get_name(IL2CPP.il2cpp_object_get_class(obj.Pointer))`.
+  - Never call `BotWeaponManager.HaveBullets` (throws native NRE mid-spawn/melee) and never call `HealthController.ApplyItem(...)` directly on AI bots (bypasses `BotMedecine.AidCallback -> TakePrevWeapon()`, leaving hands permanently stuck in `MedsController`/`EmptyHandsController`). Route all bot heals/stims through native `BotMedecine.FirstAid` / `Stimulators`.
+  - Gate stuck-hands and dry-weapon recovery watchdogs on `bot.BotState == EBotState.Active` (not `WeaponManager.IsReady == true`), because `EmptyHandsController` itself sets `IsReady = false`.
 - **Open Risk (`Fika` co-op):** host/client detection and corpse-sync protection are implemented by API analysis and marked `Beta` pending live multi-player testing.
 
 ---
 
 ## Backlog and verification log
-- **Next milestones:** expand `boss_archetypes.json` to other bosses (Killa, Reshala, Shturman, Gluhar, Sanitar, Kaban) and upgrade overall weapon/gear arsenal in `v2.4+`.
+- **Next milestones:** expand `boss_archetypes.json` to other bosses (Killa, Reshala, Shturman, Gluhar, Sanitar, Kaban) and test large-map AI Limiter + POI routing on Streets/Lighthouse/Woods.
 - **Verification log:**
-  - `2026-12-27`: `v2.2.0` published on GitHub + VirusTotal + Forge (`#3754`).
-  - `2026-12-27`: `v2.3.0` RC (`main`) built (`0 warnings / 0 errors`), `41/41` xUnit tests passed, deployed to SPT `5.0.0` for final live verification; `spt-4.1` `v1.2.0` backport in progress.
+  - `2026-12-27`: `v2.2.0` and `v2.3.0` published on GitHub + VirusTotal + Forge (`#3754`).
+  - `2026-12-29`: `v2.4.0` (`main`) verified live on SPT `5.0.1` via `SptDevMode` profiler and Bot Flight Recorder (`135.9 FPS` avg / `0.16ms` AI on Factory, `+33.1 FPS` / `+41.6%` on Customs with AI Limiter, `0` errors, `0` double optics, `0` empty rig primaries, `42/42` xUnit tests).

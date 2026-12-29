@@ -2,6 +2,27 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.4.0] - 2026-12-29
+### Added
+- **Built-in Role-Aware AI Limiter (`BotAiLimiter`):** sleeps distant bots by role tier (Scavs at shorter ranges than PMCs/Snipers/Rogues; bosses kept awake by default) with a `45s` raid-start delay, low-bot auto-pause, active-firefight/heal/reload/door protection, scoped-optic wake up to `450m`, and an optional hard active-bot cap. Disabled automatically on small CQB maps (Factory, Labs, Labyrinth). Measured `+33 FPS` (`+41.6%`) on Customs with `0.16ms` average AI frame cost on Factory.
+- **SBEU Combat Tactics & Phased PMC POI Routing (`BotTacticalCombat`, `RealisticBotsTacticalRoamLayer`):**
+  - Tactical bots (PMCs, Raiders, Rogues, Bosses, Guards) flush enemies out of cover (`8-28m`) with ally-safe grenades and push after detonation.
+  - Coordinated squad crossfire flanking picks left/right cover angles away from teammates and aborts cleanly on contact or hits.
+  - Automatic rifles and SMGs switch to full-auto in CQB (`<=28m`), with sharper PMC/boss aim speed, turn limits, and first-contact reaction times.
+  - Early-raid PMC routing sends squads into real map points of interest (such as Factory 3rd-floor offices) instead of stalling near spawn rooms.
+- **Active `MeleeRush` Layer & Boss Combat Stims (`RealisticBotsMoraleLayer`, `BotFleeController`):** melee-only bots, melee bosses (Tagilla, Killa, Kolontay), and cornered dry bots actively sprint and swing under real EFT `Berserk`. Melee bosses also pop combat stimulators (`Propital`, `Zagustin`, etc.) when wounded, bleeding, or crippled.
+- **Sidearm-to-Rifle Battlefield Upgrades (`BotWeaponScavenger`):** PMCs and combat bots reduced to a pistol now upgrade to loaded corpse rifles within `26m` once a fight settles.
+
+### Fixed
+- **Full IL2CPP Interop Hardening (`Il2CppCastExtensions`, 21 client files):** replaced unsafe C# `is`/`as` casts, `ReferenceEquals` checks on IL2CPP wrappers, `IEffect.GetType().Name` calls, and `BotWeaponManager.HaveBullets` (which threw native NREs mid-spawn) with safe native pointer/ID checks and `TryCast<T>()`. Restores squad morale, friendly-fire lane checks, suppression/reload tremor, helmet contusion, and native medical-effect detection.
+- **Stuck Hands, Dry-Weapon Switching & Reload Loops (`BotFleeController`, `BotWeaponScavenger`, `BotMedSurvivalHelper`, `RealisticBotsMoraleLayer`):**
+  - Routed all bot heals, bleeds, and stims through native `BotMedecine.FirstAid` and `Stimulators` instead of raw `HealthController.ApplyItem`, eliminating permanent empty-hand freezes after healing.
+  - Added a stuck-hands and wedged-`Medecine.Using` watchdog, extended `RetreatHeal` wait to `8.5s` so heavy-bleed/AFAK animations finish cleanly, and unblocked `TrySwitchToBestLoadedSlot` when `WeaponManager.IsReady` drops after looting.
+  - Rewrote corpse weapon/mag looting as a strict sequential network transaction (equip -> drop incompatible mags -> grab up to 3 compatible loaded mags into rig/pockets only -> switch hands) and added a 3-in-14s dry-reload loop breaker.
+- **Server Weapon Modding, Optics, Rigs & Difficulty Audit (`BossArchetypeEngine`, `PmcArchetypeEngine`, `PmcModCatalog`, `BotPatchEngine`):**
+  - Fixed donor bot role names (`pmcbear`, `pmcusec`, `pmcbot`, `exusec`, `boss*`) so Tagilla's AK-104 and 30+ PMC guns spawn properly modded instead of bare stock.
+  - Added duplicate primary-optic removal (`RemoveDuplicatePrimaryOptics`), restored `bot.json` blacklist filters, fixed lowercase armor plate slot seeding (`left_side_plate`, etc.), preserved revolver `camora_*` slots, gave Tagilla verified 2x2 rigs (`MPPV Bearing`, `Ten-Speed SF`) for LMG spare boxes, zeroed double-spawned vanilla boss meds, and fixed monotonic PMC difficulty tier scaling and `sandbox` hostility.
+
 ## [2.3.0] - 2026-12-27
 ### Added
 - **Tagilla Juggernaut Overhaul (`boss_archetypes.json`):** upgraded Tagilla to `600 HP` (fair `40 HP` head) across 4 dark-industrial Class 5–6 full-body armor presets (`Redut-T5`, `THOR IC`, `Korund-VM Black`, `Redut-M`, `Defender-2`, `6B13 KE`) with big calibers only (auto-shotguns, `ASh-12`, `KS-23M`, `RPD`/`PKM`/`PKP`, `AK-103`/`AK-104`, `RSh-12`), dark 20–25-cell rigs, active Factory lights/lasers, guaranteed medkits/tourniquets/stims, and a rare `16%` chance to wear brother Killa's helmet + class-6 visor.

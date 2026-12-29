@@ -4,7 +4,7 @@
 
 Realistic Bots puts Scavs, PMCs, Raiders, Rogues, and Bosses under the same core rules as the player: finite ammo, working darkness and foliage, capped turn speeds, and grounded HP. It runs standalone without SAIN.
 
-- SPT `5.0.x`: download `v2.3.0`
+- SPT `5.0.x`: download `v2.4.0`
 - SPT `4.1.x`: download `v1.2.0` (or `v1.1.0`)
 
 ---
@@ -14,7 +14,7 @@ Realistic Bots puts Scavs, PMCs, Raiders, Rogues, and Bosses under the same core
 ### Finite ammo and jams
 Vanilla bots pull infinite ammo from a hidden secure container. Realistic Bots removes it.
 - Bots shoot only the magazines and loose rounds in their rig and pockets.
-- When a gun runs dry, the bot switches to its sidearm. If every gun is empty, it searches nearby bodies for a loaded weapon, repacks loose rounds in cover, heads for an extract, or charges with melee if cornered within `7.5m`.
+- When a gun runs dry, the bot switches to its sidearm. If every gun is empty, it searches nearby bodies for a loaded weapon and compatible rig magazines, repacks loose rounds in cover, heads for an extract, or charges with melee under `Berserk` if cornered within `7.5m`. PMCs stuck on a pistol also upgrade to loaded corpse rifles after a fight.
 - Worn (`<93%` durability) and overheated weapons jam on AI bots. Player malfunction rates are untouched.
 
 ### Vision and hearing
@@ -26,10 +26,15 @@ Vanilla bots pull infinite ammo from a hidden secure container. Realistic Bots r
 - Vertical sound detection drops from `116m` to `14m`. Walls muffle noise, active headsets boost hearing, and heavy helmets or lowered face shields narrow FOV and muffle sound for bots too.
 
 ### Firefights, survival, and voice lines
-- BEAR and USEC PMCs fight each other and scavs across the map instead of ignoring each other or sitting in spawn rooms.
-- Wounded bots fall back to cover, stop heavy bleeds with tourniquets or bandages, use painkillers and medkits, and loot corpses for meds or intact armor after combat. Squadmates hold the line for a healing ally and stop bursts when a friendly crosses their firing lane.
-- Aggressive PMCs and bosses within about `18m` may push if they already know about you and hear a reload, heal, dry-click, or jam.
+- BEAR and USEC PMCs fight each other and scavs across the map, push into real map POIs early in the raid, flush covered enemies (`8-28m`) with ally-safe grenades, flank into squad crossfire angles, and switch automatic rifles/SMGs to full-auto in CQB (`<=28m`).
+- Wounded bots fall back to cover, heal bleeds and HP with native medkits/tourniquets, pop combat stims (including Tagilla and melee bosses), and loot corpses for meds or intact armor after combat. Squadmates hold the line for a healing ally and stop bursts when a friendly crosses their firing lane.
+- Aggressive PMCs and bosses within about `18m` may push if they already know about you and hear a reload, heal, dry-click, or jam. Melee-only bots and bosses sprint and swing actively via `MeleeRush` and `Berserk`.
 - Scavs mumble and cough on patrol. PMCs call out contacts, kills, jams, grenades, and bleeds. Bosses taunt in gunfights, squadmates answer each other, and nearby bots react when you hit `F1`. Cultists and Zryachiy stay silent.
+
+### Built-in AI Limiter (FPS boost)
+- Role-aware distance limiter puts distant bots to sleep on large maps while keeping bosses, active firefights, healers, reloaders, and scoped targets (up to `450m`) awake.
+- Automatically stays off on small CQB maps (Factory, Labs, Labyrinth) and pauses during the first `45s` of a raid or when bot counts are low. Measured `+33 FPS` (`+41.6%`) on Customs in live profiling.
+- Configurable live in `F12` -> `RealisticBots.Client` -> `AI Limiter`.
 
 ### Health pools, PMC loadouts, and Tagilla
 - HP totals are capped per role: Scavs `320`, Sniper Scavs `360`, Raiders `400`, PMCs and Rogues `440`, Elite Bosses `500`. Heads stay at `30-35 HP`. Rogue (`exusec`) visible distance is capped at `155m`.
@@ -55,7 +60,7 @@ Realistic Bots detects supported mods at startup or raid load and defers overlap
 | SAIN | Compatible | Defers roaming, hearing, voice chatter, and turn limits to SAIN. |
 | WTT-Armory / ContentBackport | Compatible | Uses WTT items when installed and skips cleanly otherwise. |
 | Looting Bots | Compatible | Set `"PmcSpawnWithLoot": false` in the Looting Bots server config. |
-| AI Limit | Caveat | Very low active bot caps (such as `6` on Factory) can freeze patrolling bots. |
+| AI Limit | Not needed | Realistic Bots `v2.4.0` includes a built-in role-aware AI Limiter. Disable one of the two to avoid overlapping bot sleep logic. |
 
 ---
 
