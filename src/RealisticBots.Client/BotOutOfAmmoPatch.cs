@@ -55,21 +55,6 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
         {
             BotFleeController.ResetEmptyHandled(bot);
 
-            // Already holding the loaded weapon slot -> do NOT ping-pong to another dry slot!
-            if (__instance.LastEquipmentSlot == loadedSlot || __instance.IsChanging)
-            {
-                return false;
-            }
-
-            // Also guard against stale LastEquipmentSlot when HandsController already holds that exact item
-            // (prevents EFT OnWeaponTaken fail: _player._handsController != null && ReferenceEquals).
-            var handsItem = bot.GetPlayer?.HandsController?.Item;
-            var targetItem = bot.GetPlayer?.InventoryController?.Inventory?.Equipment?.GetSlot(loadedSlot)?.ContainedItem;
-            if (handsItem != null && targetItem != null && handsItem.Id == targetItem.Id)
-            {
-                return false;
-            }
-
             var now = Time.time;
             var swState = SwitchStates.GetOrCreate(bot);
             if (now < swState.NextAllowedSwitchTime)
@@ -77,25 +62,17 @@ public sealed class BotNoAmmoSelectorPatch : ModulePatch
                 return false;
             }
 
-            swState.NextAllowedSwitchTime = now + 2.5f;
-
-            try
+            if (BotWeaponScavenger.TrySwitchToBestLoadedSlot(bot, out var switchedSlot))
             {
-                bot.WeaponManager?.UpdateWeaponsList();
-                __instance.UpdateWeaponsList();
-                __instance.TryChangeToSlot(loadedSlot, loadedSlot == EquipmentSlot.FirstPrimaryWeapon, null);
+                swState.NextAllowedSwitchTime = now + 2.5f;
                 BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
 
                 if (RealisticBotsClientPlugin.DebugLogging.Value)
                 {
                     var role = bot.Profile?.Info?.Settings?.Role.ToString() ?? "?";
                     RealisticBotsClientPlugin.Log.LogInfo(
-                        $"Smart dry switch on '{role}': {__instance.LastEquipmentSlot} -> {loadedSlot}.");
+                        $"Smart dry switch on '{role}': {__instance.LastEquipmentSlot} -> {switchedSlot}.");
                 }
-            }
-            catch
-            {
-                return true;
             }
 
             return false;
@@ -206,20 +183,38 @@ public sealed class BotPreventDrySlotSwitchPatch : ModulePatch
 
 public sealed class BotOutOfAmmoPatch : ModulePatch
 {
+    private sealed class SwitchCooldownState
+    {
+        public float NextSwitchTime;
+    }
+
+    private static readonly BotIdStateStore<SwitchCooldownState> SwitchCooldowns = new();
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(BotReload), nameof(BotReload.GetMagazineForReload));
     }
 
     [PatchPostfix]
-    private static void Postfix(BotReload __instance, Magazine __result)
+    private static void Postfix(BotReload __instance, ref Magazine __result)
     {
         if (!ModCompatibility.ShouldRunBotAi || !RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value)
         {
             return;
         }
 
-        if (__result != null || __instance == null)
+        if (__instance == null)
+        {
+            return;
+        }
+
+        // Never let a bot reload an empty 0-round magazine in an endless loop!
+        if (__result != null && __result.Count <= 0)
+        {
+            __result = null;
+        }
+
+        if (__result != null)
         {
             return;
         }
@@ -232,7 +227,23 @@ public sealed class BotOutOfAmmoPatch : ModulePatch
 
         if (BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: true))
         {
-            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+            var now = Time.time;
+            var cd = SwitchCooldowns.GetOrCreate(bot);
+            if (now >= cd.NextSwitchTime && BotWeaponScavenger.TrySwitchToBestLoadedSlot(bot, out var switchedSlot))
+            {
+                cd.NextSwitchTime = now + 2.5f;
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+                if (RealisticBotsClientPlugin.DebugLogging.Value)
+                {
+                    RealisticBotsClientPlugin.Log.LogInfo(
+                        $"No-mag reload fallback switched '{BotFleeController.GetLowerRole(bot)}' -> {switchedSlot}.");
+                }
+            }
+            else
+            {
+                BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+            }
+
             return;
         }
 
@@ -245,6 +256,10 @@ public sealed class BotReloadStressPatch : ModulePatch
     private sealed class ReloadStressState
     {
         public float NextAllowedTime;
+        public string LastWeaponId;
+        public int LastAmmoCount;
+        public float LoopWindowStart;
+        public int StaleReloadCount;
     }
 
     private static readonly System.Random Rng = new();
@@ -269,6 +284,47 @@ public sealed class BotReloadStressPatch : ModulePatch
             return;
         }
 
+        var now = Time.time;
+        var state = States.GetOrCreate(bot);
+
+        // Reload-loop breaker: if a bot keeps reloading the same dry/stale weapon >= 3 times in 14s
+        // without gaining ammo (or has no compatible ammo left for it), abort reload and switch to a loaded slot or disengage.
+        if (RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value && bot.WeaponManager?.IsReady == true)
+        {
+            var curWeapon = bot.WeaponManager.CurrentWeapon.AsIl2Cpp<Weapon>();
+            if (curWeapon != null)
+            {
+                var curAmmo = curWeapon.ChamberAmmoCount + curWeapon.GetCurrentMagazineCount();
+                var wpnId = curWeapon.Id ?? string.Empty;
+                var noCompatibleForCur = !BotWeaponScavenger.HasAmmoForWeapon(bot, curWeapon);
+
+                if (noCompatibleForCur)
+                {
+                    BreakDryReloadLoop(bot, __instance, "no compatible mags in rig/pockets");
+                    return;
+                }
+
+                if (wpnId == state.LastWeaponId && now - state.LoopWindowStart <= 14f && curAmmo <= state.LastAmmoCount && curAmmo == 0)
+                {
+                    state.StaleReloadCount++;
+                    if (state.StaleReloadCount >= 3)
+                    {
+                        state.StaleReloadCount = 0;
+                        state.LoopWindowStart = now;
+                        BreakDryReloadLoop(bot, __instance, "repeated dry reload loop");
+                        return;
+                    }
+                }
+                else
+                {
+                    state.LastWeaponId = wpnId;
+                    state.LastAmmoCount = curAmmo;
+                    state.LoopWindowStart = now;
+                    state.StaleReloadCount = curAmmo == 0 ? 1 : 0;
+                }
+            }
+        }
+
         BotVoiceMap.TrySpeak(bot, VoiceSituation.Reloading, 14f);
 
         if (!RealisticBotsClientPlugin.EnableCombatMorale.Value)
@@ -277,8 +333,6 @@ public sealed class BotReloadStressPatch : ModulePatch
         }
 
         // Prevent tube-fed shotguns / revolvers (which call Reload() per shell) from rolling tremor 5-6x per reload.
-        var now = Time.time;
-        var state = States.GetOrCreate(bot);
         if (now < state.NextAllowedTime)
         {
             return;
@@ -312,6 +366,33 @@ public sealed class BotReloadStressPatch : ModulePatch
         catch (Exception ex)
         {
             RealisticBotsClientPlugin.Log.LogWarning($"Failed reload stress tremor: {ex.Message}");
+        }
+    }
+
+    private static void BreakDryReloadLoop(BotOwner bot, BotReload reload, string reason)
+    {
+        try
+        {
+            reload.TryStopReload();
+            reload.NoAmmoForReloadCached = true;
+        }
+        catch
+        {
+            // Keep reload cancellation safe.
+        }
+
+        if (BotWeaponScavenger.TrySwitchToBestLoadedSlot(bot, out var switchedSlot))
+        {
+            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"Reload-loop breaker ({reason}) on '{BotFleeController.GetLowerRole(bot)}' -> switched to {switchedSlot}.");
+            }
+        }
+        else if (!BotFleeController.HasAnyAmmoLeft(bot, forceRefresh: true))
+        {
+            BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
         }
     }
 }

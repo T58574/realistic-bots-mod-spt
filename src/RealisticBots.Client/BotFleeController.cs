@@ -1351,21 +1351,41 @@ public static class BotFleeController
             }
         }
 
-        // Safety net 2: catch any dry bot whose vanilla AI parked it crouched in cover without calling TryChangeWeaponCauseNoAmmo.
+        // Safety net 2: catch any bot holding a completely dry firearm (0 in gun & 0 compatible mags in rig/pockets).
+        // - If another equipped slot HAS ammo (e.g. loaded sidearm in Holster), force an immediate weapon switch
+        //   instead of letting vanilla AI sit crouched aiming an empty 0/20 rifle!
+        // - If ALL equipped firearms are dry, trigger dry-bot survival / scavenging / melee rush.
         if (weaponReady
             && RealisticBotsClientPlugin.EnableOutOfAmmoPanic.Value
             && !state.IsDryDisengaged
-            && state.Intent != BotMoraleIntent.MeleeRush)
+            && state.Intent != BotMoraleIntent.MeleeRush
+            && bot.WeaponManager?.Selector?.IsChanging != true)
         {
             var hasFirearm = HasAnyFirearmEquipped(bot);
-            if (hasFirearm && !HasLoadedBulletsInCurrentWeapon(bot) && !HasAnyAmmoLeft(bot, forceRefresh: true))
+            if (hasFirearm && !HasLoadedBulletsInCurrentWeapon(bot))
             {
                 var curWeapon = bot.WeaponManager?.CurrentWeapon.AsIl2Cpp<EFT.InventoryLogic.Weapon>();
-                if (curWeapon == null
-                    || (curWeapon.ChamberAmmoCount == 0 && curWeapon.GetCurrentMagazineCount() == 0))
+                var curWeaponDry = curWeapon == null || !BotWeaponScavenger.HasAmmoForWeapon(bot, curWeapon);
+                if (curWeaponDry)
                 {
-                    BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
-                    return;
+                    if (HasAnyAmmoLeft(bot, forceRefresh: true))
+                    {
+                        if (now >= state.NextDryHandleTime && BotWeaponScavenger.TrySwitchToBestLoadedSlot(bot, out var switchedSlot))
+                        {
+                            state.NextDryHandleTime = now + 2.5f;
+                            BotVoiceMap.TrySpeak(bot, VoiceSituation.DrySwitchSidearm, 8f);
+                            if (RealisticBotsClientPlugin.DebugLogging.Value)
+                            {
+                                RealisticBotsClientPlugin.Log.LogInfo(
+                                    $"Dry held-weapon recovery on '{role}' -> switched to loaded {switchedSlot}.");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        BotNoAmmoSelectorPatch.HandleCompletelyDryBot(bot, bot.WeaponManager?.Selector);
+                        return;
+                    }
                 }
             }
         }

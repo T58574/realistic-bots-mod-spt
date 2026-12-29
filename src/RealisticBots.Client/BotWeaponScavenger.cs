@@ -610,14 +610,27 @@ public static class BotWeaponScavenger
             return false;
         }
 
+        var bestWeaponScore = 0;
         for (var i = 0; i < WeaponSlots.Length; i++)
         {
             var w = corpseEquipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
             if (w != null && IsWeaponLoaded(w))
             {
-                bestWeapon = w;
-                return true;
+                var totalAmmo = w.ChamberAmmoCount + w.GetCurrentMagazineCount() + CountCompatibleSpareAmmoOnCorpse(corpseEquipment, w);
+                // Prefer primary/rifle weapons over pistols when ammo is comparable, and strongly prefer weapons with spare mags.
+                var slotBonus = WeaponSlots[i] == EquipmentSlot.Holster ? 0 : 12;
+                var score = totalAmmo + slotBonus;
+                if (score > bestWeaponScore)
+                {
+                    bestWeaponScore = score;
+                    bestWeapon = w;
+                }
             }
+        }
+
+        if (bestWeapon != null)
+        {
+            return true;
         }
 
         if (botWeapons == null || botWeapons.Count == 0)
@@ -652,6 +665,42 @@ public static class BotWeaponScavenger
         }
 
         return false;
+    }
+
+    private static int CountCompatibleSpareAmmoOnCorpse(InventoryEquipment corpseEquipment, Weapon weapon)
+    {
+        var total = 0;
+        var magSlot = weapon.GetMagazineSlot();
+        var allowLoose = SupportsInternalOrChamberReload(weapon);
+        var cal = weapon.AmmoCaliber;
+
+        for (var i = 0; i < StorageSlots.Length; i++)
+        {
+            var container = corpseEquipment.GetSlot(StorageSlots[i])?.ContainedItem;
+            if (container == null)
+            {
+                continue;
+            }
+
+            foreach (var item in container.GetAllItems())
+            {
+                var mag = item.AsIl2Cpp<Magazine>();
+                if (mag != null && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag) && magSlot != null && magSlot.CheckCompatibility(mag))
+                {
+                    total += mag.Count;
+                }
+                else if (allowLoose)
+                {
+                    var ammo = item.AsIl2Cpp<Ammo>();
+                    if (ammo != null && IsLooseAmmo(ammo) && !string.IsNullOrEmpty(cal) && string.Equals(ammo.Caliber, cal, StringComparison.OrdinalIgnoreCase))
+                    {
+                        total += ammo.StackObjectsCount;
+                    }
+                }
+            }
+        }
+
+        return total;
     }
 
     public static bool IsTargetStillValid(ScavengeTarget target)
@@ -720,7 +769,8 @@ public static class BotWeaponScavenger
 
             if (target.TargetAmmoOrMag != null)
             {
-                return TryPickupItemToStorageAsync(invController, equipment, target.TargetAmmoOrMag, ok =>
+                // Always place scavenged magazines/combat ammo into TacticalVest/Pockets so EFT BotReload can use them.
+                return TryPickupItemToStorageAsync(invController, equipment, target.TargetAmmoOrMag, rigAndPocketsOnly: true, ok =>
                 {
                     if (ok && RealisticBotsClientPlugin.DebugLogging.Value && bot != null && !bot.IsDead)
                     {
@@ -958,19 +1008,40 @@ public static class BotWeaponScavenger
                     $"Bot '{role}' equipped loaded '{weapon.ShortName.Localized()}' into {slotId} ({target.Kind}).");
             }
 
-            // Clean up useless empty mags of old calibers, then grab up to 2 matching spare mags from corpse.
+            // Strict sequential async chain (zero overlapping InventoryController network transactions):
+            // 1) Drop empty & incompatible old-weapon magazines from rig/pockets to free reloadable space.
+            // 2) Pick up up to 3 strictly-compatible loaded spare mags (or loose ammo for internal-reload guns)
+            //    from the corpse directly into TacticalVest/Pockets (never Backpack, which BotReload ignores!).
+            // 3) Only AFTER all inventory transactions settle, refresh WeaponManager and switch hands.
+            void FinishScavenge()
+            {
+                if (bot != null && !bot.IsDead)
+                {
+                    RefreshAndSwitchWeapon(bot, slotId);
+                }
+
+                onComplete?.Invoke(true);
+            }
+
+            void GrabCorpseMagsThenFinish()
+            {
+                if (bot == null || bot.IsDead || target.Corpse == null)
+                {
+                    FinishScavenge();
+                    return;
+                }
+
+                GrabSpareMagsFromCorpseSequentiallyAsync(invController, equipment, target.Corpse, weapon, maxMags: 3, FinishScavenge);
+            }
+
             if (RealisticBotsClientPlugin.EnableSmartWeaponRotation.Value)
             {
-                DropUselessEmptyMags(invController, equipment, weapon, maxDrops: 2);
+                DropUselessMagsSequentiallyAsync(invController, equipment, maxDrops: 4, GrabCorpseMagsThenFinish);
             }
-
-            if (target.Corpse != null)
+            else
             {
-                GrabSpareMagsFromCorpseAsync(invController, equipment, target.Corpse, weapon, maxMags: 2);
+                GrabCorpseMagsThenFinish();
             }
-
-            RefreshAndSwitchWeapon(bot, slotId);
-            onComplete?.Invoke(true);
         });
     }
 
@@ -992,27 +1063,30 @@ public static class BotWeaponScavenger
         return true;
     }
 
-    private static void DropUselessEmptyMags(InventoryController invController, InventoryEquipment equipment, Weapon newWeapon, int maxDrops)
+    private static void DropUselessMagsSequentiallyAsync(
+        InventoryController invController,
+        InventoryEquipment equipment,
+        int maxDrops,
+        Action onDone)
     {
         try
         {
             var equipped = new List<Weapon>(3);
-            var calibers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < WeaponSlots.Length; i++)
             {
                 var w = equipment.GetSlot(WeaponSlots[i])?.ContainedItem.AsIl2Cpp<Weapon>();
                 if (w != null)
                 {
                     equipped.Add(w);
-                    if (!string.IsNullOrEmpty(w.AmmoCaliber))
-                    {
-                        calibers.Add(w.AmmoCaliber);
-                    }
                 }
             }
 
-            var toDrop = new List<Magazine>(maxDrops);
-            for (var i = 0; i < RigAndPocketSlots.Length && toDrop.Count < maxDrops; i++)
+            // Collect magazines in TacticalVest/Pockets that do NOT fit ANY currently equipped firearm
+            // (empty mags first, then obsolete non-empty mags from dropped weapons that would otherwise clog the rig).
+            var emptyIncompatible = new List<Magazine>(maxDrops);
+            var nonEmptyIncompatible = new List<Magazine>(maxDrops);
+
+            for (var i = 0; i < RigAndPocketSlots.Length; i++)
             {
                 var container = equipment.GetSlot(RigAndPocketSlots[i])?.ContainedItem;
                 if (container == null)
@@ -1023,48 +1097,100 @@ public static class BotWeaponScavenger
                 foreach (var item in container.GetAllItems())
                 {
                     var mag = item.AsIl2Cpp<Magazine>();
-                    if (mag != null && mag.Count == 0 && !IsMagazineSeatedInWeapon(mag) && !IsMagazineCompatibleWithAny(mag, equipped))
+                    if (mag == null || IsMagazineSeatedInWeapon(mag) || IsMagazineCompatibleWithAny(mag, equipped))
                     {
-                        toDrop.Add(mag);
-                        if (toDrop.Count >= maxDrops)
-                        {
-                            break;
-                        }
+                        continue;
+                    }
+
+                    if (mag.Count == 0)
+                    {
+                        emptyIncompatible.Add(mag);
+                    }
+                    else
+                    {
+                        nonEmptyIncompatible.Add(mag);
                     }
                 }
             }
 
-            for (var i = 0; i < toDrop.Count; i++)
+            var toDrop = new List<Item>(maxDrops);
+            for (var i = 0; i < emptyIncompatible.Count && toDrop.Count < maxDrops; i++)
             {
-                invController.ThrowItem(toDrop[i], true, null);
+                toDrop.Add(emptyIncompatible[i]);
             }
+
+            for (var i = 0; i < nonEmptyIncompatible.Count && toDrop.Count < maxDrops; i++)
+            {
+                toDrop.Add(nonEmptyIncompatible[i]);
+            }
+
+            if (toDrop.Count == 0)
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            ChainThrowItems(invController, toDrop, 0, onDone);
         }
         catch
         {
-            // Keep transaction stable.
+            onDone?.Invoke();
         }
     }
 
-    private static void GrabSpareMagsFromCorpseAsync(
+    private static void ChainThrowItems(InventoryController invController, List<Item> items, int index, Action onDone)
+    {
+        if (index >= items.Count)
+        {
+            onDone?.Invoke();
+            return;
+        }
+
+        var item = items[index];
+        if (item == null || item.CurrentAddress == null)
+        {
+            ChainThrowItems(invController, items, index + 1, onDone);
+            return;
+        }
+
+        try
+        {
+            invController.ThrowItem(item, true, _ =>
+            {
+                ChainThrowItems(invController, items, index + 1, onDone);
+            });
+        }
+        catch
+        {
+            ChainThrowItems(invController, items, index + 1, onDone);
+        }
+    }
+
+    private static void GrabSpareMagsFromCorpseSequentiallyAsync(
         InventoryController invController,
         InventoryEquipment botEquipment,
         Corpse corpse,
         Weapon weapon,
-        int maxMags)
+        int maxMags,
+        Action onDone)
     {
         try
         {
             var corpseEquipment = corpse?.ItemOwner?.RootItem.AsIl2Cpp<InventoryEquipment>();
             if (corpseEquipment == null)
             {
+                onDone?.Invoke();
                 return;
             }
 
             var magSlot = weapon.GetMagazineSlot();
+            var allowLoose = SupportsInternalOrChamberReload(weapon);
             var cal = weapon.AmmoCaliber;
-            var toGrab = new List<Item>(maxMags);
 
-            for (var i = 0; i < StorageSlots.Length && toGrab.Count < maxMags; i++)
+            var compatibleMags = new List<Magazine>(6);
+            var compatibleLoose = new List<Ammo>(4);
+
+            for (var i = 0; i < StorageSlots.Length; i++)
             {
                 var container = corpseEquipment.GetSlot(StorageSlots[i])?.ContainedItem;
                 if (container == null)
@@ -1075,47 +1201,83 @@ public static class BotWeaponScavenger
                 foreach (var item in container.GetAllItems())
                 {
                     var mag = item.AsIl2Cpp<Magazine>();
-                    if (mag != null && mag.Count > 0)
+                    if (mag != null && mag.Count > 0 && !IsMagazineSeatedInWeapon(mag))
                     {
-                        var lastAmmo = mag.Cartridges?.Last.AsIl2Cpp<Ammo>();
-                        if ((magSlot != null && magSlot.CheckCompatibility(mag))
-                            || (!string.IsNullOrEmpty(cal) && lastAmmo != null && string.Equals(lastAmmo.Caliber, cal, StringComparison.OrdinalIgnoreCase)))
+                        // Strict mag-slot compatibility ONLY (never match solely by caliber, e.g. VSS != 9A-91, SR-1MP != SR-2M).
+                        if (magSlot != null && magSlot.CheckCompatibility(mag))
                         {
-                            toGrab.Add(mag);
-                            if (toGrab.Count >= maxMags)
-                            {
-                                break;
-                            }
+                            compatibleMags.Add(mag);
+                        }
+                    }
+                    else if (allowLoose)
+                    {
+                        var ammo = item.AsIl2Cpp<Ammo>();
+                        if (ammo != null && IsLooseAmmo(ammo) && !string.IsNullOrEmpty(cal)
+                            && string.Equals(ammo.Caliber, cal, StringComparison.OrdinalIgnoreCase))
+                        {
+                            compatibleLoose.Add(ammo);
                         }
                     }
                 }
             }
 
-            ChainPickupItems(invController, botEquipment, toGrab, 0);
+            // Prefer fullest magazines first.
+            compatibleMags.Sort((a, b) => b.Count.CompareTo(a.Count));
+
+            var toGrab = new List<Item>(maxMags + 2);
+            for (var i = 0; i < compatibleMags.Count && toGrab.Count < maxMags; i++)
+            {
+                toGrab.Add(compatibleMags[i]);
+            }
+
+            if (allowLoose)
+            {
+                compatibleLoose.Sort((a, b) => b.StackObjectsCount.CompareTo(a.StackObjectsCount));
+                var maxLoose = Math.Min(2, compatibleLoose.Count);
+                for (var i = 0; i < maxLoose; i++)
+                {
+                    toGrab.Add(compatibleLoose[i]);
+                }
+            }
+
+            if (toGrab.Count == 0)
+            {
+                onDone?.Invoke();
+                return;
+            }
+
+            ChainPickupItems(invController, botEquipment, toGrab, 0, rigAndPocketsOnly: true, onDone);
         }
         catch
         {
-            // Ignore spare mag grab errors.
+            onDone?.Invoke();
         }
     }
 
-    private static void ChainPickupItems(InventoryController invController, InventoryEquipment botEquipment, List<Item> items, int index)
+    private static void ChainPickupItems(
+        InventoryController invController,
+        InventoryEquipment botEquipment,
+        List<Item> items,
+        int index,
+        bool rigAndPocketsOnly,
+        Action onDone)
     {
         if (index >= items.Count)
         {
+            onDone?.Invoke();
             return;
         }
 
         var item = items[index];
         if (item == null || item.CurrentAddress == null)
         {
-            ChainPickupItems(invController, botEquipment, items, index + 1);
+            ChainPickupItems(invController, botEquipment, items, index + 1, rigAndPocketsOnly, onDone);
             return;
         }
 
-        TryPickupItemToStorageAsync(invController, botEquipment, item, _ =>
+        TryPickupItemToStorageAsync(invController, botEquipment, item, rigAndPocketsOnly, _ =>
         {
-            ChainPickupItems(invController, botEquipment, items, index + 1);
+            ChainPickupItems(invController, botEquipment, items, index + 1, rigAndPocketsOnly, onDone);
         });
     }
 
@@ -1123,12 +1285,14 @@ public static class BotWeaponScavenger
         InventoryController invController,
         InventoryEquipment equipment,
         Item item,
+        bool rigAndPocketsOnly,
         Action<bool> onDone)
     {
-        var targets = new List<CompoundItem>(3);
-        for (var i = 0; i < StorageSlots.Length; i++)
+        var slotsToUse = rigAndPocketsOnly ? RigAndPocketSlots : StorageSlots;
+        var targets = new List<CompoundItem>(slotsToUse.Length);
+        for (var i = 0; i < slotsToUse.Length; i++)
         {
-            var container = equipment.GetSlot(StorageSlots[i])?.ContainedItem.AsIl2Cpp<CompoundItem>();
+            var container = equipment.GetSlot(slotsToUse[i])?.ContainedItem.AsIl2Cpp<CompoundItem>();
             if (container != null)
             {
                 targets.Add(container);
@@ -1158,6 +1322,71 @@ public static class BotWeaponScavenger
         return true;
     }
 
+    /// <summary>
+    /// Reliably switches a bot from a dry weapon to the best equipped firearm slot that actually has ammo
+    /// (FirstPrimary -> SecondPrimary -> Holster), refreshing WeaponManager/Selector caches and falling back
+    /// to native ChangeToSupport / ChangeToSecond / ChangeToMain when TryChangeToSlot returns false.
+    /// </summary>
+    public static bool TrySwitchToBestLoadedSlot(BotOwner bot, out EquipmentSlot switchedSlot)
+    {
+        switchedSlot = EquipmentSlot.FirstPrimaryWeapon;
+        if (bot == null || bot.IsDead)
+        {
+            return false;
+        }
+
+        var wm = bot.WeaponManager;
+        var selector = wm?.Selector;
+        if (wm == null || !wm.IsReady || selector == null || selector.IsChanging)
+        {
+            return false;
+        }
+
+        if (!TryFindBestLoadedWeaponSlot(bot, out var loadedSlot))
+        {
+            return false;
+        }
+
+        var handsItem = bot.GetPlayer?.HandsController?.Item;
+        var targetItem = bot.GetPlayer?.InventoryController?.Inventory?.Equipment?.GetSlot(loadedSlot)?.ContainedItem;
+        if (handsItem != null && targetItem != null && handsItem.Id == targetItem.Id)
+        {
+            switchedSlot = loadedSlot;
+            return false;
+        }
+
+        try
+        {
+            wm.UpdateWeaponsList();
+            selector.FindItemsInSlots(true);
+            selector.UpdateWeaponsList();
+
+            var changed = selector.TryChangeToSlot(loadedSlot, loadedSlot == EquipmentSlot.FirstPrimaryWeapon, null);
+            if (!changed)
+            {
+                changed = loadedSlot switch
+                {
+                    EquipmentSlot.Holster => selector.ChangeToSupport(),
+                    EquipmentSlot.SecondPrimaryWeapon => selector.ChangeToSecond(null),
+                    EquipmentSlot.FirstPrimaryWeapon => selector.ChangeToMain(),
+                    _ => false
+                };
+            }
+
+            if (changed)
+            {
+                switchedSlot = loadedSlot;
+                return true;
+            }
+        }
+        catch
+        {
+            // Keep selector safe under IL2CPP.
+        }
+
+        return false;
+    }
+
     private static void RefreshAndSwitchWeapon(BotOwner bot, EquipmentSlot slot)
     {
         try
@@ -1167,6 +1396,7 @@ public static class BotWeaponScavenger
             bot.WeaponManager?.UpdateWeaponsList();
             if (selector != null)
             {
+                selector.FindItemsInSlots(true);
                 selector.UpdateWeaponsList();
 
                 var handsItem = bot.GetPlayer?.HandsController?.Item;
@@ -1184,7 +1414,17 @@ public static class BotWeaponScavenger
 
                 if (!selector.TryChangeToSlot(slot, slot == EquipmentSlot.FirstPrimaryWeapon, null))
                 {
-                    selector.SetSlotItem((Action<Result<IHandsController>>)(res => selector.OnWeaponTaken(res)), true);
+                    var fallbackOk = slot switch
+                    {
+                        EquipmentSlot.Holster => selector.ChangeToSupport(),
+                        EquipmentSlot.SecondPrimaryWeapon => selector.ChangeToSecond(null),
+                        EquipmentSlot.FirstPrimaryWeapon => selector.ChangeToMain(),
+                        _ => false
+                    };
+                    if (!fallbackOk)
+                    {
+                        selector.SetSlotItem((Action<Result<IHandsController>>)(res => selector.OnWeaponTaken(res)), true);
+                    }
                 }
             }
         }

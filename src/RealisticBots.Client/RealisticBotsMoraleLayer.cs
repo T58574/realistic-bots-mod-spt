@@ -153,8 +153,8 @@ public sealed class RealisticBotsMoraleLogic : CustomLogic
 
         var now = Time.time;
 
-        // Safety timeout for any in-flight async inventory transaction (never stay stuck!).
-        if (_txInFlight && now - _txStartTime > 4.5f)
+        // Safety timeout for any in-flight async inventory transaction (allows sequential gun + mag cleanup + corpse mag pickup).
+        if (_txInFlight && now - _txStartTime > 8.5f)
         {
             _txInFlight = false;
         }
