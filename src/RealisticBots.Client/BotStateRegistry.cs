@@ -101,6 +101,7 @@ public static class BotStateRegistry
 
         BotCombatSoundTracker.Clear();
         BotFleeController.ResetRaid();
+        BotAiLimiter.ResetRaid();
     }
 }
 

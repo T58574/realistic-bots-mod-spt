@@ -150,6 +150,13 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
     internal static ConfigEntry<bool> EnableWallOcclusionHearing { get; private set; }
     internal static ConfigEntry<float> WallOcclusionMultiplier { get; private set; }
 
+    internal static ConfigEntry<bool> EnableAiLimiter { get; private set; }
+    internal static ConfigEntry<bool> AiLimiterWakeInScope { get; private set; }
+    internal static ConfigEntry<bool> AiLimiterSleepBosses { get; private set; }
+    internal static ConfigEntry<float> AiLimiterScavDistance { get; private set; }
+    internal static ConfigEntry<float> AiLimiterPmcDistance { get; private set; }
+    internal static ConfigEntry<int> AiLimiterMaxActiveBots { get; private set; }
+
     public override void Load()
     {
         Log = base.Log;
@@ -232,10 +239,20 @@ public sealed class RealisticBotsClientPlugin : BasePlugin
         EnableWallOcclusionHearing = Config.Bind("FairHearing", "EnableWallOcclusionHearing", true, "Attenuate bot hearing when solid terrain/walls block line of sight to the sound source.");
         WallOcclusionMultiplier = Config.Bind("FairHearing", "WallOcclusionMultiplier", 0.72f, new ConfigDescription("Additional multiplier applied when a wall blocks direct line of sight to the sound.", new AcceptableValueRange<float>(0.2f, 1.0f)));
 
+        EnableAiLimiter = Config.Bind("Performance - AI Limiter", "EnableAiLimiter", true, "Put distant bots to sleep (disables GameObject + AICore agent) to reclaim native Unity CPU (~15-25+ FPS). Automatically deferred if Fika or an external AI Limiter is installed.");
+        AiLimiterWakeInScope = Config.Bind("Performance - AI Limiter", "WakeInScope", true, "Immediately wake sleeping bots near your aim direction when looking through a magnified optic.");
+        AiLimiterSleepBosses = Config.Bind("Performance - AI Limiter", "SleepBosses", false, "Allow putting distant bosses and guards to sleep at PMC distance (default false so map bosses stay active).");
+        AiLimiterScavDistance = Config.Bind("Performance - AI Limiter", "ScavSleepDistanceOverride", 0f, new ConfigDescription("Override Scav sleep distance in meters (0 = automatic per-map: 175m mid maps, 225m open maps, disabled on Factory/Labs/Labyrinth).", new AcceptableValueRange<float>(0f, 600f)));
+        AiLimiterPmcDistance = Config.Bind("Performance - AI Limiter", "PmcSleepDistanceOverride", 0f, new ConfigDescription("Override PMC/Sniper sleep distance in meters (0 = automatic per-map: 275m mid maps, 340m open maps, disabled on Factory/Labs/Labyrinth).", new AcceptableValueRange<float>(0f, 800f)));
+        AiLimiterMaxActiveBots = Config.Bind("Performance - AI Limiter", "MaxActiveBotsCap", 0, new ConfigDescription("Optional hard cap on simultaneously active bots beyond 100m (0 = distance-only; sleeps farthest Scavs first).", new AcceptableValueRange<int>(0, 40)));
+
+        BotAiLimiter.RegisterHost(this);
+
         BrainManager.AddCustomLayer(typeof(RealisticBotsMoraleLayer), SupportedBrains, MoraleLayerPriority);
         BrainManager.AddCustomLayer(typeof(RealisticBotsTacticalRoamLayer), RoamBrains, TacticalRoamLayerPriority);
 
         EnablePatch(new BotRaidResetPatch());
+        EnablePatch(new BotAiLimiterBeforeDeathPatch());
         EnablePatch(new DisableKollontayMisfirePatch());
         EnablePatch(new LookSensorSafetyPatch());
         EnablePatch(new BotGearVisionPatch());

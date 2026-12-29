@@ -447,6 +447,11 @@ public static class BotFleeController
                     continue;
                 }
 
+                if (existing.IsDead || BotAiLimiter.IsBotAsleep(existing))
+                {
+                    continue;
+                }
+
                 snapshot.Add(existing);
             }
 
@@ -475,6 +480,11 @@ public static class BotFleeController
                 if (!ActiveBots[i].TryGetTarget(out var existing) || existing == null || existing.IsDead)
                 {
                     ActiveBots.RemoveAt(i);
+                    continue;
+                }
+
+                if (existing.IsDead || BotAiLimiter.IsBotAsleep(existing))
+                {
                     continue;
                 }
 
@@ -1237,7 +1247,7 @@ public static class BotFleeController
     /// </summary>
     public static void TickBot(BotOwner bot)
     {
-        if (bot == null || bot.IsDead)
+        if (bot == null || bot.IsDead || BotAiLimiter.IsBotAsleep(bot))
         {
             return;
         }

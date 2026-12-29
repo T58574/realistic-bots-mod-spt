@@ -18,6 +18,7 @@ public static class ModCompatibility
     public static bool IsOrbitInstalled { get; private set; }
     public static bool IsQuestingBotsInstalled { get; private set; }
     public static bool IsSainInstalled { get; private set; }
+    public static bool IsExternalAiLimiterInstalled { get; private set; }
 
     private static bool _scannedAfterLoad;
     private static string _lastLoggedSummary;
@@ -43,6 +44,7 @@ public static class ModCompatibility
                 var foundOrbit = false;
                 var foundQuesting = false;
                 var foundSain = false;
+                var foundExternalLimiter = false;
 
                 foreach (var kv in plugins)
                 {
@@ -73,12 +75,20 @@ public static class ModCompatibility
                     {
                         foundSain = true;
                     }
+
+                    if (guid.IndexOf("ailimit", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("AI Limit", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("AILimit", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        foundExternalLimiter = true;
+                    }
                 }
 
                 IsFikaInstalled = foundFika;
                 IsOrbitInstalled = foundOrbit;
                 IsQuestingBotsInstalled = foundQuesting;
                 IsSainInstalled = foundSain;
+                IsExternalAiLimiterInstalled = foundExternalLimiter;
                 _scannedAfterLoad = true;
             }
         }
@@ -133,6 +143,12 @@ public static class ModCompatibility
         RealisticBotsClientPlugin.EnablePlugin != null
         && RealisticBotsClientPlugin.EnablePlugin.Value
         && (!AutoCompat || !IsFikaRemoteClient());
+
+    public static bool AllowAiLimiter =>
+        ShouldRunBotAi
+        && RealisticBotsClientPlugin.EnableAiLimiter != null
+        && RealisticBotsClientPlugin.EnableAiLimiter.Value
+        && (!AutoCompat || (!IsFikaInstalled && !IsExternalAiLimiterInstalled));
 
     public static bool AllowTacticalRoam =>
         ShouldRunBotAi
@@ -297,6 +313,11 @@ public static class ModCompatibility
         if (IsSainInstalled)
         {
             detected.Add("SAIN (TacticalRoam, FairHearing, VoiceChatter/Banter & TurnLimit deferred)");
+        }
+
+        if (IsExternalAiLimiterInstalled)
+        {
+            detected.Add("External AI Limiter (built-in AiLimiter deferred)");
         }
 
         if (detected.Count == 0)
