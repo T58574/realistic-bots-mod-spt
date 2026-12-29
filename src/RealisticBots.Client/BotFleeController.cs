@@ -1523,7 +1523,7 @@ public static class BotFleeController
             return;
         }
 
-        // Crippled / limping / heavy-bleed survival monitor (instead of limping around groaning forever!).
+        // Crippled / limping / heavy-bleed / combat-stim survival monitor.
         if (RealisticBotsClientPlugin.EnableCrippledSurvival.Value && now >= state.NextMedCheckTime)
         {
             state.NextMedCheckTime = now + 4.5f;
@@ -1534,7 +1534,42 @@ public static class BotFleeController
                 state.IsCrippledDisengaged = false;
             }
 
-            if (med.NeedsMedicalAttention && !IsMeleeRushRole(role))
+            if (IsMeleeRushRole(role))
+            {
+                // Melee bosses (Tagilla/Killa/Kolontay) pop combat stimulators (Propital/Zagustin/eTG-c) right in combat
+                // when wounded/bleeding instead of dying with unused stims, and heal/cure bleeds once calm out of combat.
+                var needsBossStim = med.HpRatio < 0.72f || med.HasHeavyBleed || med.HasLightBleed || med.NeedsPainkiller;
+                if (needsBossStim && now >= state.NextHealTime)
+                {
+                    var stims = bot.Medecine?.Stimulators;
+                    if (stims != null && stims.CanUseNow() && bot.WeaponManager?.Reload?.Reloading != true)
+                    {
+                        try
+                        {
+                            stims.TryApply(true, null, null);
+                            state.NextHealTime = now + 12f;
+                            BotMedSurvivalHelper.InvalidateMedicalCache(bot);
+                            if (RealisticBotsClientPlugin.DebugLogging.Value)
+                            {
+                                RealisticBotsClientPlugin.Log.LogInfo(
+                                    $"Boss '{role}' popped combat stim (hp={med.HpRatio:P0}, hb={med.HasHeavyBleed}, bl={med.HasBlackedLeg}).");
+                            }
+                        }
+                        catch
+                        {
+                            // Keep boss tick safe.
+                        }
+                    }
+                    else if (!hasEnemy && now - state.LastCombatTime >= 6f && med.NeedsMedicalAttention)
+                    {
+                        if (TryHandleMedicalNeed(bot, state, med, role))
+                        {
+                            return;
+                        }
+                    }
+                }
+            }
+            else if (med.NeedsMedicalAttention)
             {
                 if (TryHandleMedicalNeed(bot, state, med, role))
                 {
@@ -1545,6 +1580,28 @@ public static class BotFleeController
 
         // Calm post-combat behaviors (only when genuinely out of combat, healthy, and armed).
         var calmDuration = now - state.LastCombatTime;
+        // Bots reduced to a sidearm (primary rifle missing/dry) search nearby corpses for a loaded rifle much sooner (5s calm, 26m radius)!
+        var onSidearmOnly = !hasEnemy && calmDuration >= 5f && !state.IsDryDisengaged && !state.IsCrippledDisengaged
+            && bot.WeaponManager?.Selector?.LastEquipmentSlot == EFT.InventoryLogic.EquipmentSlot.Holster;
+        if (onSidearmOnly
+            && ModCompatibility.AllowCombatGearUpgrade
+            && now >= state.NextUpgradeCheckTime
+            && BotWeaponScavenger.TryFindCombatUpgradeTarget(bot, 26f, state.FailedScavengeIds, out var sidearmUpgrade))
+        {
+            state.NextUpgradeCheckTime = now + 14f;
+            state.ScavengeTarget = sidearmUpgrade;
+            state.Intent = BotMoraleIntent.CombatUpgrade;
+            state.IntentUntil = now + 18f;
+            state.TargetPos = sidearmUpgrade.NavPos;
+            if (RealisticBotsClientPlugin.DebugLogging.Value)
+            {
+                RealisticBotsClientPlugin.Log.LogInfo(
+                    $"BigBrain intent [CombatUpgrade] (sidearm -> rifle, {Vector3.Distance(bot.Position, sidearmUpgrade.NavPos):0.0}m) on '{role}'.");
+            }
+
+            return;
+        }
+
         if (!hasEnemy && calmDuration >= 15f && !state.IsDryDisengaged && !state.IsCrippledDisengaged)
         {
             // 1. Tactical magazine repacking (only when truly calm >=18s and no enemies nearby; short 6s cap).

@@ -466,12 +466,18 @@ public static class BotWeaponScavenger
         var currentArmorClass = currentArmor != null ? GetMaxArmorClass(currentArmor) : 0;
 
         var primary = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
+        var secondary = equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
         var role = BotFleeController.GetLowerRole(bot);
         var isWeakScavGun = BotFleeController.IsCowardRole(role)
             && role is not ("marksman" or "bossboarsniper")
             && (primary == null || primary.GetMaxMagazineCount() <= 10);
 
-        if (!needsArmorUpgrade && !isWeakScavGun)
+        // Any PMC/Raider/Scav whose primary & secondary rifles are missing or completely dry
+        // (forced down to a Holster pistol!) should aggressively scavenge a loaded corpse rifle!
+        var reducedToSidearm = (primary == null || !HasAmmoForWeapon(bot, primary))
+            && (secondary == null || !HasAmmoForWeapon(bot, secondary));
+
+        if (!needsArmorUpgrade && !isWeakScavGun && !reducedToSidearm)
         {
             return false;
         }
@@ -529,12 +535,14 @@ public static class BotWeaponScavenger
                 }
             }
 
-            if (isWeakScavGun)
+            if (isWeakScavGun || reducedToSidearm)
             {
-                var corpseGun = corpseEq.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
+                var minMagCap = reducedToSidearm ? 10 : 20;
+                var corpseGun = corpseEq.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>()
+                    ?? corpseEq.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem.AsIl2Cpp<Weapon>();
                 if (corpseGun != null
                     && IsWeaponLoaded(corpseGun)
-                    && corpseGun.GetMaxMagazineCount() >= 20
+                    && corpseGun.GetMaxMagazineCount() >= minMagCap
                     && NavMesh.SamplePosition(entry.Position, out var navHit, 4f, NavMesh.AllAreas))
                 {
                     bestDistSq = dSq;

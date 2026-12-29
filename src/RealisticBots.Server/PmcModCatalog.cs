@@ -428,6 +428,71 @@ public sealed class PmcModCatalog
         {
             EnsureFlashlightOnWeapon(botItems, primaryWeapon, items, catalog, ctx.Faction, ctx.IsNightRaid, rng);
         }
+
+        // 4. Sanitize accidental duplicate primary optics (e.g. AS VAL/VSS rolling both dovetail optic + rail mount optic).
+        if (primaryWeapon is not null)
+        {
+            RemoveDuplicatePrimaryOptics(botItems, primaryWeapon, items, catalog);
+        }
+    }
+
+    private static void RemoveDuplicatePrimaryOptics(
+        List<Item> botItems,
+        Item primaryWeapon,
+        IDictionary<MongoId, TemplateItem> items,
+        PmcModCatalog catalog)
+    {
+        var weaponTree = CollectSubtree(botItems, primaryWeapon.Id.ToString());
+        var primaryOptics = new List<Item>(3);
+        var byId = new Dictionary<string, Item>(weaponTree.Count, StringComparer.Ordinal);
+        foreach (var it in weaponTree)
+        {
+            byId[it.Id.ToString()] = it;
+        }
+
+        foreach (var it in weaponTree)
+        {
+            if (it.Id == primaryWeapon.Id) continue;
+            var isOptic = catalog.OneXOptics.Contains(it.Template)
+                || catalog.MagnifiedOptics.Contains(it.Template)
+                || catalog.AllThermalScopes.Contains(it.Template);
+            if (!isOptic) continue;
+
+            // Keep legitimate backup/piggyback/canted optics (e.g. RMR on top of ACOG/Bravo4 or MPR45 canted mount).
+            if (!string.IsNullOrEmpty(it.ParentId) && byId.TryGetValue(it.ParentId, out var parent))
+            {
+                var parentIsOptic = catalog.OneXOptics.Contains(parent.Template)
+                    || catalog.MagnifiedOptics.Contains(parent.Template)
+                    || catalog.AllThermalScopes.Contains(parent.Template);
+                if (parentIsOptic) continue;
+
+                if (items.TryGetValue(parent.Template, out var pTpl)
+                    && pTpl.Name is not null
+                    && pTpl.Name.Contains("mpr45", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+
+            primaryOptics.Add(it);
+        }
+
+        if (primaryOptics.Count <= 1) return;
+
+        // Keep the highest-value optic (thermal > magnified > 1x) and remove extra overlapping primary optics.
+        var keep = primaryOptics
+            .OrderByDescending(o => catalog.AllThermalScopes.Contains(o.Template) ? 3
+                : (catalog.MagnifiedOptics.Contains(o.Template) ? 2 : 1))
+            .First();
+
+        foreach (var dup in primaryOptics)
+        {
+            if (dup.Id == keep.Id) continue;
+            foreach (var s in CollectSubtree(botItems, dup.Id.ToString()))
+            {
+                botItems.Remove(s);
+            }
+        }
     }
 
     private static bool TryAttachThermalToWeapon(
