@@ -374,14 +374,9 @@ public class RealisticBotsPatcher(
         if (!mainConfig.DryRun)
         {
             var modCatalog = PmcArchetypeRuntime.ModCatalog ?? PmcModCatalog.BuildFromItems(templateTable.Items);
-            var donorBotTypes = new List<BotType>(5);
-            foreach (var donorRole in new[] { "bear", "usec", "pmcbot", "bosskilla", "bossgluhar" })
-            {
-                if (botTable.Types.TryGetValue(donorRole, out var donor) && donor is not null)
-                {
-                    donorBotTypes.Add(donor);
-                }
-            }
+            var donorBotTypes = CollectDonorBotTypes(
+                "pmcbear", "pmcusec", "pmcbot", "exusec",
+                "bosskilla", "bossgluhar", "bossboar", "bosskolontay");
 
             foreach (var (canonicalRole, roleCfg) in bossConfig.Bosses)
             {
@@ -556,6 +551,20 @@ public class RealisticBotsPatcher(
         return false;
     }
 
+    private List<BotType> CollectDonorBotTypes(params string[] donorRoles)
+    {
+        var donors = new List<BotType>(donorRoles.Length);
+        foreach (var donorRole in donorRoles)
+        {
+            if (botTable.Types.TryGetValue(donorRole, out var donor) && donor is not null)
+            {
+                donors.Add(donor);
+            }
+        }
+
+        return donors;
+    }
+
     private int SeedWeaponPresetsForPmcs(PmcArchetypesConfig archConfig)
     {
         var weaponIds = PmcArchetypeEngine.CollectAllConfiguredWeaponIds(archConfig);
@@ -573,16 +582,25 @@ public class RealisticBotsPatcher(
             }
         }
 
+        var donorBotTypes = CollectDonorBotTypes(
+            "pmcbear", "pmcusec", "pmcbot", "exusec",
+            "bossknight", "followerbirdeye", "followerbigpipe",
+            "bossboar", "bossboarsniper", "bossgluhar", "bosskilla",
+            "bosskolontay", "bosssanitar", "bosswedge",
+            "marksman", "assault", "blackdivision");
+
         var totalLinks = 0;
         foreach (var role in new[] { "pmcbear", "pmcusec" })
         {
             if (botTable.Types.TryGetValue(role, out var botType) && botType is not null)
             {
+                totalLinks += BossArchetypeEngine.SeedWeaponModsFromDonorBots(botType, validWeaponIds, donorBotTypes);
                 totalLinks += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
                 totalLinks += PmcArchetypeEngine.SeedRequiredModsIntoBotType(
                     botType,
                     validWeaponIds,
                     tpl => modPoolService.GetRequiredModsForWeaponSlot(tpl));
+                totalLinks += PmcArchetypeEngine.SeedPmcArmorAndHelmetDefaults(botType, archConfig, templateTable.Items);
             }
         }
 

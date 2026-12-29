@@ -563,10 +563,16 @@ public class BotPatchEngineTests
         var cfg = new RealisticBotsConfig { EnablePmcDifficultyTierSpread = true };
 
         var updated = BotPatchEngine.ApplyPmcDifficultyTierSpread(bots, cfg);
-        Assert.Equal(3, updated);
-        Assert.True(pmc.BotDifficulty["easy"].Aiming.FirstContactAddSec > pmc.BotDifficulty["impossible"].Aiming.FirstContactAddSec);
-        Assert.True(pmc.BotDifficulty["easy"].Core.AccuratySpeed > pmc.BotDifficulty["impossible"].Core.AccuratySpeed);
-        Assert.True(pmc.BotDifficulty["easy"].Move.BaseRotateSpeed < pmc.BotDifficulty["impossible"].Move.BaseRotateSpeed);
+        Assert.Equal(4, updated);
+        Assert.True(pmc.BotDifficulty["easy"].Aiming.FirstContactAddSec > pmc.BotDifficulty["normal"].Aiming.FirstContactAddSec);
+        Assert.True(pmc.BotDifficulty["normal"].Aiming.FirstContactAddSec > pmc.BotDifficulty["hard"].Aiming.FirstContactAddSec);
+        Assert.True(pmc.BotDifficulty["hard"].Aiming.FirstContactAddSec > pmc.BotDifficulty["impossible"].Aiming.FirstContactAddSec);
+        Assert.True(pmc.BotDifficulty["easy"].Core.AccuratySpeed > pmc.BotDifficulty["normal"].Core.AccuratySpeed);
+        Assert.True(pmc.BotDifficulty["normal"].Core.AccuratySpeed > pmc.BotDifficulty["hard"].Core.AccuratySpeed);
+        Assert.True(pmc.BotDifficulty["hard"].Core.AccuratySpeed > pmc.BotDifficulty["impossible"].Core.AccuratySpeed);
+        Assert.True(pmc.BotDifficulty["easy"].Move.BaseRotateSpeed < pmc.BotDifficulty["normal"].Move.BaseRotateSpeed);
+        Assert.True(pmc.BotDifficulty["normal"].Move.BaseRotateSpeed < pmc.BotDifficulty["hard"].Move.BaseRotateSpeed);
+        Assert.True(pmc.BotDifficulty["hard"].Move.BaseRotateSpeed < pmc.BotDifficulty["impossible"].Move.BaseRotateSpeed);
     }
 
     [Fact]

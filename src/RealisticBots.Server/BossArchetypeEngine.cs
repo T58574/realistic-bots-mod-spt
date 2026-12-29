@@ -179,22 +179,22 @@ public static class BossArchetypeEngine
 
     private static readonly string[] ArmorPlateAndInsertSlots =
     [
-        "Front_plate",
-        "Back_plate",
-        "Left_side_plate",
-        "Right_side_plate",
-        "Soft_armor_front",
-        "Soft_armor_back",
-        "Soft_armor_left",
-        "Soft_armor_right",
-        "Groin",
-        "Groin_back",
-        "Collar",
-        "Shoulder_l",
-        "Shoulder_r",
-        "Helmet_top",
-        "Helmet_back",
-        "Helmet_ears",
+        "front_plate",
+        "back_plate",
+        "left_side_plate",
+        "right_side_plate",
+        "soft_armor_front",
+        "soft_armor_back",
+        "soft_armor_left",
+        "soft_armor_right",
+        "groin",
+        "groin_back",
+        "collar",
+        "shoulder_l",
+        "shoulder_r",
+        "helmet_top",
+        "helmet_back",
+        "helmet_ears",
         "mod_equipment",
         "mod_equipment_000",
         "mod_equipment_001"
@@ -395,9 +395,9 @@ public static class BossArchetypeEngine
             foreach (var (slotName, modIds) in slotMap)
             {
                 if (string.IsNullOrWhiteSpace(slotName) || modIds is null || modIds.Count == 0) continue;
+                // Keep camora_* revolver cylinder slots intact; only skip magazine cartridges and chamber rounds.
                 if (slotName.Equals("cartridges", StringComparison.OrdinalIgnoreCase)
-                    || slotName.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase)
-                    || slotName.StartsWith("camora_", StringComparison.OrdinalIgnoreCase))
+                    || slotName.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -484,6 +484,35 @@ public static class BossArchetypeEngine
         IDictionary<MongoId, TemplateItem> templateItems)
     {
         botType.BotInventory.Mods ??= new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>();
+        var added = SeedBossEquipmentModsIntoPool(botType.BotInventory.Mods, roleCfg, templateItems);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    added += SeedBossEquipmentModsIntoPool(variantMods, roleCfg, templateItems);
+                }
+            }
+        }
+
+        // Ensure armor plates, inserts, and face shields have 100% spawn chance on this boss (lowercase SPT 5.0 keys).
+        botType.BotChances.EquipmentModsChances ??= new Dictionary<string, double>();
+        botType.BotChances.WeaponModsChances ??= new Dictionary<string, double>();
+        foreach (var slotName in ArmorPlateAndInsertSlots)
+        {
+            botType.BotChances.EquipmentModsChances[slotName] = 100;
+        }
+
+        return added;
+    }
+
+    private static int SeedBossEquipmentModsIntoPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> mods,
+        BossRoleConfig roleCfg,
+        IDictionary<MongoId, TemplateItem> templateItems)
+    {
         var added = 0;
 
         var equipIds = CollectAllEquipmentIds(roleCfg);
@@ -500,10 +529,10 @@ public static class BossArchetypeEngine
                 continue;
             }
 
-            if (!botType.BotInventory.Mods.TryGetValue(eqTpl, out var slotMap))
+            if (!mods.TryGetValue(eqTpl, out var slotMap))
             {
                 slotMap = new Dictionary<string, HashSet<MongoId>>();
-                botType.BotInventory.Mods[eqTpl] = slotMap;
+                mods[eqTpl] = slotMap;
             }
 
             foreach (var slot in template.Properties.Slots)
@@ -560,10 +589,10 @@ public static class BossArchetypeEngine
             }
 
             var parentTpl = new MongoId(rawParent);
-            if (!botType.BotInventory.Mods.TryGetValue(parentTpl, out var slotMap))
+            if (!mods.TryGetValue(parentTpl, out var slotMap))
             {
                 slotMap = new Dictionary<string, HashSet<MongoId>>();
-                botType.BotInventory.Mods[parentTpl] = slotMap;
+                mods[parentTpl] = slotMap;
             }
 
             foreach (var (slotName, modIds) in slots)
@@ -583,14 +612,6 @@ public static class BossArchetypeEngine
                     added += forcedSet.Count;
                 }
             }
-        }
-
-        // Ensure armor plates, inserts, and face shields have 100% spawn chance on this boss.
-        botType.BotChances.EquipmentModsChances ??= new Dictionary<string, double>();
-        botType.BotChances.WeaponModsChances ??= new Dictionary<string, double>();
-        foreach (var slotName in ArmorPlateAndInsertSlots)
-        {
-            botType.BotChances.EquipmentModsChances[slotName] = 100;
         }
 
         return added;
@@ -728,59 +749,35 @@ public static class BossArchetypeEngine
             }
         }
 
-        // 5. Generous spare magazines, grenades, and medical pools in rig/pockets.
+        // 5. Generous spare magazines & grenades; zero vanilla Healing/Drugs/Stims so PmcGuaranteedKitLootPatch
+        //    injects exact archetype meds/stims cleanly without double-spawning or overflowing pockets/rigs.
         var genItems = botTemplate.BotGeneration?.Items;
         if (genItems is not null)
         {
             genItems.Magazines = BuildUniformRangeGen(spec.PrimaryMagazines.Min, spec.PrimaryMagazines.Max);
             genItems.Grenades = BuildUniformRangeGen(spec.GrenadeCount.Min, spec.GrenadeCount.Max);
-            if (spec.Medkits.Count > 0)
-            {
-                genItems.Healing = BuildUniformRangeGen(1, 2);
-            }
-
-            if (spec.Tourniquets.Count > 0)
-            {
-                genItems.Drugs = BuildUniformRangeGen(1, 1);
-            }
-
-            if (spec.Stims.Count > 0)
-            {
-                genItems.Stims = BuildUniformRangeGen(spec.StimCount.Min, spec.StimCount.Max);
-            }
+            genItems.Healing = BuildUniformRangeGen(0, 0);
+            genItems.Drugs = BuildUniformRangeGen(0, 0);
+            genItems.Stims = BuildUniformRangeGen(0, 0);
         }
 
-        if (botTemplate.BotInventory.Items is not null)
+        if (botTemplate.BotInventory.Items is not null && spec.Grenades.Count > 0)
         {
-            var pocketAndRigPool = new Dictionary<MongoId, double>();
+            // Keep existing pocket/vest valuables (e.g. Factory keys) intact while ensuring grenade pools are populated.
+            botTemplate.BotInventory.Items.TacticalVest ??= new Dictionary<MongoId, double>();
+            botTemplate.BotInventory.Items.Pockets ??= new Dictionary<MongoId, double>();
             foreach (var raw in spec.Grenades)
             {
-                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
-            }
-
-            foreach (var raw in spec.Medkits)
-            {
-                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
-            }
-
-            foreach (var raw in spec.Tourniquets)
-            {
-                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 2;
-            }
-
-            foreach (var raw in spec.Stims)
-            {
-                if (MongoId.IsValidMongoId(raw)) pocketAndRigPool[new MongoId(raw)] = 1;
-            }
-
-            if (pocketAndRigPool.Count > 0)
-            {
-                botTemplate.BotInventory.Items.TacticalVest = new Dictionary<MongoId, double>(pocketAndRigPool);
-                botTemplate.BotInventory.Items.Pockets = new Dictionary<MongoId, double>(pocketAndRigPool);
+                if (MongoId.IsValidMongoId(raw))
+                {
+                    var gid = new MongoId(raw);
+                    botTemplate.BotInventory.Items.TacticalVest[gid] = 2;
+                    botTemplate.BotInventory.Items.Pockets[gid] = 2;
+                }
             }
         }
 
-        // 6. CQB weapon mod chances (1x optics, lights, rails/mounts, suppressors, guaranteed helmet visor & plates).
+        // 6. CQB weapon mod chances (1x optics, lights, rails/mounts, LMG slots, suppressors, guaranteed helmet visor & plates).
         var wpnChances = botTemplate.BotChances.WeaponModsChances;
         wpnChances["mod_scope"] = spec.OpticChancePercent;
         wpnChances["mod_scope_000"] = spec.OpticChancePercent;
@@ -801,11 +798,17 @@ public static class BossArchetypeEngine
         wpnChances["mod_sight_rear"] = 100;
         wpnChances["mod_charge"] = 85;
         wpnChances["mod_muzzle"] = 100;
+        wpnChances["mod_muzzle_000"] = 100;
+        wpnChances["mod_muzzle_001"] = 100;
+        wpnChances["mod_silencer"] = spec.SuppressorChancePercent;
         wpnChances["mod_foregrip"] = 85;
+        wpnChances["mod_bipod"] = 85;
+        wpnChances["mod_barrel"] = 100;
         wpnChances["mod_stock"] = 100;
         wpnChances["mod_stock_000"] = 100;
         wpnChances["mod_stock_akms"] = 100;
         wpnChances["mod_pistol_grip"] = 100;
+        wpnChances["mod_pistolgrip"] = 100;
         wpnChances["mod_magazine"] = 100;
 
         botTemplate.BotChances.EquipmentModsChances ??= new Dictionary<string, double>();
@@ -814,10 +817,12 @@ public static class BossArchetypeEngine
             botTemplate.BotChances.EquipmentModsChances[slotName] = 100;
         }
 
-        // Keep CQB sights 1x-only if modCatalog is available so Tagilla doesn't mount a 4x scope on Factory.
-        if (spec.IsCqb && modCatalog is not null && botTemplate.BotInventory.Mods is not null)
+        // Keep CQB sights 1x-only (NEVER leave thermal or magnified scopes on daytime Factory bosses!)
+        // and honor SuppressorChancePercent cleanly when modCatalog is available.
+        if (modCatalog is not null && botTemplate.BotInventory.Mods is not null)
         {
-            var cqbMods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>(botTemplate.BotInventory.Mods.Count);
+            var wantSuppressor = spec.SuppressorChancePercent > 0 && rng.Next(100) < spec.SuppressorChancePercent;
+            var filteredMods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>(botTemplate.BotInventory.Mods.Count);
             foreach (var (parentId, slotMap) in botTemplate.BotInventory.Mods)
             {
                 var clonedSlots = new Dictionary<string, HashSet<MongoId>>(slotMap.Count);
@@ -825,8 +830,36 @@ public static class BossArchetypeEngine
                 {
                     if (slotName.StartsWith("mod_scope", StringComparison.OrdinalIgnoreCase))
                     {
-                        var filtered = modSet.Where(id => modCatalog.OneXOptics.Contains(id)).ToHashSet();
-                        clonedSlots[slotName] = filtered.Count > 0 ? filtered : new HashSet<MongoId>(modSet);
+                        if (spec.IsCqb)
+                        {
+                            var oneX = modSet.Where(id => modCatalog.OneXOptics.Contains(id)).ToHashSet();
+                            if (oneX.Count > 0)
+                            {
+                                clonedSlots[slotName] = oneX;
+                            }
+                            else
+                            {
+                                // Strip thermals, REAP-IR mount, and magnified optics even if slot becomes empty.
+                                clonedSlots[slotName] = modSet
+                                    .Where(id => !modCatalog.AllThermalScopes.Contains(id)
+                                        && id != PmcModCatalog.ReapIrMount
+                                        && !modCatalog.MagnifiedOptics.Contains(id))
+                                    .ToHashSet();
+                            }
+                        }
+                        else
+                        {
+                            clonedSlots[slotName] = modSet
+                                .Where(id => !modCatalog.AllThermalScopes.Contains(id) && id != PmcModCatalog.ReapIrMount)
+                                .ToHashSet();
+                        }
+                    }
+                    else if (!wantSuppressor
+                        && (slotName.StartsWith("mod_muzzle", StringComparison.OrdinalIgnoreCase)
+                            || slotName.Equals("mod_silencer", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var nonSilencers = modSet.Where(id => !modCatalog.Silencers.Contains(id)).ToHashSet();
+                        clonedSlots[slotName] = nonSilencers.Count > 0 ? nonSilencers : new HashSet<MongoId>(modSet);
                     }
                     else
                     {
@@ -834,10 +867,10 @@ public static class BossArchetypeEngine
                     }
                 }
 
-                cqbMods[parentId] = clonedSlots;
+                filteredMods[parentId] = clonedSlots;
             }
 
-            botTemplate.BotInventory.Mods = cqbMods;
+            botTemplate.BotInventory.Mods = filteredMods;
         }
 
         return new BossRolledContext

@@ -251,28 +251,42 @@ public static class PmcArchetypeEngine
                 EnsureLocationPmcHostility(list, "pmcBEAR", "pmcUSEC");
                 EnsureLocationPmcHostility(list, "pmcUSEC", "pmcBEAR");
 
-                // Make regular scavs actively hostile to AI PMCs instead of Neutral
-                foreach (var entry in list)
-                {
-                    if (entry is null) continue;
-                    if (string.Equals(entry.BotRole, "assault", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(entry.BotRole, "assaultGroup", StringComparison.OrdinalIgnoreCase))
-                    {
-                        entry.AlwaysEnemies ??= [];
-                        entry.AlwaysEnemies.Add("pmcBEAR");
-                        entry.AlwaysEnemies.Add("pmcUSEC");
-                        entry.Neutral?.Remove("pmcBEAR");
-                        entry.Neutral?.Remove("pmcUSEC");
-                        entry.AlwaysFriends?.Remove("pmcBEAR");
-                        entry.AlwaysFriends?.Remove("pmcUSEC");
-                    }
-                }
+                // Make regular scavs actively hostile to AI PMCs instead of Neutral (upsert if missing, e.g. Ground Zero).
+                EnsureScavHostileToPmcs(list, "assault");
+                EnsureScavHostileToPmcs(list, "assaultGroup");
 
                 modifier.AdditionalHostilitySettings = list;
             }
         }
 
         return updated;
+    }
+
+    private static void EnsureScavHostileToPmcs(List<AdditionalHostilitySettings> entries, string scavRole)
+    {
+        var entry = entries.FirstOrDefault(e =>
+            e is not null && string.Equals(e.BotRole, scavRole, StringComparison.OrdinalIgnoreCase));
+
+        if (entry is null)
+        {
+            entry = new AdditionalHostilitySettings
+            {
+                BotRole = scavRole,
+                AlwaysEnemies = [],
+                AlwaysFriends = [],
+                Neutral = [],
+                ChancedEnemies = []
+            };
+            entries.Add(entry);
+        }
+
+        entry.AlwaysEnemies ??= [];
+        entry.AlwaysEnemies.Add("pmcBEAR");
+        entry.AlwaysEnemies.Add("pmcUSEC");
+        entry.Neutral?.Remove("pmcBEAR");
+        entry.Neutral?.Remove("pmcUSEC");
+        entry.AlwaysFriends?.Remove("pmcBEAR");
+        entry.AlwaysFriends?.Remove("pmcUSEC");
     }
 
     private static void EnsureLocationPmcHostility(
@@ -407,6 +421,39 @@ public static class PmcArchetypeEngine
                     CapFloat(patrol.ChangeWayTime, 40.0f, v => patrol.ChangeWayTime = v);
                     FloorFloat(patrol.VisionDistanceCoefPeace, 0.92f, v => patrol.VisionDistanceCoefPeace = v);
                     patrol.TryChooseReserveWayOnStart = false;
+                }
+            }
+
+            touched++;
+        }
+
+        // Also tune map bosses, boss guards, and elite faction bots out of vanilla's 7.8s WaitNewLookSensor / 1m BotClosePanicDist.
+        foreach (var bossOrEliteRole in new[]
+        {
+            "bosstagilla", "bosstagillaagro", "bosskilla", "bosskillaagro",
+            "bossbully", "bosskojaniy", "bossgluhar", "bosssanitar", "bossboar", "bosskolontay",
+            "bossknight", "followerbigpipe", "followerbirdeye", "bosspartisan",
+            "followergluharassault", "followergluharscout", "followergluharsecurity",
+            "followerbully", "followerkojaniy", "followersanitar", "followerboar",
+            "followerkolontayassault", "followerkolontaysecurity",
+            "blackdivision", "vsrf", "vsrffight", "vsrfsniper"
+        })
+        {
+            var bt = FindBotTypeIgnoreCase(botTypes, bossOrEliteRole);
+            if (bt?.BotDifficulty is null) continue;
+
+            foreach (var diff in bt.BotDifficulty.Values)
+            {
+                if (diff is null) continue;
+                if (diff.Look is not null)
+                {
+                    CapFloat(diff.Look.WaitNewLookSensor, 1.2f, v => diff.Look.WaitNewLookSensor = v);
+                    CapFloat(diff.Look.WaitNewSensor, 0.7f, v => diff.Look.WaitNewSensor = v);
+                }
+
+                if (diff.Hearing is not null)
+                {
+                    FloorFloat(diff.Hearing.BotClosePanicDist, 8.0f, v => diff.Hearing.BotClosePanicDist = v);
                 }
             }
 
@@ -565,10 +612,9 @@ public static class PmcArchetypeEngine
                     continue;
                 }
 
-                // Skip ammo inside magazines/chambers; BotWeaponGenerator fills cartridges from BotInventory.Ammo.
+                // Skip ammo inside magazines/chambers (preserve camora_* revolver cylinders!); BotWeaponGenerator fills cartridges from BotInventory.Ammo.
                 if (child.SlotId.Equals("cartridges", StringComparison.OrdinalIgnoreCase)
-                    || child.SlotId.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase)
-                    || child.SlotId.StartsWith("camora_", StringComparison.OrdinalIgnoreCase))
+                    || child.SlotId.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -598,6 +644,100 @@ public static class PmcArchetypeEngine
         }
 
         return addedLinks;
+    }
+
+    /// <summary>
+    /// Seeds default armor plates and required helmet/soft-armor inserts for all configured PMC
+    /// Helmets, ArmorVests, and ArmoredRigs across root BotInventory.Mods and DifficultyVariants.
+    /// Must run BEFORE SeedNightAndTacticalModsIntoBotType so adding mod_nvg to a helmet never
+    /// defeats SPT 5.0's default helmet armor insert fallback!
+    /// </summary>
+    public static int SeedPmcArmorAndHelmetDefaults(
+        BotType botType,
+        PmcArchetypesConfig archConfig,
+        IDictionary<MongoId, TemplateItem> templateItems)
+    {
+        var equipIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var arch in archConfig.Archetypes.Values)
+        {
+            foreach (var fac in arch.Factions.Values)
+            {
+                foreach (var id in fac.Helmets) equipIds.Add(id);
+                foreach (var id in fac.OptionalWttHelmets) equipIds.Add(id);
+                foreach (var id in fac.ArmorVests) equipIds.Add(id);
+                foreach (var id in fac.OptionalWttArmorVests) equipIds.Add(id);
+                foreach (var id in fac.ArmoredRigs) equipIds.Add(id);
+                foreach (var id in fac.OptionalWttArmoredRigs) equipIds.Add(id);
+            }
+        }
+
+        botType.BotInventory.Mods ??= new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>();
+        var added = SeedDefaultArmorSlotsIntoPool(botType.BotInventory.Mods, equipIds, templateItems);
+
+        if (botType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in botType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    added += SeedDefaultArmorSlotsIntoPool(variantMods, equipIds, templateItems);
+                }
+            }
+        }
+
+        return added;
+    }
+
+    private static int SeedDefaultArmorSlotsIntoPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> mods,
+        HashSet<string> equipIds,
+        IDictionary<MongoId, TemplateItem> templateItems)
+    {
+        var added = 0;
+        foreach (var rawId in equipIds)
+        {
+            if (!MongoId.IsValidMongoId(rawId)) continue;
+            var eqTpl = new MongoId(rawId);
+            if (!templateItems.TryGetValue(eqTpl, out var template) || template?.Properties?.Slots is null) continue;
+
+            foreach (var slot in template.Properties.Slots)
+            {
+                if (string.IsNullOrWhiteSpace(slot?.Name)) continue;
+                var filter = slot.Properties?.Filters?.FirstOrDefault();
+                if (filter is null) continue;
+
+                MongoId? chosen = null;
+                if (filter.Plate.HasValue && !filter.Plate.Value.IsEmpty)
+                {
+                    chosen = filter.Plate.Value;
+                }
+                else if (slot.Required == true && filter.Filter is { Count: > 0 })
+                {
+                    chosen = filter.Filter.First();
+                }
+
+                if (!chosen.HasValue) continue;
+
+                if (!mods.TryGetValue(eqTpl, out var slotMap))
+                {
+                    slotMap = new Dictionary<string, HashSet<MongoId>>();
+                    mods[eqTpl] = slotMap;
+                }
+
+                if (!slotMap.TryGetValue(slot.Name, out var modSet))
+                {
+                    modSet = [];
+                    slotMap[slot.Name] = modSet;
+                }
+
+                if (modSet.Add(chosen.Value))
+                {
+                    added++;
+                }
+            }
+        }
+
+        return added;
     }
 
     public static int SeedRequiredModsIntoBotType(
@@ -1398,6 +1538,10 @@ public static class PmcArchetypeEngine
             foreach (var build in builds)
             {
                 if (build?.Items is null) continue;
+                if (!wantThermal && build.Items.Any(i => catalog.AllThermalScopes.Contains(i.Template)))
+                {
+                    continue;
+                }
                 if (enforceOneXOnly && build.Items.Any(i => catalog.MagnifiedOptics.Contains(i.Template)))
                 {
                     continue;

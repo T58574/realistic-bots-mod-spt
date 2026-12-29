@@ -42,7 +42,7 @@ public static class PmcArchetypeRuntime
         set => _currentContext = value;
     }
 
-    private static bool _patchesEnabled;
+    private static int _patchesEnabled;
 
     public static void Initialize(
         PmcArchetypesConfig config,
@@ -70,12 +70,13 @@ public static class PmcArchetypeRuntime
 
     internal static void EnsureHarmonyPatchesEnabled()
     {
-        if (!_patchesEnabled)
+        if (Interlocked.Exchange(ref _patchesEnabled, 1) == 0)
         {
-            new PmcEquipmentFilterSkipPatch().Enable();
+            // Keep BotEquipmentFilterService.FilterBotEquipment active so bot.json safety blacklists
+            // (999-round zombie mags, 6mm airsoft PMAG, T-7 adapter) are always enforced;
+            // level scaling is cleanly disabled via FilterPlatesByLevel=false and clearing WeightingAdjustments.
             new PmcBotGeneratorPatch().Enable();
             new PmcGuaranteedKitLootPatch().Enable();
-            _patchesEnabled = true;
         }
     }
 
@@ -113,39 +114,6 @@ public static class PmcArchetypeRuntime
         }
 
         return false;
-    }
-}
-
-internal sealed class PmcEquipmentFilterSkipPatch : AbstractPatch
-{
-    protected override MethodBase GetTargetMethod()
-    {
-        return AccessTools.Method(
-            typeof(BotEquipmentFilterService),
-            nameof(BotEquipmentFilterService.FilterBotEquipment))!;
-    }
-
-    [PatchPrefix]
-    public static bool Prefix(BotGenerationDetails botGenerationDetails)
-    {
-        if (botGenerationDetails.IsPmc)
-        {
-            var cfg = PmcArchetypeRuntime.Config;
-            if (cfg is null || !cfg.Enabled || !cfg.DisableLevelBasedEquipmentScaling)
-            {
-                return true;
-            }
-
-            // Bypass SPT level-based PMC gear weighting/blacklists so archetypes are never level-gated.
-            return false;
-        }
-
-        if (BossArchetypeEngine.TryResolveBossRole(BossArchetypeRuntime.Config, botGenerationDetails.Role, out _, out _))
-        {
-            return false;
-        }
-
-        return true;
     }
 }
 
@@ -229,11 +197,6 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
 
         if (bossCtx is not null && !botGenerationDetails.IsPmc)
         {
-            if (bot.Id.HasValue)
-            {
-                BossArchetypeRuntime.GeneratedBossArchetypes[bot.Id.Value.ToString()] = bossCtx.ArchetypeKey;
-            }
-
             BossArchetypeRuntime.Logger?.Info(
                 $"[RealisticBots] Generated Boss {bot.Info?.Nickname ?? bossCtx.RoleKey} ({botGenerationDetails.Role}) [{bossCtx.ArchetypeKey}] on {botGenerationDetails.Location ?? "unknown"}.");
 
@@ -243,11 +206,6 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
         if (pmcCtx is null || !botGenerationDetails.IsPmc)
         {
             return;
-        }
-
-        if (bot.Id.HasValue)
-        {
-            PmcArchetypeRuntime.GeneratedBotArchetypes[bot.Id.Value.ToString()] = pmcCtx.ArchetypeKey;
         }
 
         if (PmcArchetypeRuntime.TemplateItems is not null && PmcArchetypeRuntime.ModCatalog is not null)
@@ -274,6 +232,14 @@ internal sealed class PmcBotGeneratorPatch : AbstractPatch
             PmcArchetypeRuntime.Logger?.Info(
                 $"[RealisticBots] Generated PMC {bot.Info?.Nickname ?? "?"} [{pmcCtx.Faction} / {pmcCtx.ArchetypeKey} / {envTag}-{timeTag} nvg={pmcCtx.WantNvg} therm={pmcCtx.WantThermal} sup={pmcCtx.WantSuppressor}] on {botGenerationDetails.Location ?? "unknown"}.");
         }
+    }
+
+    [PatchFinalizer]
+    public static void Finalizer()
+    {
+        // Always clear ThreadStatic contexts even if GenerateBot throws, preventing bleed into subsequent bots.
+        PmcArchetypeRuntime.CurrentContext = null;
+        BossArchetypeRuntime.CurrentContext = null;
     }
 }
 
@@ -363,10 +329,11 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
 
                 var placed = TryPlaceInMedicalContainers(botId, containerService, botInventory, itemList, size.Width, size.Height);
 
-                // If boss pockets/rig are completely packed with grenades/mags, evict one spare grenade so the boss NEVER spawns without meds.
-                if (!placed && isBoss && TryEvictOneBossGrenade(botInventory, bossCtx!.Spec))
+                // If boss pockets/rig are completely packed with grenades/mags and this med is 1x1,
+                // swap one spare 1x1 grenade IN-PLACE reusing its exact ParentId/SlotId/Location (never corrupting ContainerService's 2D grid!).
+                if (!placed && isBoss && size.Width == 1 && size.Height == 1)
                 {
-                    TryPlaceInMedicalContainers(botId, containerService, botInventory, itemList, size.Width, size.Height);
+                    TryReplaceOneBossGrenadeInPlace(botInventory, bossCtx!.Spec, item);
                 }
             }
         }
@@ -403,7 +370,7 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
         return false;
     }
 
-    private static bool TryEvictOneBossGrenade(BotBaseInventory botInventory, BossArchetypeSpec spec)
+    private static bool TryReplaceOneBossGrenadeInPlace(BotBaseInventory botInventory, BossArchetypeSpec spec, Item replacementItem)
     {
         if (botInventory.Items is null || spec.Grenades.Count == 0)
         {
@@ -425,7 +392,11 @@ internal sealed class PmcGuaranteedKitLootPatch : AbstractPatch
             return false;
         }
 
-        botInventory.Items.RemoveAt(idx);
+        var old = botInventory.Items[idx];
+        replacementItem.ParentId = old.ParentId;
+        replacementItem.SlotId = old.SlotId;
+        replacementItem.Location = old.Location;
+        botInventory.Items[idx] = replacementItem;
         return true;
     }
 }

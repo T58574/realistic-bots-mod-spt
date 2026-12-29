@@ -633,7 +633,7 @@ public sealed class PmcModCatalog
 
                 var filter = GetSlotFilterSet(slot);
                 var picked = PickMatchingLight(filter, preferred, catalog, items, rng);
-                if (picked.HasValue)
+                if (picked.HasValue && !ConflictsWithSubtree(weaponTree, [picked.Value], items))
                 {
                     botItems.Add(new Item
                     {
@@ -682,7 +682,7 @@ public sealed class PmcModCatalog
 
                         var lightFilter = GetSlotFilterSet(rSlot);
                         var picked = PickMatchingLight(lightFilter, preferred, catalog, items, rng);
-                        if (!picked.HasValue) continue;
+                        if (!picked.HasValue || ConflictsWithSubtree(weaponTree, [railTplId, picked.Value], items)) continue;
 
                         var railItemId = new MongoId();
                         botItems.Add(new Item
@@ -783,12 +783,53 @@ public sealed class PmcModCatalog
         }
     }
 
+    private static bool ConflictsWithSubtree(
+        List<Item> subtree,
+        MongoId[] newChain,
+        IDictionary<MongoId, TemplateItem> items)
+    {
+        var newSet = new HashSet<MongoId>(newChain);
+        var newConflicts = new HashSet<MongoId>();
+        foreach (var id in newChain)
+        {
+            if (items.TryGetValue(id, out var tpl) && tpl.Properties?.ConflictingItems is not null)
+            {
+                foreach (var c in tpl.Properties.ConflictingItems)
+                {
+                    newConflicts.Add(c);
+                }
+            }
+        }
+
+        foreach (var existing in subtree)
+        {
+            if (newConflicts.Contains(existing.Template))
+            {
+                return true;
+            }
+
+            if (items.TryGetValue(existing.Template, out var exTpl) && exTpl.Properties?.ConflictingItems is not null)
+            {
+                foreach (var c in exTpl.Properties.ConflictingItems)
+                {
+                    if (newSet.Contains(c))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static void RemoveConflictingChildren(
         List<Item> allItems,
         string rootId,
         MongoId[] newChain,
         IDictionary<MongoId, TemplateItem> items)
     {
+        var newSet = new HashSet<MongoId>(newChain);
         var conflicts = new HashSet<MongoId>();
         foreach (var id in newChain)
         {
@@ -801,12 +842,31 @@ public sealed class PmcModCatalog
             }
         }
 
-        if (conflicts.Count == 0) return;
-
         var sub = CollectSubtree(allItems, rootId);
-        var toRemove = sub
-            .Where(i => i.Id.ToString() != rootId && conflicts.Contains(i.Template))
-            .ToList();
+        var toRemove = new List<Item>();
+        foreach (var existing in sub)
+        {
+            if (existing.Id.ToString() == rootId) continue;
+            var isConflict = conflicts.Contains(existing.Template);
+            if (!isConflict
+                && items.TryGetValue(existing.Template, out var exTpl)
+                && exTpl.Properties?.ConflictingItems is not null)
+            {
+                foreach (var c in exTpl.Properties.ConflictingItems)
+                {
+                    if (newSet.Contains(c))
+                    {
+                        isConflict = true;
+                        break;
+                    }
+                }
+            }
+
+            if (isConflict)
+            {
+                toRemove.Add(existing);
+            }
+        }
 
         foreach (var item in toRemove)
         {

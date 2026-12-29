@@ -136,10 +136,11 @@ public class BossArchetypeEngineTests
         Assert.Equal(100, bot.BotChances.EquipmentChances["TacticalVest"]);
         Assert.Contains(new MongoId("603648ff5a45383c122086ac"), bot.BotInventory.Equipment[EquipmentSlots.TacticalVest].Keys); // Zhuk Black
         Assert.Equal(100, bot.BotChances.EquipmentChances["FaceCover"]);
-        Assert.Contains(new MongoId("60098ad7c2240c0fe85c570a"), bot.BotInventory.Items.Pockets.Keys); // AFAK
-        Assert.Contains(new MongoId("5e8488fa988a8701445df1e4"), bot.BotInventory.Items.Pockets.Keys); // CALOK-B
+        Assert.Contains(new MongoId("5a0c27731526d80618476ac4"), bot.BotInventory.Items.Pockets.Keys); // VOG-25 grenade pool
         Assert.NotNull(bot.BotGeneration.Items.Healing);
-        Assert.True(bot.BotGeneration.Items.Healing!.Weights.ContainsKey(1));
+        Assert.True(bot.BotGeneration.Items.Healing!.Weights.ContainsKey(0)); // Managed via PmcGuaranteedKitLootPatch (no double-spawn)
+        Assert.Equal(100, bot.BotChances.EquipmentModsChances["left_side_plate"]);
+        Assert.Equal(100, bot.BotChances.EquipmentModsChances["right_side_plate"]);
     }
 
     [Fact]

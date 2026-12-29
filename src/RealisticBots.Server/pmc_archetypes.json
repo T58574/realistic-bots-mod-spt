@@ -26,24 +26,24 @@
     "factory4_day": {
       "MaxBotCap": 16,
       "MaxBotPerZone": 6,
-      "BotMaxPvE": 19
+      "BotMaxPvE": 20
     },
     "factory4_night": {
       "MaxBotCap": 16,
       "MaxBotPerZone": 6,
-      "BotMaxPvE": 19
+      "BotMaxPvE": 22
     },
     "bigmap": {
-      "BotMaxPvE": 28
-    },
-    "woods": {
-      "BotMaxPvE": 32
-    },
-    "shoreline": {
       "BotMaxPvE": 30
     },
+    "woods": {
+      "BotMaxPvE": 35
+    },
+    "shoreline": {
+      "BotMaxPvE": 31
+    },
     "interchange": {
-      "BotMaxPvE": 29
+      "BotMaxPvE": 30
     },
     "rezervbase": {
       "BotMaxPvE": 29
@@ -55,9 +55,6 @@
       "BotMaxPvE": 28
     },
     "sandbox": {
-      "BotMaxPvE": 24
-    },
-    "sandbox_start": {
       "BotMaxPvE": 24
     },
     "sandbox_high": {
@@ -236,10 +233,6 @@
       { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
     ],
     "sandbox": [
-      { "Faction": "pmcBEAR", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
-      { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
-    ],
-    "sandbox_start": [
       { "Faction": "pmcBEAR", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 150, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false },
       { "Faction": "pmcUSEC", "Chance": 80, "Difficulty": "normal", "EscortAmount": "0,1", "Zone": "", "Time": 280, "Delay": 0, "IgnoreMaxBots": false, "RandomTimeSpawn": false }
     ],
@@ -693,10 +686,12 @@
           ],
           "Drugs": [
             "5af0548586f7743a532b7e99",
-            "544fb3f34bdc2d03748b456a",
-            "544fb37f4bdc2dee738b4567"
+            "544fb37f4bdc2dee738b4567",
+            "5755383e24597772cb798966"
           ],
-          "Stims": [],
+          "Stims": [
+            "544fb3f34bdc2d03748b456a"
+          ],
           "Medkits": [
             "544fb45d4bdc2dee738b4568",
             "590c678286f77426c9660122"
@@ -1001,9 +996,12 @@
           ],
           "Drugs": [
             "5af0548586f7743a532b7e99",
+            "544fb37f4bdc2dee738b4567",
+            "5755383e24597772cb798966"
+          ],
+          "Stims": [
             "544fb3f34bdc2d03748b456a"
           ],
-          "Stims": [],
           "Medkits": [
             "60098ad7c2240c0fe85c570a",
             "590c678286f77426c9660122",
@@ -1567,8 +1565,7 @@
             "57d14d2524597714373db789",
             "56dee2bdd2720bc8328b4567",
             "606dae0ab0e443224b421bb7",
-            "576165642459773c7a400233",
-            "6513ef33e06849f06c0957ca"
+            "576165642459773c7a400233"
           ],
           "CqbPrimaryWeapons": [
             "57dc2fa62459775949412633",
@@ -1589,8 +1586,7 @@
             "5bf3e03b0db834001d2c4a9c",
             "57dc2fa62459775949412633",
             "59ff346386f77477562ff5e2",
-            "56dee2bdd2720bc8328b4567",
-            "6513ef33e06849f06c0957ca"
+            "56dee2bdd2720bc8328b4567"
           ],
           "OptionalWttPrimaryWeapons": [],
           "Sidearms": [
@@ -2168,10 +2164,10 @@
           ],
           "Drugs": [
             "5af0548586f7743a532b7e99",
-            "544fb3f34bdc2d03748b456a",
             "5755383e24597772cb798966"
           ],
           "Stims": [
+            "544fb3f34bdc2d03748b456a",
             "5c0e530286f7747fa1419862",
             "5c0e531d86f7747fa23f4d42",
             "5c0e533786f7747fa23f4d47"
@@ -2402,10 +2398,10 @@
           ],
           "Drugs": [
             "5af0548586f7743a532b7e99",
-            "544fb3f34bdc2d03748b456a",
             "5755383e24597772cb798966"
           ],
           "Stims": [
+            "544fb3f34bdc2d03748b456a",
             "5c0e530286f7747fa1419862",
             "5c0e534186f7747fa1419867",
             "5c0e531d86f7747fa23f4d42",
