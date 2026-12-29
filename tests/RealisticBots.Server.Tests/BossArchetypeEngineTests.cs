@@ -215,6 +215,47 @@ public class BossArchetypeEngineTests
     }
 
     [Fact]
+    public void SeedWeaponModsFromDonorBots_CopiesMultiLevelAttachmentsForBossWeapons()
+    {
+        var ak104 = new MongoId("5ac66d725acfc43b321d4b60");
+        var handguard = new MongoId("5cf4e3f3d7f00c06595bc7f0");
+        var foregrip = new MongoId("5c1bc5af2e221602b412949b");
+        var dustCover = new MongoId("5d2c76ed48f03532f2136169");
+        var optic = new MongoId("570fd79bd2720bc7458b4583");
+        var unrelatedGun = new MongoId("5447a9cd4bdc2dbd208b4567");
+        var unrelatedMod = new MongoId("55d4b9964bdc2d1d4e8b456e");
+
+        var donor = CreateEmptyBossBotType();
+        donor.BotInventory.Mods[ak104] = new Dictionary<string, HashSet<MongoId>>
+        {
+            ["mod_handguard"] = [handguard],
+            ["mod_reciever"] = [dustCover]
+        };
+        donor.BotInventory.Mods[handguard] = new Dictionary<string, HashSet<MongoId>>
+        {
+            ["mod_foregrip"] = [foregrip]
+        };
+        donor.BotInventory.Mods[dustCover] = new Dictionary<string, HashSet<MongoId>>
+        {
+            ["mod_scope"] = [optic]
+        };
+        donor.BotInventory.Mods[unrelatedGun] = new Dictionary<string, HashSet<MongoId>>
+        {
+            ["mod_muzzle"] = [unrelatedMod]
+        };
+
+        var tagilla = CreateEmptyBossBotType();
+        var added = BossArchetypeEngine.SeedWeaponModsFromDonorBots(tagilla, [ak104], [donor]);
+
+        Assert.Equal(4, added);
+        Assert.Contains(handguard, tagilla.BotInventory.Mods[ak104]["mod_handguard"]);
+        Assert.Contains(dustCover, tagilla.BotInventory.Mods[ak104]["mod_reciever"]);
+        Assert.Contains(foregrip, tagilla.BotInventory.Mods[handguard]["mod_foregrip"]);
+        Assert.Contains(optic, tagilla.BotInventory.Mods[dustCover]["mod_scope"]);
+        Assert.False(tagilla.BotInventory.Mods.ContainsKey(unrelatedGun));
+    }
+
+    [Fact]
     public void ApplyBossSpawnChanceOverrides_DisabledReturnsZero()
     {
         var factory = CreateTestLocation(

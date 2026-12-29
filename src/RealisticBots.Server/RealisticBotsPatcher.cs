@@ -374,6 +374,14 @@ public class RealisticBotsPatcher(
         if (!mainConfig.DryRun)
         {
             var modCatalog = PmcArchetypeRuntime.ModCatalog ?? PmcModCatalog.BuildFromItems(templateTable.Items);
+            var donorBotTypes = new List<BotType>(5);
+            foreach (var donorRole in new[] { "bear", "usec", "pmcbot", "bosskilla", "bossgluhar" })
+            {
+                if (botTable.Types.TryGetValue(donorRole, out var donor) && donor is not null)
+                {
+                    donorBotTypes.Add(donor);
+                }
+            }
 
             foreach (var (canonicalRole, roleCfg) in bossConfig.Bosses)
             {
@@ -427,6 +435,7 @@ public class RealisticBotsPatcher(
                         continue;
                     }
 
+                    seededMods += BossArchetypeEngine.SeedWeaponModsFromDonorBots(botType, validWeaponIds, donorBotTypes);
                     seededMods += PmcArchetypeEngine.SeedPresetModsIntoBotType(botType, presetTrees);
                     seededMods += PmcArchetypeEngine.SeedRequiredModsIntoBotType(
                         botType,

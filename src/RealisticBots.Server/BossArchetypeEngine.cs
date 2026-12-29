@@ -321,6 +321,159 @@ public static class BossArchetypeEngine
     }
 
     /// <summary>
+    /// Copies rich weapon attachment subtrees (railed handguards, dust covers, mounts, foregrips,
+    /// muzzle brakes, optics, lights, extended mags) for every boss weapon from donor bot pools
+    /// (e.g. PMC bear/usec, raiders, bosses) so custom boss guns like Tagilla's AK-104 never spawn bare stock.
+    /// </summary>
+    public static int SeedWeaponModsFromDonorBots(
+        BotType targetBotType,
+        IEnumerable<MongoId> rootWeaponIds,
+        IEnumerable<BotType> donorBotTypes)
+    {
+        var roots = rootWeaponIds as IList<MongoId> ?? rootWeaponIds.ToList();
+        var donors = donorBotTypes as IList<BotType> ?? donorBotTypes.ToList();
+        if (roots.Count == 0 || donors.Count == 0)
+        {
+            return 0;
+        }
+
+        var mergedDonorMods = new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>();
+        foreach (var donor in donors)
+        {
+            if (donor?.BotInventory?.Mods is { Count: > 0 } rootMods)
+            {
+                MergeModPool(mergedDonorMods, rootMods);
+            }
+
+            if (donor?.DifficultyVariants is { Count: > 0 })
+            {
+                foreach (var variant in donor.DifficultyVariants.Values)
+                {
+                    if (variant?.BotInventory?.Mods is { Count: > 0 } variantMods)
+                    {
+                        MergeModPool(mergedDonorMods, variantMods);
+                    }
+                }
+            }
+        }
+
+        if (mergedDonorMods.Count == 0)
+        {
+            return 0;
+        }
+
+        targetBotType.BotInventory.Mods ??= new Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>>();
+        var added = CopySubtreeFromDonor(targetBotType.BotInventory.Mods, roots, mergedDonorMods);
+
+        if (targetBotType.DifficultyVariants is { Count: > 0 })
+        {
+            foreach (var variant in targetBotType.DifficultyVariants.Values)
+            {
+                if (variant?.BotInventory?.Mods is { } variantMods)
+                {
+                    added += CopySubtreeFromDonor(variantMods, roots, mergedDonorMods);
+                }
+            }
+        }
+
+        return added;
+    }
+
+    private static void MergeModPool(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> dest,
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> src)
+    {
+        foreach (var (parentId, slotMap) in src)
+        {
+            if (slotMap is null) continue;
+            if (!dest.TryGetValue(parentId, out var destSlots))
+            {
+                destSlots = new Dictionary<string, HashSet<MongoId>>();
+                dest[parentId] = destSlots;
+            }
+
+            foreach (var (slotName, modIds) in slotMap)
+            {
+                if (string.IsNullOrWhiteSpace(slotName) || modIds is null || modIds.Count == 0) continue;
+                if (slotName.Equals("cartridges", StringComparison.OrdinalIgnoreCase)
+                    || slotName.StartsWith("patron_in_weapon", StringComparison.OrdinalIgnoreCase)
+                    || slotName.StartsWith("camora_", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!destSlots.TryGetValue(slotName, out var destSet))
+                {
+                    destSet = [];
+                    destSlots[slotName] = destSet;
+                }
+
+                foreach (var modId in modIds)
+                {
+                    destSet.Add(modId);
+                }
+            }
+        }
+    }
+
+    private static int CopySubtreeFromDonor(
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> targetMods,
+        IList<MongoId> roots,
+        Dictionary<MongoId, Dictionary<string, HashSet<MongoId>>> donorMods)
+    {
+        var added = 0;
+        var visited = new HashSet<MongoId>();
+        var queue = new Queue<(MongoId id, int depth)>();
+
+        for (var i = 0; i < roots.Count; i++)
+        {
+            if (visited.Add(roots[i]))
+            {
+                queue.Enqueue((roots[i], 0));
+            }
+        }
+
+        while (queue.Count > 0)
+        {
+            var (parentId, depth) = queue.Dequeue();
+            if (depth > 5 || !donorMods.TryGetValue(parentId, out var donorSlots))
+            {
+                continue;
+            }
+
+            if (!targetMods.TryGetValue(parentId, out var targetSlots))
+            {
+                targetSlots = new Dictionary<string, HashSet<MongoId>>();
+                targetMods[parentId] = targetSlots;
+            }
+
+            foreach (var (slotName, modIds) in donorSlots)
+            {
+                if (!targetSlots.TryGetValue(slotName, out var targetSet))
+                {
+                    targetSet = [];
+                    targetSlots[slotName] = targetSet;
+                }
+
+                foreach (var modId in modIds)
+                {
+                    if (targetSet.Add(modId))
+                    {
+                        added++;
+                    }
+
+                    if (depth < 5 && visited.Add(modId))
+                    {
+                        queue.Enqueue((modId, depth + 1));
+                    }
+                }
+            }
+        }
+
+        return added;
+    }
+
+    /// <summary>
     /// Seeds armor plates, soft armor inserts, helmet inserts, and explicit ForcedEquipmentMods
     /// (such as Killa's Maska-1SCh class-6 face shield) into a boss BotType's inventory mods table
     /// so every configured armor/helmet spawns fully protected with zero missing slots.
@@ -627,14 +780,26 @@ public static class BossArchetypeEngine
             }
         }
 
-        // 6. CQB weapon mod chances (1x optics, lights, suppressors, guaranteed helmet visor & plates).
+        // 6. CQB weapon mod chances (1x optics, lights, rails/mounts, suppressors, guaranteed helmet visor & plates).
         var wpnChances = botTemplate.BotChances.WeaponModsChances;
         wpnChances["mod_scope"] = spec.OpticChancePercent;
         wpnChances["mod_scope_000"] = spec.OpticChancePercent;
+        wpnChances["mod_scope_001"] = spec.OpticChancePercent;
         wpnChances["mod_tactical"] = spec.FlashlightChancePercent;
         wpnChances["mod_tactical_000"] = spec.FlashlightChancePercent;
         wpnChances["mod_tactical_001"] = spec.FlashlightChancePercent;
         wpnChances["mod_tactical_002"] = spec.FlashlightChancePercent;
+        wpnChances["mod_tactical_003"] = spec.FlashlightChancePercent;
+        wpnChances["mod_mount"] = 90;
+        wpnChances["mod_mount_000"] = 90;
+        wpnChances["mod_mount_001"] = 90;
+        wpnChances["mod_mount_002"] = 85;
+        wpnChances["mod_mount_003"] = 85;
+        wpnChances["mod_handguard"] = 100;
+        wpnChances["mod_reciever"] = 100;
+        wpnChances["mod_gas_block"] = 100;
+        wpnChances["mod_sight_rear"] = 100;
+        wpnChances["mod_charge"] = 85;
         wpnChances["mod_muzzle"] = 100;
         wpnChances["mod_foregrip"] = 85;
         wpnChances["mod_stock"] = 100;
