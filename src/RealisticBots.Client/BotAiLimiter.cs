@@ -143,9 +143,9 @@ public static class BotAiLimiter
 
             if (_wasEnabledLastTick)
             {
-                GetMapDistances(world.LocationId, out var scavDist, out var pmcDist);
+                GetMapSettings(world.LocationId, out var mapKey, out var mapEnabled, out var scavDist, out var pmcDist, out var minAlive, out var maxActive);
                 RealisticBotsClientPlugin.Log?.LogInfo(
-                    $"[AiLimiter] Active on '{world.LocationId}': Scav={scavDist:0}m, PMC/Sniper={pmcDist:0}m, StartDelay={RealisticBotsClientPlugin.AiLimiterRaidStartDelaySec.Value:0}s, MinAlive={RealisticBotsClientPlugin.AiLimiterMinAliveBots.Value}, SleepBosses={RealisticBotsClientPlugin.AiLimiterSleepBosses.Value}, MaxActive={RealisticBotsClientPlugin.AiLimiterMaxActiveBots.Value}.");
+                    $"[AiLimiter] Map '{world.LocationId}' ({mapKey}): Enabled={mapEnabled}, Scav={scavDist:0}m, PMC/Sniper={pmcDist:0}m, StartDelay={RealisticBotsClientPlugin.AiLimiterRaidStartDelaySec.Value:0}s, MinAlive={minAlive}, MaxActive={maxActive}, SleepBosses={RealisticBotsClientPlugin.AiLimiterSleepBosses.Value}.");
             }
         }
 
@@ -242,13 +242,11 @@ public static class BotAiLimiter
 
     private static void ScanBots(GameWorld world, Player me, float now)
     {
-        GetMapDistances(world.LocationId, out var scavDist, out var pmcDist);
+        GetMapSettings(world.LocationId, out _, out var mapEnabled, out var scavDist, out var pmcDist, out var minAliveThreshold, out var maxActiveCap);
         var sleepBosses = RealisticBotsClientPlugin.AiLimiterSleepBosses.Value;
-        var maxActiveCap = RealisticBotsClientPlugin.AiLimiterMaxActiveBots.Value;
         var startDelay = RealisticBotsClientPlugin.AiLimiterRaidStartDelaySec.Value;
-        var minAliveThreshold = RealisticBotsClientPlugin.AiLimiterMinAliveBots.Value;
         var inStartGrace = now - _raidStartTime < startDelay;
-        var mapDisabled = scavDist <= 0f && pmcDist <= 0f && maxActiveCap <= 0;
+        var mapDisabled = !mapEnabled || (scavDist <= 0f && pmcDist <= 0f && maxActiveCap <= 0);
 
         var players = world.AllAlivePlayersList;
         if (players != null)
@@ -597,6 +595,8 @@ public static class BotAiLimiter
                 GetAiCoreController()?.AddNodeController(agent);
             }
 
+            owner.MovementResume();
+
             // SetActive(false) cancels active coroutines; EFT only starts LateFixedUpdateRoutine on spawn.
             if (bot.Player.UpdateQueue == EUpdateQueue.FixedUpdate)
             {
@@ -705,54 +705,52 @@ public static class BotAiLimiter
         };
     }
 
-    private static void GetMapDistances(string locationId, out float scavDist, out float pmcDist)
+    private static string ResolveMapConfigKey(string locationId)
     {
-        var overrideScav = RealisticBotsClientPlugin.AiLimiterScavDistance.Value;
-        var overridePmc = RealisticBotsClientPlugin.AiLimiterPmcDistance.Value;
         var map = (locationId ?? string.Empty).ToLowerInvariant();
-
-        switch (map)
+        return map switch
         {
-            case "factory4_day":
-            case "factory4_night":
-            case "laboratory":
-            case "labyrinth":
-                scavDist = 0f;
-                pmcDist = 0f;
-                break;
+            "factory4_day" or "factory4_night" or "factory_event" => "Factory",
+            "laboratory" or "laboratory_dark" or "laboratory_event" => "Labs",
+            "labyrinth" => "Labyrinth",
+            "sandbox" or "sandbox_high" or "sandbox_start" => "GroundZero",
+            "bigmap" => "Customs",
+            "interchange" => "Interchange",
+            "rezervbase" => "Reserve",
+            "tarkovstreets" => "Streets",
+            "woods" => "Woods",
+            "shoreline" => "Shoreline",
+            "lighthouse" or "lighthouse2" => "Lighthouse",
+            _ => "OtherMaps"
+        };
+    }
 
-            case "woods":
-            case "shoreline":
-            case "lighthouse":
-                scavDist = 225f;
-                pmcDist = 340f;
-                break;
-
-            case "bigmap":
-            case "interchange":
-            case "rezervbase":
-            case "tarkovstreets":
-            case "sandbox":
-            case "sandbox_high":
-                scavDist = 175f;
-                pmcDist = 275f;
-                break;
-
-            default:
-                scavDist = 200f;
-                pmcDist = 300f;
-                break;
+    private static void GetMapSettings(
+        string locationId,
+        out string mapKey,
+        out bool enabled,
+        out float scavDist,
+        out float pmcDist,
+        out int minAlive,
+        out int maxActive)
+    {
+        mapKey = ResolveMapConfigKey(locationId);
+        if (RealisticBotsClientPlugin.AiLimiterMaps.TryGetValue(mapKey, out var cfg)
+            || RealisticBotsClientPlugin.AiLimiterMaps.TryGetValue("OtherMaps", out cfg))
+        {
+            enabled = cfg.Enabled.Value;
+            scavDist = cfg.ScavDistance.Value;
+            pmcDist = cfg.PmcDistance.Value;
+            minAlive = cfg.MinAliveBots.Value;
+            maxActive = cfg.MaxActiveBots.Value;
+            return;
         }
 
-        if (overrideScav > 0f)
-        {
-            scavDist = overrideScav;
-        }
-
-        if (overridePmc > 0f)
-        {
-            pmcDist = overridePmc;
-        }
+        enabled = true;
+        scavDist = 200f;
+        pmcDist = 300f;
+        minAlive = 16;
+        maxActive = 0;
     }
 
     private static AICoreController GetAiCoreController()
