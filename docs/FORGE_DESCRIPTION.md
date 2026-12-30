@@ -4,7 +4,7 @@
 
 Realistic Bots puts Scavs, PMCs, Raiders, Rogues, and Bosses under the same core rules as the player: finite ammo, working darkness and foliage, capped turn speeds, and grounded HP. It runs standalone without SAIN.
 
-- SPT `5.0.x`: download `v2.4.0`
+- SPT `5.0.x`: download `v2.4.1`
 - SPT `4.1.x`: download `v1.2.0` (or `v1.1.0`)
 
 ---
@@ -34,7 +34,7 @@ Vanilla bots pull infinite ammo from a hidden secure container. Realistic Bots r
 ### Built-in AI Limiter (FPS boost)
 - Role-aware distance limiter puts distant bots to sleep on large maps while keeping bosses, active firefights, healers, reloaders, and scoped targets (up to `450m`) awake.
 - Automatically stays off on small CQB maps (Factory, Labs, Labyrinth) and pauses during the first `45s` of a raid or when bot counts are low. Measured `+33 FPS` (`+41.6%`) on Customs in live profiling.
-- Configurable live in `F12` -> `RealisticBots.Client` -> `AI Limiter`.
+- Configurable live per map in `F12` -> `RealisticBots.Client` -> `Performance - AI Limiter (Per-Map)` (enable/disable, Scav distance, PMC distance, low-bot auto-pause threshold, and optional active bot cap for each map).
 
 ### Health pools, PMC loadouts, and Tagilla
 - HP totals are capped per role: Scavs `320`, Sniper Scavs `360`, Raiders `400`, PMCs and Rogues `440`, Elite Bosses `500`. Heads stay at `30-35 HP`. Rogue (`exusec`) visible distance is capped at `155m`.

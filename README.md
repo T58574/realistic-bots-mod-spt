@@ -6,7 +6,7 @@
 
 Standalone Tarkov AI overhaul that does not require SAIN. It also detects and defers to APBS, Gravity, ORBIT, Fika, Questing Bots, SAIN, and WTT when they are installed.
 
-- SPT `5.0.x` (`main` branch): `v2.4.0`
+- SPT `5.0.x` (`main` branch): `v2.4.1`
 - SPT `4.1.x` (`spt-4.1` branch): `v1.2.0` / `v1.1.0`
 
 ## What it changes

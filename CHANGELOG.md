@@ -2,6 +2,13 @@
 
 All notable changes to `RealisticBots` are documented in this file.
 
+## [2.4.1] - 2026-12-30
+### Added
+- **Per-Map AI Limiter Settings in `F12` (`Performance - AI Limiter (Per-Map)`):** added individual settings for all 11 SPT maps (`Customs`, `Factory`, `GroundZero`, `Interchange`, `Labs`, `Labyrinth`, `Lighthouse`, `Reserve`, `Shoreline`, `Streets`, `Woods`) plus an `OtherMaps` fallback for event/modded maps. Each map exposes 5 live-reactive controls (`Enabled`, `Scav Distance`, `PMC/Sniper Distance`, `Pause Below Alive Bots`, and `Max Active Bots Cap`) so players can calibrate performance per location for their hardware (e.g. tighter limits on Streets while keeping Factory/Labs disabled) without restarting the game.
+
+### Fixed
+- **Clean Wake & Raid-End Handling (`BotAiLimiter`):** added `MovementResume()` when waking sleeping bots so resumed movement never stalls, and added a raid-end `GameWorld.Dispose` hook to wake all sleeping bots before EFT raid cleanup. Verified on a 32-minute Woods raid (`122.1 FPS` avg, `0.17ms` AI cost, `17/17` awakened bots active, `0` critical anomalies).
+
 ## [2.4.0] - 2026-12-29
 ### Added
 - **Built-in Role-Aware AI Limiter (`BotAiLimiter`):** sleeps distant bots by role tier (Scavs at shorter ranges than PMCs/Snipers/Rogues; bosses kept awake by default) with a `45s` raid-start delay, low-bot auto-pause, active-firefight/heal/reload/door protection, scoped-optic wake up to `450m`, and an optional hard active-bot cap. Disabled automatically on small CQB maps (Factory, Labs, Labyrinth). Measured `+33 FPS` (`+41.6%`) on Customs with `0.16ms` average AI frame cost on Factory.

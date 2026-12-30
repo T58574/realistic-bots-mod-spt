@@ -1,6 +1,6 @@
 # Developer Guide & Engineering Journal (`RealisticBots`)
 
-- `last_updated`: `2026-12-29T23:58:00Z`
+- `last_updated`: `2026-12-30T09:18:00Z`
 - `scope`: Server mod (`RealisticBots.Server`, SPT `5.0.x` / `.NET 10`) and Client plugin (`RealisticBots.Client`, BepInEx 6 IL2CPP / `DrakiaXYZ-BigBrain 2.0.0`); legacy SPT `4.1.x` (Mono / BepInEx 5 / `netstandard2.1`) maintained on branch `spt-4.1`.
 - `owner`: `T58574`
 
@@ -38,7 +38,7 @@ dotnet test tests/RealisticBots.Server.Tests/RealisticBots.Server.Tests.csproj -
 dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:SptPath="<path-to-SPT>"
 
 # Local release archive
-.\scripts\build-release.ps1 -Version 2.4.0 -SptPath "<path-to-SPT>"
+.\scripts\build-release.ps1 -Version 2.4.1 -SptPath "<path-to-SPT>"
 ```
 
 - **Local PMC Loadout Visualizer:** `python3 tools/pmc-visualizer/server.py` (reads `docs/spt-catalog/catalog.json`, `extra.json`, and `tools/pmc-visualizer/icons/`). Item reference dumps live in `docs/spt-catalog/GEAR.md` and `WEAPONS.md`.
@@ -77,4 +77,5 @@ dotnet build src/RealisticBots.Client/RealisticBots.Client.csproj -c Release -p:
 - **Next milestones:** expand `boss_archetypes.json` to other bosses (Killa, Reshala, Shturman, Gluhar, Sanitar, Kaban) and test large-map AI Limiter + POI routing on Streets/Lighthouse/Woods.
 - **Verification log:**
   - `2026-12-27`: `v2.2.0` and `v2.3.0` published on GitHub + VirusTotal + Forge (`#3754`).
-  - `2026-12-29`: `v2.4.0` (`main`) verified live on SPT `5.0.1` via `SptDevMode` profiler and Bot Flight Recorder (`135.9 FPS` avg / `0.16ms` AI on Factory, `+33.1 FPS` / `+41.6%` on Customs with AI Limiter, `0` errors, `0` double optics, `0` empty rig primaries, `42/42` xUnit tests).
+  - `2026-12-29`: `v2.4.0` published on GitHub + VirusTotal (`0/67`) + Forge (`#3754`).
+  - `2026-12-30`: `v2.4.1` verified live on 32-minute Woods raid (`122.1 FPS` avg / `0.17ms` AI with `31-36` alive bots, `17/17` awakened bots active, `0` critical anomalies) with per-map AI Limiter controls in `F12` and `42/42` xUnit tests.
