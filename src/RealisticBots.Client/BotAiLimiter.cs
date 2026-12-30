@@ -809,3 +809,18 @@ public sealed class BotAiLimiterBeforeDeathPatch : ModulePatch
         BotAiLimiter.OnBeforeBotDeath(__instance);
     }
 }
+
+public sealed class BotAiLimiterRaidEndPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.Dispose));
+    }
+
+    [PatchPrefix]
+    private static void Prefix()
+    {
+        BotAiLimiter.WakeAll("raid ended");
+        BotAiLimiter.ResetRaid();
+    }
+}
